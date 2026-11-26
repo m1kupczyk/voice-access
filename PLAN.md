@@ -294,7 +294,9 @@ Stage 2 result (`results/ecapa/full_seed1234/metrics.json`, 37611 trials, seed 1
 Live statistics are an acceptance test of the running prototype, not a replacement for the offline evaluation: labels are set by the operator, attempts are few and not a controlled trial list, and the threshold is fixed. FAR/FRR/EER in the thesis come only from the offline runs (stages 1-5).
 
 Run: `python -m src.api.main`, then http://127.0.0.1:8000/ (Polish UI, microphone via MediaRecorder). Audio is the raw request body (decoded in memory by libsndfile or ffmpeg pipes); multipart is not used because Starlette spools parts over 1 MB to a temporary file. Replay CM hook: `api.replay` in `config.yaml` (disabled until stage 5).
-- [ ] Final step: manual end-to-end microphone test (`spk01` demo)
+- [x] Final step: manual end-to-end microphone test (`spk01` demo) (`results/live/test1/`, 27 attempts, threshold 0.467)
+  - genuine 11/11 accepted; wrong digits 5/5 rejected (reason `digits`); impostor 6/6 rejected (5 `speaker`, 1 `both`); phone replay 5/5 rejected (4 `speaker`, 1 `both`), replay max speaker score 0.410.
+  - Replay was rejected only by channel degradation (phone playback lowered the ECAPA score below the threshold), not by a countermeasure: `api.replay.enabled: false`, no CM score was computed. This is no replay defence; a higher-quality playback chain may pass. Stage 5 must provide the countermeasure.
 
 ## 7. Risks and notes
 
