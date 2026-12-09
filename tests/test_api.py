@@ -286,8 +286,82 @@ def test_decode_browser_webm(cfg: dict[str, Any]) -> None:
 def test_replay_hook(cfg: dict[str, Any]) -> None:
     assert load_replay_detector(cfg) == (None, None)
     cfg["api"]["replay"]["enabled"] = True
-    with pytest.raises(NotImplementedError):
+    with pytest.raises(ValueError, match="model_path"):
         load_replay_detector(cfg)
+
+
+class MockCM:
+    """Replay CM stand-in: returns a preset score."""
+
+    def __init__(self) -> None:
+        self.value = 1.0
+        self.calls = 0
+
+    def score(self, audio: np.ndarray) -> float:
+        self.calls += 1
+        return self.value
+
+
+def _replay_run(tmp_path: Path, threshold: float) -> Path:
+    run = tmp_path / "replay_run"
+    run.mkdir()
+    (run / "metrics.json").write_text(json.dumps({"splits": {"unseen_device": {"detectors": {
+        "svm": {"model_path": "models/unseen_device_svm.npz", "threshold": threshold}}}}}))
+    return run
+
+
+def test_load_replay_detector_from_run(cfg: dict[str, Any], tmp_path: Path,
+                                       monkeypatch: pytest.MonkeyPatch) -> None:
+    import src.antispoof.replay as replay_mod
+
+    mock, loaded = MockCM(), []
+    monkeypatch.setattr(replay_mod, "load_detector",
+                        lambda path, c: loaded.append(Path(path)) or mock)
+    run = _replay_run(tmp_path, 0.3)
+    cfg["api"]["replay"].update(enabled=True, model_path=str(run), split="unseen_device",
+                                detector="svm", threshold=None)
+    assert load_replay_detector(cfg) == (mock, 0.3)
+    assert loaded[-1] == run / "models" / "unseen_device_svm.npz"
+    cfg["api"]["replay"]["threshold"] = 0.7                     # explicit override
+    assert load_replay_detector(cfg) == (mock, 0.7)
+    cfg["api"]["replay"].update(threshold=None, detector="gmm")
+    with pytest.raises(KeyError):
+        load_replay_detector(cfg)
+
+
+def test_api_with_replay_detector_enabled(cfg: dict[str, Any], tmp_path: Path,
+                                          monkeypatch: pytest.MonkeyPatch) -> None:
+    import src.antispoof.replay as replay_mod
+    from src.api.service import load_threshold
+
+    mock = MockCM()
+    monkeypatch.setattr(replay_mod, "load_detector", lambda path, c: mock)
+    cfg["api"]["replay"].update(enabled=True, model_path=str(_replay_run(tmp_path, 0.0)),
+                                split="unseen_device", detector="svm", threshold=None)
+    det, cm_thr = load_replay_detector(cfg)
+    clock, reply = Clock(), {"text": ""}
+    asr = WhisperASR(cfg, transcriber=lambda audio: reply["text"])
+    thr, src = load_threshold(cfg)
+    svc = VoiceAccessService(cfg, Database(cfg["api"]["db_path"]), FakeEmbedder(), asr, thr, src,
+                             replay=det, replay_threshold=cm_thr, clock=clock)
+    with TestClient(create_app(cfg, svc)) as client:
+        env = Env(client, svc, clock, reply)
+        assert client.get("/health").json()["replay_enabled"] is True
+        uid = env.enroll("spk01")
+        ch = env.challenge(uid)
+        env.say(ch["digits"])
+        body = env.verify(uid, ch["nonce"]).json()
+        assert body["accepted"] and body["reject_reason"] is None
+        assert body["replay"] == {"enabled": True, "score": 1.0, "threshold": 0.0, "cm_ok": True}
+        mock.value = -0.5                                       # replay-like score
+        ch = env.challenge(uid)
+        env.say(ch["digits"])
+        body = env.verify(uid, ch["nonce"], scenario="replay").json()
+        assert not body["accepted"] and body["reject_reason"] == "replay_cm"
+        assert body["asr"]["digits_ok"] and body["speaker"]["score_ok"]
+        assert body["replay"]["cm_ok"] is False and mock.calls == 2
+        rows = svc.db.list_attempts(uid)
+        assert sorted(r["cm_ok"] for r in rows) == [0, 1]
 
 
 def test_replay_detector_rejects(cfg: dict[str, Any]) -> None:

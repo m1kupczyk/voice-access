@@ -95,12 +95,22 @@ class ReplayDetector(Protocol):
 def load_replay_detector(cfg: dict[str, Any]) -> tuple[ReplayDetector | None, float | None]:
     """Return (detector, threshold), or (None, None) when api.replay.enabled is false.
 
-    Stage 5 hook: load the trained countermeasure from api.replay.model_path here.
+    Model and dev threshold come from the metrics.json of the run_replay run at
+    api.replay.model_path (api.replay.split / api.replay.detector); a non-null
+    api.replay.threshold overrides the threshold.
     """
     r = cfg["api"]["replay"]
     if not r["enabled"]:
         return None, None
-    raise NotImplementedError("replay countermeasure not implemented yet (stage 5)")
+    if not r.get("model_path"):
+        raise ValueError("api.replay.enabled needs api.replay.model_path "
+                         "(a results/replay/<run_id> directory or its metrics.json)")
+    from src.antispoof.replay import load_from_run
+
+    detector, threshold, _ = load_from_run(r["model_path"], r["split"], r["detector"], cfg)
+    if r.get("threshold") is not None:
+        threshold = float(r["threshold"])
+    return detector, threshold
 
 
 # Service
@@ -215,17 +225,15 @@ class VoiceAccessService:
         audio = decode_audio(data, self.cfg)
 
         cm_score: float | None = None
-        cm_ok = True
         with self._infer_lock:
             if self.replay is not None:
                 cm_score = float(self.replay.score(audio))
-                cm_ok = cm_score >= float(self.replay_threshold)  # type: ignore[arg-type]
             text, recognized, t_asr = self.asr.recognize_digits(audio)
             t1 = time.perf_counter()
             score = self.verifier.score(self.verifier.enroll_embeddings(embs), audio)
             t_sv = time.perf_counter() - t1
-        dec = decide(ch.digits, recognized, score, self.threshold)
-        accepted = dec.accepted and cm_ok
+        dec = decide(ch.digits, recognized, score, self.threshold, cm_score, self.replay_threshold)
+        accepted, cm_ok = dec.accepted, dec.cm_ok
         reasons = [r for r, bad in (("replay", not cm_ok), ("digits", not dec.digits_ok),
                                     ("speaker", not dec.score_ok)) if bad]
         reject_reason = rejection_reason(dec.digits_ok, dec.score_ok, cm_ok)

@@ -271,11 +271,11 @@ Stage 2 result (`results/ecapa/full_seed1234/metrics.json`, 37611 trials, seed 1
 - [ ] Final step: `spk01` real-conditions test (same metrics, split mode in `metrics.json`)
 
 ### Stage 5: Replay detection
-- [ ] LFCC features (CQCC optional)
-- [ ] GMM countermeasure
-- [ ] SVM countermeasure
-- [ ] Split logic (unseen-device always, speaker-disjoint only with >= 3 speakers) + unit tests
-- [ ] Countermeasure integrated into pipeline
+- [x] LFCC features (CQCC optional) (`src/features/lfcc.py`, `features.lfcc`; CQCC not implemented)
+- [x] GMM countermeasure (`src/antispoof/replay.py`, GMM pair, score = mean frame LLR)
+- [x] SVM countermeasure (`src/antispoof/replay.py`, LFCC mean + std per utterance)
+- [x] Split logic (unseen-device always, speaker-disjoint only with >= 3 speakers) + unit tests (`src/data/own.py`, `tests/test_replay.py`; source clip and its replays always in one fold)
+- [x] Countermeasure integrated into pipeline (`decide`/`ChallengePipeline` in `src/challenge/pipeline.py`, API `load_replay_detector`; runs: `python -m src.eval.run_replay`, `python -m src.eval.run_system`)
 - [ ] Final step: replay corpus recorded (live own recordings replayed through several devices, device/distance metadata)
 - [ ] Final step: CM EER on unseen-device split (+ speaker-disjoint split if >= 3 speakers)
 - [ ] Final step: system-level rates (genuine, impostor, replay)

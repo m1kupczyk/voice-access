@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 import json
 import time
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -57,8 +58,12 @@ def _timed(fn, *args):  # noqa: ANN001
 def process_cv_speakers(
     cfg: dict[str, Any], embedder: EcapaEmbedder, asr: WhisperASR, speakers: list[str],
     clips: pd.DataFrame, plan: pd.DataFrame,
+    extra: Callable[[np.ndarray], dict[str, Any]] | None = None,
 ) -> tuple[pd.DataFrame, np.ndarray, dict[str, np.ndarray]]:
-    """Build enrollment/test audio per speaker; ASR + ECAPA. Returns (utts, embs, templates)."""
+    """Build enrollment/test audio per speaker; ASR + ECAPA. Returns (utts, embs, templates).
+
+    `extra(audio)` adds columns per test utterance (e.g. a replay CM score).
+    """
     seed = int(cfg["seed"])
     rows: list[dict[str, Any]] = []
     embs: list[np.ndarray] = []
@@ -78,6 +83,8 @@ def process_cv_speakers(
             rows.append({"speaker": spk, "challenge": s, "recognized": rec, "raw_text": text,
                          "asr_seconds": t_asr, "ecapa_seconds": t_emb,
                          "audio_seconds": len(audio) / int(cfg["audio"]["sample_rate"])})
+            if extra is not None:
+                rows[-1].update(extra(audio))
             embs.append(emb)
     return pd.DataFrame(rows), np.stack(embs), templates
 
@@ -280,7 +287,8 @@ def run_own(
                           np.random.default_rng([seed, 2]))
     trials["split"] = "none"
     metrics: dict[str, Any] = {
-        "corpus": "own", "split_mode": "single_speaker" if len(templates) < 3 else "pooled",
+        "corpus": "own", "split_mode": "single_speaker" if len(templates) < int(
+            cfg["own_corpus"]["min_speakers_disjoint"]) else "pooled",
         "n_speakers": len(templates), "sessions": sessions, "seed": seed,
         "n_impostor_speakers_common_voice": len(imp_speakers),
         "threshold_source": threshold_from, "threshold": thr,

@@ -38,6 +38,7 @@ voxceleb1:
 own_corpus:
   manifest_file: own_manifest.csv
   sessions_min: 2
+  min_speakers_disjoint: 3       # >= this many speakers -> speaker_disjoint splits, else single_speaker
   speaker_id_prefix: spk
   language: pl
   recording:
@@ -63,6 +64,21 @@ features:
     delta_width: 9           # odd, frames
     cmvn_mean: true          # per-utterance mean normalization
     cmvn_var: true           # per-utterance variance normalization
+  lfcc:                      # replay countermeasure (stage 5)
+    n_lfcc: 20               # static coefficients (including c0)
+    n_filters: 60            # linearly spaced triangular filters
+    frame_ms: 20
+    hop_ms: 10
+    n_fft: 512               # >= frame length
+    window: hann
+    pre_emphasis: 0.97       # 0 disables
+    fmin_hz: 0.0
+    fmax_hz: null            # null = sample_rate / 2
+    log_floor: 1.0e-10       # added to filterbank energies before the log
+    deltas: true             # append delta and delta-delta
+    delta_width: 3           # odd, frames
+    cmvn_mean: false         # off: mean normalization removes the channel cues that reveal replay
+    cmvn_var: false
 
 gmm:
   # Background data for the UBM. "librispeech_train_clean_100" is the FALLBACK
@@ -116,6 +132,34 @@ common_voice:
   silence_ms: [150, 400]       # silence between concatenated clips (uniform range)
   impostor_speakers_for_own: 20   # Common Voice speakers used as impostors in the own-corpus run
 
+antispoof:
+  replay:
+    vad: true                  # trim silence before LFCC (offline runs and API alike)
+    bonafide_kinds: [free, digits]   # own-corpus kinds used as bona fide samples
+    detectors: [gmm, svm]
+    dev_fraction: 0.5          # dev share of sessions, speakers and playback devices
+    threshold_method: eer      # eer | far_target, selected on dev out-of-fold scores
+    far_target: 0.01           # replay acceptance target for threshold_method = far_target
+    threshold_cv_folds: 5      # grouped (by source clip) CV folds on dev for out-of-fold scores
+    gmm:                       # pair of diagonal GMMs: bona fide vs replay, score = mean frame LLR
+      n_components: 64
+      max_iter: 100
+      em_tol: 1.0e-3
+      reg_covar: 1.0e-3
+      init_params: kmeans
+      max_frames_per_utt: 1000 # random frames kept per training clip; null = all
+      score_chunk_frames: 8192
+    svm:                       # SVM on utterance statistics (LFCC mean + std), standardized
+      kernel: rbf              # rbf | linear
+      C: 1.0
+      gamma: scale             # scale = 1 / (n_features * var(X)) on standardized stats, or a number
+      class_weight: balanced   # balanced | null
+      std_floor: 1.0e-8
+    results_experiment: replay
+
+system_eval:
+  results_experiment: system
+
 challenge_eval:
   results_experiment: challenge
   own_enroll_kind: free        # own corpus: enrollment from this recording kind
@@ -140,8 +184,10 @@ api:
   default_scenario: genuine
   replay:                                   # stage 5 countermeasure hook
     enabled: false
-    model_path: null
-    threshold: null                         # CM score >= threshold -> bona fide
+    model_path: null                        # results/replay/<run_id> (or its metrics.json)
+    split: unseen_device                    # unseen_device | speaker_disjoint: dev-fold model served
+    detector: svm                           # gmm | svm
+    threshold: null                         # null = dev threshold from metrics.json; CM score >= threshold -> bona fide
 
 eval:
   min_dcf:                   # detection cost function; reported value is normalized
