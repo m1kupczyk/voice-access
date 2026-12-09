@@ -232,7 +232,7 @@ Done when:
 - [x] Audio loader + unit tests
 - [x] VoxCeleb1 test downloaded, manifest built, trial list check passes
 - [ ] Own-corpus recorder CLI + recording protocol + consent form
-- [ ] Own-corpus split mode (speaker-disjoint with >= 3 speakers, else single-speaker) + unit tests, mode written to `metrics.json`
+- [x] Own-corpus split mode (speaker-disjoint with >= 3 speakers, else single-speaker) + unit tests, mode written to `metrics.json`
 - [ ] Final step: `spk01` session 1 recorded
 - [ ] Final step: `spk01` session 2 recorded
 
@@ -276,6 +276,7 @@ Stage 2 result (`results/ecapa/full_seed1234/metrics.json`, 37611 trials, seed 1
 - [x] SVM countermeasure (`src/antispoof/replay.py`, LFCC mean + std per utterance)
 - [x] Split logic (unseen-device always, speaker-disjoint only with >= 3 speakers) + unit tests (`src/data/own.py`, `tests/test_replay.py`; source clip and its replays always in one fold)
 - [x] Countermeasure integrated into pipeline (`decide`/`ChallengePipeline` in `src/challenge/pipeline.py`, API `load_replay_detector`; runs: `python -m src.eval.run_replay`, `python -m src.eval.run_system`)
+- [x] Replay re-recording CLI (`python -m src.data.record_replay`, `tests/test_record_replay.py`; protocol in `RECORDING_PROTOCOL.md`)
 - [ ] Final step: replay corpus recorded (live own recordings replayed through several devices, device/distance metadata)
 - [ ] Final step: CM EER on unseen-device split (+ speaker-disjoint split if >= 3 speakers)
 - [ ] Final step: system-level rates (genuine, impostor, replay)

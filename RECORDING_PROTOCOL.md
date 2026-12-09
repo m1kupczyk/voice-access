@@ -23,6 +23,26 @@ python -m src.data.record --speaker spk01 --session 1 --device laptop_mic --cons
 python -m src.data.own          # validate index, write manifest, warn if < 2 sessions
 ```
 
+## Replay recordings (stage 5)
+Replays are bona fide clips of a session played back through a loudspeaker and re-recorded with the system microphone. Devices and distances are listed in `config.yaml` under `own_corpus.replay`.
+- Playback devices: laptop speaker (`laptop_speaker`), phone (`phone`), Bluetooth speaker (`bt_speaker`).
+- Two distances between the playback device and the system microphone: `own_corpus.replay.distances_cm` (20 cm and 100 cm).
+- Fixed volume: set the OS / device volume once per device and keep it for all sessions; digital gain is `own_corpus.replay.playback_gain`. Note the volume level next to the private key sheet.
+- **Same day, same room:** replays of session N are recorded on the same day and in the same room as session N. Otherwise the detector learns the day or room instead of the playback.
+- **Every device in every session:** record each playback device (at both distances) in each session. The unseen-device split keeps a replay only when its device fold matches its source session fold, so a device missing from a session makes that split drop replays.
+- Laptop speaker and BT speaker: the script plays each clip through the default audio output and records at the same time (select the BT speaker as the macOS output first).
+- Phone (`--manual`): copy the session clips to the phone beforehand (local transfer only, delete them from the phone afterwards). For each clip the script waits for Enter, starts recording, and you play the named clip.
+- Keys as for live recording: Enter keeps, `r` re-records, `s` skips. A rerun with the same device and distance records only the missing clips.
+- Consent: the speaker's consent form also covers the replay recordings of their clips; withdrawal deletes them together with the bona fide clips.
+
+```
+python -m src.data.record_replay --speaker spk01 --session 1 --device laptop_speaker --distance 20
+python -m src.data.record_replay --speaker spk01 --session 1 --device laptop_speaker --distance 100
+python -m src.data.record_replay --speaker spk01 --session 1 --device phone --distance 20 --manual
+python -m src.data.own          # validate index
+```
+
 ## Storage
 - Audio: `data/raw/own/<speaker_id>/s<session>/<kind>_<nn>.wav` (gitignored).
 - Index: `data/raw/own/recordings.csv` (speaker_id, session, date, kind, prompt, device, path).
+- Replays: `data/raw/own/<speaker_id>/s<session>/replay_<device>_<distance>_<nn>.wav`; index rows with `kind=replay`, `device` = playback device, `distance` (cm) and `source_clip` (index path of the played clip).

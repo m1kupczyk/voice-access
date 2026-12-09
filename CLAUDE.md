@@ -11,7 +11,9 @@ covers own-corpus recording and consent.
 ## Stan projektu
 - Stages 0-4 done on public data (VoxCeleb1-O, LibriSpeech UBM, Common Voice SW).
 - Stage 6 (FastAPI + SQLite) done, including the live microphone test (`results/live/test1/`).
-- Stage 5 (replay detection) not started.
+- Stage 5 (replay detection): code done (LFCC, GMM/SVM countermeasures, device-disjoint splits,
+  CM in pipeline and API, replay re-recording CLI `src.data.record_replay`); own replay corpus
+  and final CM/system-level results pending.
 - Own-corpus runs pending: no `spk01` recordings yet.
 
 ## Communication

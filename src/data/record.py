@@ -10,6 +10,7 @@ import argparse
 import csv
 import random
 import time
+from collections.abc import Callable
 from datetime import date
 from pathlib import Path
 from typing import Any
@@ -18,7 +19,7 @@ import numpy as np
 import soundfile as sf
 
 from src.config import load_config
-from src.data.own import INDEX_COLUMNS, index_path
+from src.data.own import INDEX_COLUMNS, OPTIONAL_COLUMNS, index_path
 
 
 def make_digit_strings(seed: Any, n: int, length: int) -> list[str]:
@@ -37,13 +38,29 @@ def record_clip(seconds: float, sample_rate: int) -> np.ndarray:
 
 
 def append_index(cfg: dict[str, Any], row: dict[str, Any]) -> None:
-    """Append one row to the recordings index, writing the header if new."""
+    """Append one row to the recordings index, writing the header if new.
+
+    If the row carries optional columns (replay rows) missing from an existing header,
+    the index is rewritten once with the extended header; older rows get empty values.
+    """
     idx = index_path(cfg)
     idx.parent.mkdir(parents=True, exist_ok=True)
-    new = not idx.is_file()
+    header: list[str] = []
+    if idx.is_file():
+        with open(idx, newline="", encoding="utf-8") as f:
+            header = next(csv.reader(f), [])
+    needed = set(header) | set(row)
+    fields = [c for c in (*INDEX_COLUMNS, *OPTIONAL_COLUMNS) if c in needed]
+    if header and fields != header:
+        with open(idx, newline="", encoding="utf-8") as f:
+            old_rows = list(csv.DictReader(f))
+        with open(idx, "w", newline="", encoding="utf-8") as f:
+            w = csv.DictWriter(f, fieldnames=fields, restval="")
+            w.writeheader()
+            w.writerows(old_rows)
     with open(idx, "a", newline="", encoding="utf-8") as f:
-        w = csv.DictWriter(f, fieldnames=INDEX_COLUMNS)
-        if new:
+        w = csv.DictWriter(f, fieldnames=fields, restval="")
+        if not header:
             w.writeheader()
         w.writerow(row)
 
@@ -57,14 +74,19 @@ def _save(cfg, speaker, session, kind, n, prompt, device, wav) -> None:
                        "kind": kind, "prompt": prompt, "device": device, "path": str(rel)})
 
 
-def _record_with_retry(seconds: float, sr: int, countdown: int) -> np.ndarray | None:
-    """Record one clip; Enter accepts, 'r' re-records, 's' skips."""
+def _record_with_retry(seconds: float, sr: int, countdown: int,
+                       capture: Callable[[], np.ndarray] | None = None,
+                       cue: str = "SPEAK") -> np.ndarray | None:
+    """Record one clip; Enter accepts, 'r' re-records, 's' skips.
+
+    `capture` replaces the default microphone recording of `seconds` (e.g. play + record).
+    """
     while True:
         for i in range(countdown, 0, -1):
             print(f"  {i}...", end=" ", flush=True)
             time.sleep(1)
-        print("SPEAK")
-        wav = record_clip(seconds, sr)
+        print(cue)
+        wav = capture() if capture is not None else record_clip(seconds, sr)
         ans = input("  [Enter] keep, [r] redo, [s] skip: ").strip().lower()
         if ans == "r":
             continue

@@ -50,6 +50,13 @@ own_corpus:
     countdown_seconds: 3
     devices: [laptop_mic]
   index_file: recordings.csv     # appended by the recorder, lives in own_root
+  replay:                        # replay re-recording (src/data/record_replay.py), stage 5
+    devices: [laptop_speaker, phone, bt_speaker]   # playback device labels (warning if other)
+    distances_cm: [20, 100]      # playback distance to the system microphone (warning if other)
+    playback_gain: 1.0           # digital gain on the played clip; keep OS volume fixed too
+    pre_margin_seconds: 0.5      # silence recorded before playback starts
+    post_margin_seconds: 1.0     # recording continues after playback ends
+    manual_extra_seconds: 3.0    # --manual: extra time to start playback on the phone
   protocol_file: RECORDING_PROTOCOL.md
 
 features:
