@@ -43,7 +43,7 @@ own_corpus:
   language: pl
   recording:
     seconds_free_speech: 60
-    n_digit_strings: 10
+    n_digit_strings: 30
     digit_string_length: 6
     seconds_per_digit: 1.0
     digit_extra_seconds: 2.0
@@ -51,7 +51,7 @@ own_corpus:
     devices: [laptop_mic]
   index_file: recordings.csv     # appended by the recorder, lives in own_root
   replay:                        # replay re-recording (src/data/record_replay.py), stage 5
-    devices: [laptop_speaker, phone, bt_speaker]   # playback device labels (warning if other)
+    devices: [bt_speaker, phone, tablet]   # playback device labels (warning if other)
     distances_cm: [20, 100]      # playback distance to the system microphone (warning if other)
     playback_gain: 1.0           # digital gain on the played clip; keep OS volume fixed too
     pre_margin_seconds: 0.5      # silence recorded before playback starts
