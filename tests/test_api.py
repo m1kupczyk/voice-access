@@ -115,7 +115,9 @@ def env(cfg: dict[str, Any]) -> Iterator[Env]:
 
 def test_full_flow(env: Env) -> None:
     uid = env.enroll("spk01")
-    assert env.client.get("/health").json()["threshold"] == THRESHOLD
+    health = env.client.get("/health").json()
+    assert health["threshold"] == THRESHOLD
+    assert health["audio_bits_per_second"] == int(env.service.cfg["api"]["audio_bits_per_second"])
     ch = env.challenge(uid)
     assert len(ch["digits"]) == 4 and ch["digits"].isdigit()
     env.say(ch["digits"])

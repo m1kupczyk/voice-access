@@ -211,6 +211,7 @@ api:
   max_name_length: 64
   ffmpeg_bin: ffmpeg                        # decodes browser formats (webm/opus, mp4) via pipes
   ffmpeg_timeout_seconds: 30
+  audio_bits_per_second: 128000            # browser MediaRecorder bitrate (served via /health)
   scenarios: [genuine, wrong_digits, impostor, replay]   # /verify labels for live stats only, never used in the decision
   default_scenario: genuine
   replay:                                   # stage 5 countermeasure hook

@@ -276,7 +276,8 @@ class VoiceAccessService:
     def health(self) -> dict[str, Any]:
         return {"status": "ok", "speaker_model": self.model_name, "threshold": self.threshold,
                 "threshold_source": self.threshold_source, "asr_model": self.cfg["asr"]["model"],
-                "replay_enabled": self.replay is not None}
+                "replay_enabled": self.replay is not None,
+                "audio_bits_per_second": int(self.cfg["api"]["audio_bits_per_second"])}
 
 
 def build_service(cfg: dict[str, Any]) -> VoiceAccessService:

@@ -14,7 +14,8 @@ covers own-corpus recording and consent.
 - Stage 5 (replay detection) done on the own corpus (`spk01`, 2 sessions, 12 replay sets):
   CM results in `results/replay/own_spk01_*_seed1234/` (primary + confound controls; PLAN quotes
   the confound-controlled `own_spk01_ctrl_hp_speech_aligned_seed1234`), system-level rates in
-  `results/system/own_spk01_cm_*_seed1234/`. `api.replay.enabled` is still false.
+  `results/system/own_spk01_cm_*_seed1234/`. `api.replay.enabled` is true with the deployable CM
+  (high-pass + no c0, `results/replay/own_spk01_ctrl_hp_noc0_seed1234`); live test 2 pending.
   Optional cross-domain CM (ASVspoof 2019 PA) not done.
 - Own-corpus runs done for stages 3-5 (`spk01` only, `split_mode: single_speaker`); more speakers
   would enable speaker-disjoint splits.

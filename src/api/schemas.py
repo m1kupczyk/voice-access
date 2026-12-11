@@ -86,3 +86,4 @@ class HealthResponse(BaseModel):
     threshold_source: str
     asr_model: str
     replay_enabled: bool
+    audio_bits_per_second: int

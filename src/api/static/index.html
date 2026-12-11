@@ -88,6 +88,7 @@
 <script>
 const $ = (id) => document.getElementById(id);
 let recorder = null, chunks = [], timerId = null, challenge = null, expiryId = null;
+let audioBitsPerSecond = null;  // api.audio_bits_per_second, served by /health
 
 const SCENARIO_PL = { genuine: "Prawowity użytkownik", wrong_digits: "Błędne cyfry", impostor: "Podszywanie się", replay: "Odtworzenie nagrania", unlabeled: "Bez etykiety" };
 const REASON_PL = { speaker: "Głos", digits: "Cyfry", both: "Głos i cyfry", expired: "Wygasło", replay_cm: "Detekcja odtworzenia", other: "Inne" };
@@ -131,7 +132,10 @@ async function startRecording(statusEl) {
     audio: { channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: false },
   });
   const mime = pickMime();
-  recorder = new MediaRecorder(stream, mime ? { mimeType: mime } : {});
+  if (audioBitsPerSecond === null) audioBitsPerSecond = (await (await fetch("/health")).json()).audio_bits_per_second;
+  const opts = { audioBitsPerSecond };
+  if (mime) opts.mimeType = mime;
+  recorder = new MediaRecorder(stream, opts);
   chunks = [];
   recorder.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
   recorder.start();
