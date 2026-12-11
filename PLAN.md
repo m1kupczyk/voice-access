@@ -270,7 +270,7 @@ Stage 2 result (`results/ecapa/full_seed1234/metrics.json`, 37611 trials, seed 1
 - [x] ASR accuracy, digit error rate and latency results (Common Voice SW) (`results/challenge/cv_full_seed1234/`)
 - [x] ECAPA EER on short digit utterances (Common Voice SW, speaker-disjoint dev/eval) (same run)
 - [x] Attack scenario results (impostor, wrong digits, pre-recorded utterance) (Common Voice SW) (same run)
-  - `results/challenge/cv_full_seed1234/metrics.json` predates the accept counts, exact CIs, `far_frr_dev`/`far_frr_eval` and `git_dirty` fields (run not repeated).
+  - `results/challenge/cv_full_seed1234/metrics.json` predates the accept counts, exact CIs, `far_frr_dev`/`far_frr_eval` and `git_dirty` fields. Rerun with the same settings (seed 1234, `num_threads` 1) as `results/challenge/cv_full_ci_seed1234/` at `07da11a` (on `main`, `run_info.json`: `git_dirty: false`): `scores.csv` byte-identical, every shared `metrics.json` value identical except the four latency fields, threshold bit-identical, so `api.threshold_file` and the own-corpus run keep referencing `cv_full_seed1234`. Thesis tables T2a-T2c read the rerun (exact Clopper-Pearson CIs in `scenarios_*`, `far_frr_*`).
 - [x] Final step: `spk01` real-conditions test (same metrics, split mode in `metrics.json`) (`results/challenge/own_spk01_seed1234/metrics.json`)
   - Enrollment: free speech of session 1; test: 30 digit strings of session 2; impostors: 20 Common Voice SW speakers (100 trials). Bona fide only, replay clips excluded.
   - From `results/challenge/own_spk01_seed1234/metrics.json` (rerun on a clean tree at `a7e4dc7`, `run_info.json`: `git_dirty: false`; scores and all non-latency metrics identical to the earlier run): digit-string accuracy 0.967, digit error rate 0.0056, ASR latency mean 2.02 s; ECAPA EER 0.0 (30 target / 100 non-target); combined acceptance genuine 0.967, impostor 0.0, wrong digits 0.0, replay 0.0.
@@ -335,7 +335,8 @@ Run: `python -m src.api.main`, then http://127.0.0.1:8000/ (Polish UI, microphon
   - The accepted replay B attempt is #40: CM score 2.440 vs threshold 1.991, speaker score 0.544 vs 0.467. The other CM pass, #46 (CM 2.024), was rejected on `speaker` (0.333). Replay B CM scores sit much closer to the threshold than replay A, so the strong attack is not reliably separated by this CM; the CM blocked 8 of the 9 B attempts that digits and speaker would have accepted.
 
 ### Thesis
-- [x] Thesis tables generated from stored results, no hand-typed numbers (`python -m src.eval.thesis_tables --out results/thesis/<run_id>/`; T1-T6 in `results/thesis/tables_v1/tables.md` and `tables.tex`, each with its source paths and CI method)
+- [x] Thesis tables generated from stored results, no hand-typed numbers (`python -m src.eval.thesis_tables --out results/thesis/<run_id>/`; T1-T6 in `results/thesis/tables_v2/tables.md`, `tables.tex` and `tables.docx` (Word: Polish captions with SEQ fields, decimal comma, `thesis_tables.language`), each with its source paths and CI method; `tables_v1` kept, superseded: T2b-T2c without CIs)
+- Figures are not copied: DET and ROC curves stay in `results/eval/sv_report/` (`det_gmm_vs_ecapa.pdf`/`.png`, `roc_gmm_vs_ecapa.pdf`/`.png`).
 
 ## 7. Risks and notes
 

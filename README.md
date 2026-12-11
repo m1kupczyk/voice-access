@@ -75,6 +75,7 @@ python -m src.eval.report [--overwrite]
 
 # Stage 4: random digits + Whisper + ECAPA
 python -m src.eval.run_challenge --corpus cv --run-id cv_full_seed1234
+python -m src.eval.run_challenge --corpus cv --run-id cv_full_ci_seed1234   # same settings, adds exact CIs
 python -m src.eval.run_challenge --corpus own \
     --threshold-from results/challenge/cv_full_seed1234/metrics.json --run-id own_spk01_seed1234
 
@@ -118,7 +119,7 @@ Metric values are not repeated here; they are in the files below and quoted with
 | GMM-UBM on VoxCeleb1-O, 5 seeds | `results/gmm/gmm_seed1` … `results/gmm/gmm_seed5` |
 | ECAPA-TDNN on VoxCeleb1-O | `results/ecapa/full_seed1234` |
 | GMM vs ECAPA: EER, minDCF, CIs, DET/ROC figures | `results/eval/sv_report` |
-| Digit challenge on Common Voice SW (ASR accuracy, latency, short-utterance EER, attacks, threshold transfer) | `results/challenge/cv_full_seed1234` |
+| Digit challenge on Common Voice SW (ASR accuracy, latency, short-utterance EER, attacks, threshold transfer, exact CIs) | `results/challenge/cv_full_ci_seed1234` (rerun of `cv_full_seed1234` on a clean tree: identical scores and non-latency metrics, bit-identical threshold; the API threshold and the own-corpus run still reference `cv_full_seed1234`) |
 | Digit challenge on own corpus (`spk01`, real conditions) | `results/challenge/own_spk01_seed1234` |
 | Replay CM, primary configuration | `results/replay/own_spk01_primary_seed1234` |
 | Replay CM, confound-controlled (high-pass + speech-only aligned cut, offline) | `results/replay/own_spk01_ctrl_hp_speech_aligned_seed1234` |
@@ -127,6 +128,7 @@ Metric values are not repeated here; they are in the files below and quoted with
 | System-level acceptance (genuine / impostor / replay), CM off vs on | `results/system/own_spk01_cm_primary_seed1234`, `results/system/own_spk01_cm_hp_speech_aligned_seed1234`, `results/system/own_spk01_cm_hp_noc0_seed1234` |
 | Live test 1 (API, no CM) | `results/live/test1` |
 | Live test 2 (API, deployable CM), with invalid-attempt exclusion variants | `results/live/test2`, `results/live/test2/excl33`, `results/live/test2/excl41` |
+| Thesis tables T1-T6 generated from the results above: `tables.md`, `tables.tex` (booktabs), `tables.docx` (Word, Polish captions, decimal comma) | `results/thesis/tables_v2` (`python -m src.eval.thesis_tables --out results/thesis/<run_id>/`) |
 
 ### Reproducibility
 
@@ -144,6 +146,8 @@ Recorded commits, checked against the published `main` history:
 | `replay/own_spk01_ctrl_hp_noc0_seed1234`, `replay/own_spk01_ctrl_hp_speech_aligned_noc0_seed1234` | `2238e5e` | yes |
 | `system/own_spk01_cm_hp_noc0_seed1234` | `d3d3511` | yes |
 | `live/test2` (all three `stats.json`) | `689d0a6` | yes |
+| `challenge/cv_full_ci_seed1234` | `07da11a` | yes |
+| `thesis/tables_v2` | `368d55f` | no (not pushed yet) |
 | `gmm/gmm_seed1..5` | `9378e65` | no |
 | `ecapa/full_seed1234` | `e5b71b8` | no |
 | `eval/sv_report` | `49a9fe7` | no |
