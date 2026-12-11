@@ -1,0 +1,177 @@
+# voice-access
+
+Voice-biometric access control prototype, built for an engineering thesis.
+
+- **Speaker verification:** pretrained ECAPA-TDNN (SpeechBrain, cosine scoring) compared with an
+  MFCC + GMM-UBM baseline on VoxCeleb1-O.
+- **Text-dependent check:** random digit challenge, transcribed with Whisper `small` (Polish) and
+  matched against the challenge.
+- **Replay countermeasure:** LFCC features with a GMM pair and an SVM, evaluated on an own
+  replay corpus with confound controls.
+- **Prototype:** FastAPI + SQLite service (enroll, challenge, verify) with a browser UI.
+- **Evaluation:** FAR/FRR/EER, minDCF, DET/ROC curves, dev-to-eval threshold transfer and
+  confidence intervals.
+
+Design decisions, stages and the progress checklist are in [`PLAN.md`](PLAN.md).
+
+## Setup
+
+Requirements: macOS or Linux, Python 3.11, `ffmpeg` on `PATH` (Whisper and the API decode audio with it). Everything runs on CPU
+(`device: cpu`, `runtime.num_threads: 1` in `config.yaml`, so runs are bit-reproducible).
+
+```bash
+brew install ffmpeg            # or your system package manager
+python3.11 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.lock.txt   # exact versions; requirements.txt lists top-level packages unpinned
+pytest -q
+```
+
+Pretrained models are downloaded on first use; nothing is bundled:
+
+- ECAPA-TDNN: `EncoderClassifier.from_hparams` (`src/models/ecapa.py`) fetches
+  `ecapa.model_source` (`speechbrain/spkrec-ecapa-voxceleb`) from the Hugging Face Hub into
+  `ecapa.savedir` (`pretrained_models/spkrec-ecapa-voxceleb`, gitignored).
+- Whisper: `whisper.load_model(asr.model)` (`src/challenge/asr.py`) downloads `small` into
+  Whisper's default cache (`~/.cache/whisper`).
+
+All parameters, paths, seeds and thresholds are in [`config.yaml`](config.yaml).
+
+## Data
+
+No dataset and no own audio is in this repository. Download the public sets yourself and place them
+at the paths from `config.yaml`:
+
+| Dataset | Use | Source | Path (`config.yaml`) |
+|---|---|---|---|
+| VoxCeleb1 test + cleaned VoxCeleb1-O trial list (`veri_test2.txt`) | Speaker verification (stages 1-3) | [VoxCeleb1](https://www.robots.ox.ac.uk/~vgg/data/voxceleb/vox1.html) (registration required) | `paths.voxceleb1_root`: `data/raw/voxceleb1/idXXXXX/<video>/<n>.wav`; `paths.voxceleb1_trials`: `data/raw/voxceleb1/veri_test2.txt` |
+| LibriSpeech train-clean-100 | GMM-UBM background data | [OpenSLR 12](https://www.openslr.org/12) | `gmm.librispeech_root`: `data/librispeech/LibriSpeech/train-clean-100` |
+| Common Voice Single Word Target Segment 7.0, Polish | Digit challenge, impostors (stages 4-5) | [Mozilla Common Voice datasets](https://commonvoice.mozilla.org/datasets) | `common_voice.root`: `data/raw/common_voice_sw/cv-corpus-7.0-singleword/pl` (`validated.tsv`, `clips/`) |
+
+Check VoxCeleb1 against the trial list and build manifests with `python -m src.data.voxceleb`.
+
+- **Common Voice is never re-shared.** The dataset terms forbid re-sharing and attempts to identify
+  speakers, so only derived metrics are committed, never clips, transcripts or `client_id` mappings.
+- **The own corpus is private.** The own recordings (`spk01`: two sessions plus 12 replay sets) stay
+  on the author's machine and are not distributed. Collection follows
+  [`RECORDING_PROTOCOL.md`](RECORDING_PROTOCOL.md) with a signed consent form (template:
+  [`docs/consent_form.md`](docs/consent_form.md)); signed forms are kept offline. Own-corpus
+  commands below therefore only run with your own recordings in `data/raw/own/`
+  (`python -m src.data.record`, `python -m src.data.record_replay`, then `python -m src.data.own`).
+
+## Commands
+
+Run from the repository root with `.venv` activated. Every experiment accepts `--config`,
+`--run-id` and `--seed`; outputs go to `results/<experiment>/<run_id>/`.
+
+```bash
+# Stages 1-2: speaker verification on VoxCeleb1-O
+python -m src.eval.run_sv --system gmm --seed 1 --run-id gmm_seed1   # seeds 1-5 -> gmm_seed1..5
+python -m src.eval.run_sv --system ecapa --run-id full_seed1234
+# smoke test: python -m src.eval.run_sv --system ecapa --max-trials 200
+
+# Stage 3: EER, minDCF, bootstrap CIs, DET/ROC (runs listed in eval.report.systems)
+python -m src.eval.report [--overwrite]
+
+# Stage 4: random digits + Whisper + ECAPA
+python -m src.eval.run_challenge --corpus cv --run-id cv_full_seed1234
+python -m src.eval.run_challenge --corpus own \
+    --threshold-from results/challenge/cv_full_seed1234/metrics.json --run-id own_spk01_seed1234
+
+# Stage 5: replay countermeasure (own corpus); confound controls via --set
+python -m src.eval.run_replay --run-id own_spk01_primary_seed1234
+python -m src.eval.run_replay --run-id own_spk01_ctrl_hp_noc0_seed1234 \
+    --set antispoof.replay.highpass_hz=120 features.lfcc.drop_c0=true
+python -m src.eval.run_replay --run-id own_spk01_ctrl_hp_speech_aligned_seed1234 \
+    --detectors gmm svm shortcut \
+    --set antispoof.replay.highpass_hz=120 antispoof.replay.align_crop=speech
+python -m src.eval.run_replay --run-id own_spk01_ctrl_nonspeech_seed1234 \
+    --detectors gmm svm shortcut \
+    --set antispoof.replay.align_crop=nonspeech antispoof.replay.vad=false
+python -m src.eval.run_replay --run-id own_spk01_ctrl_shortcut_seed1234 --detectors shortcut
+
+# Stage 5: system-level acceptance (CM + digits + speaker), CM off vs on
+python -m src.eval.run_system --replay-run results/replay/own_spk01_ctrl_hp_noc0_seed1234 \
+    --run-id own_spk01_cm_hp_noc0_seed1234
+
+# Stage 6: API -> http://127.0.0.1:8000/ (Polish UI, microphone in the browser)
+python -m src.api.main
+
+# Live attempt statistics from the API database (operator-labelled blocks by attempt id)
+python -m src.eval.live_stats --out results/live/test2/ \
+    --block genuine:1-21 --block wrong_digits:22-26 --block replay_A:27-31 --block replay_B:32-52
+python -m src.eval.live_stats --out results/live/test2/excl41/ --exclude 41 \
+    --block genuine:1-21 --block wrong_digits:22-26 --block replay_A:27-31 --block replay_B:32-52
+```
+
+The exact settings of every run are in its `config.yaml` copy (see below). The other control runs in
+the results table use the same `--set` keys (`highpass_hz`, `align_crop`, `features.lfcc.drop_c0`).
+Tests: `pytest -q`; lint: `ruff check src tests`.
+
+## Results
+
+Metric values are not repeated here; they are in the files below and quoted with their paths in
+[`PLAN.md`](PLAN.md).
+
+| Thesis result | Directory |
+|---|---|
+| GMM-UBM on VoxCeleb1-O, 5 seeds | `results/gmm/gmm_seed1` … `results/gmm/gmm_seed5` |
+| ECAPA-TDNN on VoxCeleb1-O | `results/ecapa/full_seed1234` |
+| GMM vs ECAPA: EER, minDCF, CIs, DET/ROC figures | `results/eval/sv_report` |
+| Digit challenge on Common Voice SW (ASR accuracy, latency, short-utterance EER, attacks, threshold transfer) | `results/challenge/cv_full_seed1234` |
+| Digit challenge on own corpus (`spk01`, real conditions) | `results/challenge/own_spk01_seed1234` |
+| Replay CM, primary configuration | `results/replay/own_spk01_primary_seed1234` |
+| Replay CM, confound-controlled (high-pass + speech-only aligned cut, offline) | `results/replay/own_spk01_ctrl_hp_speech_aligned_seed1234` |
+| Replay CM, deployable (high-pass + no c0; served by the API) | `results/replay/own_spk01_ctrl_hp_noc0_seed1234` |
+| Replay CM controls: high-pass, speech-only, non-speech-only, shortcut baseline, aligned + no c0 | `results/replay/own_spk01_ctrl_highpass_seed1234`, `..._ctrl_speech_aligned_seed1234`, `..._ctrl_nonspeech_seed1234`, `..._ctrl_shortcut_seed1234`, `..._ctrl_hp_speech_aligned_noc0_seed1234` |
+| System-level acceptance (genuine / impostor / replay), CM off vs on | `results/system/own_spk01_cm_primary_seed1234`, `results/system/own_spk01_cm_hp_speech_aligned_seed1234`, `results/system/own_spk01_cm_hp_noc0_seed1234` |
+| Live test 1 (API, no CM) | `results/live/test1` |
+| Live test 2 (API, deployable CM), with invalid-attempt exclusion variants | `results/live/test2`, `results/live/test2/excl33`, `results/live/test2/excl41` |
+
+### Reproducibility
+
+Each run directory is written by `src/repro.py` and contains `metrics.json`, `scores.csv` (where
+applicable), `config.yaml` (the exact config used, including `--set` overrides and `seed`) and
+`run_info.json` (`seed`, `num_threads`, `git_commit`, `git_dirty`, `git_dirty_files`; dirty files
+under `results/` are ignored). Runs that predate the `git_dirty` field do not have it. Live
+statistics carry `git_commit` in `stats.json`.
+
+Recorded commits, checked against the published `main` history:
+
+| Runs | `git_commit` | On `main` |
+|---|---|---|
+| `replay/*` (except `*_noc0`), `system/own_spk01_cm_primary_seed1234`, `system/own_spk01_cm_hp_speech_aligned_seed1234` | `6de52ce` | yes |
+| `replay/own_spk01_ctrl_hp_noc0_seed1234`, `replay/own_spk01_ctrl_hp_speech_aligned_noc0_seed1234` | `2238e5e` | yes |
+| `system/own_spk01_cm_hp_noc0_seed1234` | `d3d3511` | yes |
+| `live/test2` (all three `stats.json`) | `689d0a6` | yes |
+| `gmm/gmm_seed1..5` | `9378e65` | no |
+| `ecapa/full_seed1234` | `e5b71b8` | no |
+| `eval/sv_report` | `49a9fe7` | no |
+| `challenge/cv_full_seed1234` | `37742b1` | no |
+| `challenge/own_spk01_seed1234` | `a7e4dc7` | no |
+| `live/test1` | `695b16a` | no |
+
+Hashes marked "no" refer to an earlier local history, before the history was rewritten, and are
+not available on GitHub. For those runs the saved `config.yaml` copy is the reference.
+
+## Privacy
+
+- The API stores **embeddings only**: SQLite (`api.db_path`, `data/api/voice_access.db`) holds users,
+  embedding vectors, challenges and attempt scores/decisions. Uploaded audio is decoded in memory and
+  never written to disk (tested in `tests/test_api.py`).
+- Raw audio is never committed. `.gitignore` excludes `*.wav`, `*.flac`, `*.m4a`, `*.mp3`, `/data/`,
+  `*.db`, `pretrained_models/` and `.venv/`.
+- Own speakers are pseudonymized (`spkNN`); the name-to-ID key sheet and consent forms are kept offline.
+
+## Limitations
+
+- **Single own speaker.** The own corpus has one speaker (`spk01`), so own-corpus runs use
+  `split_mode: single_speaker` (session-disjoint dev/eval, impostors from Common Voice). Results show
+  within-speaker behaviour only; no population-level claim.
+- **Replay CM models a fixed terminal.** It learns the enrolled microphone and room rather than
+  replay in general, so it suits one enrolled microphone in one place and would reject more bona
+  fide attempts from other devices. One room, one bona fide microphone, one eval playback device.
+- **Live tests are acceptance tests.** Labels are set by the operator, attempts are few and the
+  threshold is fixed; FAR/FRR/EER in the thesis come only from the offline runs.
+- The GMM-UBM is trained on LibriSpeech (domain mismatch with VoxCeleb1). Common Voice digit strings
+  are concatenated single words. The optional cross-domain CM (ASVspoof 2019 PA) is not done.
