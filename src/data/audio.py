@@ -91,6 +91,25 @@ def vad_trim(wav: np.ndarray, sr: int, vad_cfg: dict[str, Any], eps: float = 1e-
     return wav[:0] if b is None else wav[b[0]:b[1]]
 
 
+def speech_level_snr(
+    wav: np.ndarray, sr: int, vad_cfg: dict[str, Any], eps: float, noise_percentile: float
+) -> tuple[float, float, float]:
+    """Speech level, noise floor and SNR (all dB re full scale power) of a waveform.
+
+    Frames follow `vad_cfg`. Speech level = mean power of the VAD speech frames; noise floor =
+    `noise_percentile`-th percentile of frame energies (pauses, leading/trailing silence);
+    SNR = speech level - noise floor. NaNs if the input has no speech frame.
+    """
+    kept, frame, hop = _vad_frames(wav, sr, vad_cfg, eps)
+    if not kept.any():
+        return float("nan"), float("nan"), float("nan")
+    idx = np.arange(frame)[None, :] + hop * np.arange(kept.size)[:, None]
+    energy = np.mean(wav[idx].astype(np.float64) ** 2, axis=1)
+    speech = 10.0 * np.log10(energy[kept].mean() + eps)
+    floor = float(np.percentile(10.0 * np.log10(energy + eps), noise_percentile))
+    return float(speech), floor, float(speech - floor)
+
+
 def highpass(wav: np.ndarray, sr: int, cutoff_hz: float, order: int) -> np.ndarray:
     """Zero-phase Butterworth high-pass (sosfiltfilt); returns float32."""
     if not 0.0 < cutoff_hz < sr / 2:

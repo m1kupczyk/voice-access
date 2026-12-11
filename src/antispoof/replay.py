@@ -24,7 +24,7 @@ from sklearn.model_selection import StratifiedGroupKFold
 from sklearn.svm import SVC
 
 from src.antispoof.align import ALIGN_MODES
-from src.data.audio import highpass, vad_bounds, vad_trim
+from src.data.audio import highpass, speech_level_snr, vad_bounds, vad_trim
 from src.features.lfcc import extract_lfcc
 from src.models.gmm_ubm import frame_loglik_sum
 
@@ -51,8 +51,8 @@ def feature_config(cfg: dict[str, Any]) -> dict[str, Any]:
     return fcfg
 
 
-def extract_cm_features(audio: np.ndarray, fcfg: dict[str, Any]) -> np.ndarray:
-    """Optional high-pass, then optional VAD trim, then LFCC.
+def lfcc_input(audio: np.ndarray, fcfg: dict[str, Any]) -> np.ndarray:
+    """Waveform that enters LFCC: optional high-pass, then optional VAD trim.
 
     `fcfg` comes from `feature_config`; models saved before the confound controls existed
     have no high-pass key and keep their behaviour.
@@ -63,7 +63,20 @@ def extract_cm_features(audio: np.ndarray, fcfg: dict[str, Any]) -> np.ndarray:
         audio = highpass(audio, sr, float(fcfg["highpass_hz"]), int(fcfg["highpass_order"]))
     if fcfg["vad"]:
         audio = vad_trim(audio, sr, a["vad"], a["eps"])
-    return extract_lfcc(audio, fcfg)
+    return audio
+
+
+def extract_cm_features(audio: np.ndarray, fcfg: dict[str, Any]) -> np.ndarray:
+    """LFCC of `lfcc_input(audio, fcfg)`."""
+    return extract_lfcc(lfcc_input(audio, fcfg), fcfg)
+
+
+def input_level(audio: np.ndarray, fcfg: dict[str, Any], noise_percentile: float
+                ) -> tuple[float, float, float]:
+    """(speech level dB, noise floor dB, SNR dB) of the LFCC input; see `speech_level_snr`."""
+    a = fcfg["audio"]
+    return speech_level_snr(lfcc_input(audio, fcfg), int(a["sample_rate"]), a["vad"],
+                            float(a["eps"]), noise_percentile)
 
 
 def _check_training(feats: Sequence[np.ndarray], labels: Sequence[int]) -> np.ndarray:

@@ -42,7 +42,13 @@ import pandas as pd
 from tqdm import tqdm
 
 from src.antispoof.align import aligned_crop, bonafide_crop
-from src.antispoof.replay import ReplayDetector, make_detector, out_of_fold_scores
+from src.antispoof.replay import (
+    ReplayDetector,
+    feature_config,
+    input_level,
+    make_detector,
+    out_of_fold_scores,
+)
 from src.config import apply_overrides, load_config
 from src.data.audio import load_audio
 from src.data.own import (
@@ -277,6 +283,16 @@ def input_durations(corpus: pd.DataFrame, feats: list[np.ndarray], hop_s: float
             for (c, k), g in t.groupby(["cls", "src_kind"])}
 
 
+def input_levels(corpus: pd.DataFrame, levels: np.ndarray) -> dict[str, Any]:
+    """Mean/min/max speech level, noise floor and SNR (dB) of the LFCC input by class and kind."""
+    t = corpus.assign(cls=corpus["label"].map({1: "bonafide", 0: "replay"}),
+                      speech_db=levels[:, 0], floor_db=levels[:, 1], snr_db=levels[:, 2])
+    return {f"{c}/{k}": {"n": len(g), **{f"{m}_{f}": float(getattr(g[m], f)())
+                                         for m in ("speech_db", "floor_db", "snr_db")
+                                         for f in ("mean", "min", "max")}}
+            for (c, k), g in t.groupby(["cls", "src_kind"])}
+
+
 def _rel(p: str, root: str) -> str:
     return os.path.relpath(p, root) if p else ""
 
@@ -313,6 +329,9 @@ def run(cfg: dict[str, Any], detectors: list[str], run_id: str | None) -> Path:
         same = next((o for o in feats if type(make_detector(o, cfg)).features
                      is type(det).features), None)
         feats[d] = feats[same] if same else [det.features(a) for a in tqdm(audio, desc=d)]
+    fcfg = feature_config(cfg)
+    q = float(r["level_stats"]["noise_percentile"])
+    levels = np.array([input_level(a, fcfg, q) for a in tqdm(audio, desc="level")])
     empty = np.array([any(feats[d][i].shape[0] == 0 for d in detectors)
                       for i in range(len(corpus))])
     excluded: list[str] = []
@@ -325,6 +344,7 @@ def run(cfg: dict[str, Any], detectors: list[str], run_id: str | None) -> Path:
         keep = np.flatnonzero(~empty)
         corpus = corpus.iloc[keep].reset_index(drop=True)
         feats = {d: [f[i] for i in keep] for d, f in feats.items()}
+        levels = levels[keep]
         try:
             splits = detector_splits(corpus, cfg, seed)
             for n, f in splits.items():
@@ -354,10 +374,13 @@ def run(cfg: dict[str, Any], detectors: list[str], run_id: str | None) -> Path:
         "corpus": "own", **info, "seed": seed, "device": cfg["device"],
         "num_threads": n_threads, "label_convention": LABELS,
         "features": {"type": "lfcc", "dim": feature_dim(cfg), "vad": bool(r["vad"]),
+                     "drop_c0": bool(cfg["features"]["lfcc"]["drop_c0"]),
                      "highpass_hz": r["highpass_hz"], "highpass_order": int(r["highpass_order"]),
                      "align_crop": str(r["align_crop"])},
         "lfcc_input_seconds": (input_durations(corpus, feats[lfcc_det], hop_s)
                                if lfcc_det else None),
+        "lfcc_input_level_db": {"noise_percentile": q, "by_class": input_levels(corpus, levels),
+                                "note": "dB re full scale; the loader peak-normalizes clips (audio.peak_target)"},
         "alignment": align_stats or None,
         "excluded_no_frames": excluded,
         "bonafide_kinds": list(r["bonafide_kinds"]),

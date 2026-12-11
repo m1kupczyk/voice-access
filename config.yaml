@@ -73,6 +73,7 @@ features:
     cmvn_var: true           # per-utterance variance normalization
   lfcc:                      # replay countermeasure (stage 5)
     n_lfcc: 20               # static coefficients (including c0)
+    drop_c0: false           # true: drop c0 (log-energy level) and its deltas -> n_lfcc - 1 statics
     n_filters: 60            # linearly spaced triangular filters
     frame_ms: 20
     hop_ms: 10
@@ -159,6 +160,8 @@ antispoof:
       class_weight: balanced
       max_iter: 1000
       std_floor: 1.0e-8
+    level_stats:               # reported per class: level/SNR of the LFCC input (audio.vad frames)
+      noise_percentile: 10     # noise floor = this percentile of frame energies (dB)
     rotation:                  # secondary result: every (dev sessions, dev devices) assignment
       enabled: true
       max_assignments: 100     # seeded sample if more assignments exist

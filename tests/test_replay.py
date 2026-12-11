@@ -26,6 +26,7 @@ from src.antispoof.replay import (
 from src.challenge.asr import WhisperASR
 from src.challenge.pipeline import ChallengePipeline, cm_accepts, decide
 from src.config import load_config
+from src.data.audio import speech_level_snr
 from src.data.own import (
     check_no_leak,
     detector_splits,
@@ -106,6 +107,37 @@ def test_lfcc_no_deltas(cfg: dict[str, Any]) -> None:
     c = copy.deepcopy(cfg)
     c["features"]["lfcc"]["deltas"] = False
     assert extract_lfcc(voice(np.random.default_rng(0)), c).shape[1] == c["features"]["lfcc"]["n_lfcc"]
+
+
+def test_lfcc_drop_c0(cfg: dict[str, Any]) -> None:
+    x = voice(np.random.default_rng(0))
+    n = int(cfg["features"]["lfcc"]["n_lfcc"])
+    full = extract_lfcc(x, cfg)
+    c = copy.deepcopy(cfg)
+    c["features"]["lfcc"]["drop_c0"] = True
+    f = extract_lfcc(x, c)
+    assert feature_dim(c) == (n - 1) * 3 == f.shape[1]
+    keep = [j for j in range(3 * n) if j % n != 0]   # c0, delta c0, delta-delta c0 removed
+    np.testing.assert_allclose(f, full[:, keep], rtol=1e-5, atol=1e-5)
+    # Level invariance: a gain only shifts c0 (no CMVN), so the remaining coefficients stay.
+    np.testing.assert_allclose(extract_lfcc(0.1 * x, c), f, rtol=1e-3, atol=1e-2)
+    assert not np.allclose(extract_lfcc(0.1 * x, cfg)[:, 0], full[:, 0], atol=1.0)
+    del c["features"]["lfcc"]["drop_c0"]             # models saved before the key: c0 kept
+    assert np.array_equal(extract_lfcc(x, c), full)
+
+
+def test_speech_level_snr() -> None:
+    cfg = load_config()
+    v, eps = cfg["audio"]["vad"], float(cfg["audio"]["eps"])
+    rng = np.random.default_rng(0)
+    noise = 0.001 * rng.standard_normal(SR).astype(np.float32)
+    tone = 0.1 * np.sin(2 * np.pi * 300 * np.arange(SR) / SR).astype(np.float32)
+    x = np.concatenate([noise, tone + noise[: SR], noise])
+    speech, floor, snr = speech_level_snr(x, SR, v, eps, 10.0)
+    assert speech == pytest.approx(10 * np.log10(0.1 ** 2 / 2), abs=0.5)
+    assert floor == pytest.approx(-60.0, abs=1.0)
+    assert snr == pytest.approx(speech - floor)
+    assert np.isnan(speech_level_snr(np.zeros(10, np.float32), SR, v, eps, 10.0)[0])
 
 
 def test_linear_filterbank() -> None:
