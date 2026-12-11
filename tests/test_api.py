@@ -96,6 +96,7 @@ def cfg(tmp_path: Path) -> dict[str, Any]:
     metrics.write_text(json.dumps({"threshold_transfer": {"threshold": THRESHOLD}}))
     c["api"].update(db_path=str(tmp_path / "api.db"), threshold_file=str(metrics))
     c["paths"]["embeddings_dir"] = str(tmp_path / "emb")
+    c["api"]["replay"].update(enabled=False, model_path=None)  # tests enable the CM explicitly
     return c
 
 

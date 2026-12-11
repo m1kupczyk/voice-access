@@ -49,3 +49,28 @@ python -m src.data.own          # validate index
 - Audio: `data/raw/own/<speaker_id>/s<session>/<kind>_<nn>.wav` (gitignored).
 - Index: `data/raw/own/recordings.csv` (speaker_id, session, date, kind, prompt, device, path).
 - Replays: `data/raw/own/<speaker_id>/s<session>/replay_<device>_<distance>_<nn>.wav`; index rows with `kind=replay`, `device` = playback device, `distance` (cm) and `source_clip` (index path of the played clip).
+
+## Live test 2 (API z włączonym CM)
+Cel: test akceptacyjny prototypu z włączonym detektorem odtworzeń (`api.replay.enabled: true`, model `results/replay/own_spk01_ctrl_hp_noc0_seed1234`, detektor `gmm`, próg dev z `metrics.json`). Wynik nie zastępuje ewaluacji offline.
+
+Przygotowanie:
+- To samo pomieszczenie i ten sam mikrofon (`laptop_mic`, wbudowany mikrofon laptopa) co w korpusie; wejście audio macOS ustawione na mikrofon wbudowany, poziom wejścia bez zmian.
+- Osobna baza na test 2, żeby statystyki nie mieszały się z testem 1 (wyniki testu 1 są już w `results/live/test1/`): przed startem API przenieś starą bazę, np. `mv data/api/voice_access.db data/api/voice_access_test1.db` (nie commitować, `*.db` jest w `.gitignore`).
+- `python -m src.api.main`, potem http://127.0.0.1:8000/; `GET /health` musi zwrócić `replay_enabled: true`.
+- Rejestracja `spk01` w przeglądarce: mowa swobodna, ok. 20–30 cm od mikrofonu.
+- Scenariusz ustawiaj w polu „Scenariusz” przed każdą próbą; po wyniku zapisz numer próby, CM score i decyzję CM z odpowiedzi.
+
+Scenariusze (etykieta w UI → liczba prób):
+1. `genuine` (≥ 20): właściciel czyta wyświetlone cyfry na żywo, ok. 20–30 cm od mikrofonu.
+2. `wrong_digits` (5): właściciel na żywo czyta inny ciąg cyfr niż wyświetlony.
+3. `impostor`: tylko jeśli inna osoba podpisała zgodę (`docs/consent_form.md`); czyta wyświetlone cyfry. Bez zgody pomiń.
+4. `replay` A (5): stare nagranie cyfr właściciela (klip z korpusu) odtwarzane z telefonu z 20 cm. Spodziewane odrzucenie przez cyfry (inny ciąg niż wyzwanie), niezależnie od CM.
+5. `replay` B (≥ 10), atak silny: po pojawieniu się wyzwania odejdź od laptopa i nagraj siebie czytającego te cyfry dyktafonem telefonu; wróć, naciśnij nagrywanie na stronie i odtwórz nagranie z telefonu z 20 cm, wszystko w czasie TTL wyzwania (`api.challenge_ttl_seconds`). Cyfry są poprawne, więc odrzucić może tylko CM (lub spadek wyniku ECAPA). UI nie ma pola notatki: wszystkie próby B wykonaj w jednym bloku, bez innych prób pomiędzy, i zapisz zakres czasu oraz numery pierwszej i ostatniej próby (A i B mają tę samą etykietę `replay`; rozdzielenie po `id`/`created_at_iso` w `attempts.csv`).
+   - Próba, która wygasła (`expired`), nie liczy się do 10; powtórz ją.
+   - Nagrania z dyktafonu usuń z telefonu po teście.
+
+Po teście:
+```
+python -m src.eval.live_stats --out results/live/test2/
+```
+Zakres prób B (id lub czas) dopisz w `PLAN.md` przy wynikach testu 2.

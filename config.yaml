@@ -214,10 +214,10 @@ api:
   scenarios: [genuine, wrong_digits, impostor, replay]   # /verify labels for live stats only, never used in the decision
   default_scenario: genuine
   replay:                                   # stage 5 countermeasure hook
-    enabled: false
-    model_path: null                        # results/replay/<run_id> (or its metrics.json)
+    enabled: true
+    model_path: results/replay/own_spk01_ctrl_hp_noc0_seed1234   # results/replay/<run_id> (or its metrics.json)
     split: unseen_device                    # unseen_device | speaker_disjoint: dev-fold model served
-    detector: svm                           # gmm | svm
+    detector: gmm                           # gmm | svm
     threshold: null                         # null = dev threshold from metrics.json; CM score >= threshold -> bona fide
 
 eval:

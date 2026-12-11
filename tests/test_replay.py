@@ -475,6 +475,55 @@ def test_cm_preprocessing_matches_api(cfg: dict[str, Any], tmp_path: Path) -> No
     assert f.shape[0] < extract_lfcc(offline, cfg).shape[0]   # CM VAD trims the silence once
 
 
+def test_cm_score_offline_equals_api(cfg: dict[str, Any], tmp_path: Path) -> None:
+    """Same WAV -> same CM score via run_replay (run config) and the API (served config).
+
+    The model is trained with the deployable settings (high-pass, drop_c0, vad); the API config
+    keeps the defaults, so the API must take the feature settings from the saved model.
+    """
+    import io
+
+    import soundfile as sf
+
+    from src.antispoof.replay import extract_cm_features, feature_config
+    from src.api.service import decode_audio, load_replay_detector
+    from src.eval.run_replay import load_clip
+
+    run_cfg = copy.deepcopy(cfg)
+    run_cfg["antispoof"]["replay"].update(highpass_hz=120.0, vad=True, align_crop="none")
+    run_cfg["features"]["lfcc"]["drop_c0"] = True
+    f, y = dataset(run_cfg, ["phone"], 6, seed=11)
+    det = GmmPairDetector(run_cfg).fit(f, y)
+    (tmp_path / "models").mkdir()
+    det.save(tmp_path / "models" / "unseen_device_gmm.npz")
+    metrics = {"splits": {"unseen_device": {"detectors": {"gmm": {
+        "model_path": "models/unseen_device_gmm.npz", "threshold": 0.5}}}}}
+    (tmp_path / "metrics.json").write_text(json.dumps(metrics))
+
+    rng = np.random.default_rng(12)
+    x = np.concatenate([np.zeros(SR // 2, np.float32), 0.5 * voice(rng),
+                        np.zeros(SR // 2, np.float32)])
+    wav = tmp_path / "clip.wav"
+    sf.write(wav, x, SR, subtype="PCM_16")
+    offline_feats = extract_cm_features(load_clip(str(wav), run_cfg), feature_config(run_cfg))
+    offline = det.score_features(offline_feats)
+
+    api_cfg = copy.deepcopy(cfg)
+    assert api_cfg["antispoof"]["replay"]["highpass_hz"] is None
+    assert api_cfg["features"]["lfcc"]["drop_c0"] is False
+    api_cfg["api"]["replay"].update(enabled=True, model_path=str(tmp_path),
+                                    split="unseen_device", detector="gmm", threshold=None)
+    served, thr = load_replay_detector(api_cfg)
+    assert thr == 0.5
+    assert served.fcfg == feature_config(run_cfg)
+    api = served.score(decode_audio(wav.read_bytes(), api_cfg))
+    assert api == offline
+    assert offline_feats.shape[1] == feature_dim(run_cfg) < feature_dim(api_cfg)
+    buf = io.BytesIO()
+    sf.write(buf, x, SR, format="WAV", subtype="PCM_16")
+    assert served.score(decode_audio(buf.getvalue(), api_cfg)) == offline
+
+
 def test_apply_overrides(cfg: dict[str, Any]) -> None:
     from src.config import apply_overrides
 
