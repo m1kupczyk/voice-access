@@ -1,0 +1,9 @@
+{
+  "experiment": "system",
+  "run_id": "own_spk01_cm_primary_seed1234",
+  "seed": 1234,
+  "num_threads": 1,
+  "git_commit": "6de52cea2890b78bf2b0dd94b8b81e980b26bfa5",
+  "git_dirty": false,
+  "git_dirty_files": []
+}

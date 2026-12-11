@@ -1,0 +1,13 @@
+assignment,dev_devices,dev_sessions,is_primary,detector,n_dev,n_eval,threshold,dev_oof_eer,eval_eer,eval_apcer,eval_bpcer
+0,bt_speaker+phone,spk01:1,True,gmm,155,93,6.043443198,0,0,0,0.1290322581
+0,bt_speaker+phone,spk01:1,True,svm,155,93,-0.07733153304,0,0,0,0
+1,bt_speaker+phone,spk01:2,False,gmm,155,93,5.442975462,0,0,0,0
+1,bt_speaker+phone,spk01:2,False,svm,155,93,0.3172935174,0,0,0,0.2258064516
+2,bt_speaker+tablet,spk01:1,False,gmm,155,93,6.53850853,0,0,0,0.06451612903
+2,bt_speaker+tablet,spk01:1,False,svm,155,93,-0.1274931361,0,0,0,0
+3,bt_speaker+tablet,spk01:2,False,gmm,155,93,4.914496284,0,0,0,0
+3,bt_speaker+tablet,spk01:2,False,svm,155,93,0.3097194384,0,0,0,0.2580645161
+4,phone+tablet,spk01:1,False,gmm,155,93,8.919642268,0,0.06451612903,0.1290322581,0
+4,phone+tablet,spk01:1,False,svm,155,93,0.1236532212,0,0,0.2096774194,0
+5,phone+tablet,spk01:2,False,gmm,155,93,9.050099675,0,0,0,0
+5,phone+tablet,spk01:2,False,svm,155,93,0.3960582278,0,0.03225806452,0,0.1290322581

@@ -1,0 +1,7 @@
+assignment,dev_devices,dev_sessions,is_primary,detector,n_dev,n_eval,threshold,dev_oof_eer,eval_eer,eval_apcer,eval_bpcer
+0,bt_speaker+phone,spk01:1,True,shortcut,155,93,-1.174298559,0.03225806452,0,0,0.03225806452
+1,bt_speaker+phone,spk01:2,False,shortcut,155,93,-0.7682804573,0.03225806452,0,0,0
+2,bt_speaker+tablet,spk01:1,False,shortcut,155,93,-1.114013949,0.03225806452,0.02419354839,0,0.03225806452
+3,bt_speaker+tablet,spk01:2,False,shortcut,155,93,-0.9795700061,0.03225806452,0,0.06451612903,0
+4,phone+tablet,spk01:1,False,shortcut,155,93,-2.327858695,0.03225806452,0.1935483871,0.6129032258,0
+5,phone+tablet,spk01:2,False,shortcut,155,93,-2.52513636,0.03225806452,0.03225806452,0.8709677419,0

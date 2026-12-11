@@ -1,0 +1,580 @@
+{
+  "corpus": "own",
+  "split_mode": "single_speaker",
+  "n_speakers": 1,
+  "seed": 1234,
+  "device": "cpu",
+  "num_threads": 1,
+  "label_convention": "label 1 = bona fide, 0 = replay; higher score = bona fide; accept if score >= threshold",
+  "features": {
+    "type": "lfcc",
+    "dim": 60,
+    "vad": true,
+    "highpass_hz": 120,
+    "highpass_order": 4,
+    "align_crop": "speech"
+  },
+  "lfcc_input_seconds": {
+    "bonafide/digits": {
+      "n": 60,
+      "mean": 4.189333333333334,
+      "min": 3.13,
+      "max": 6.84
+    },
+    "bonafide/free": {
+      "n": 2,
+      "mean": 59.875,
+      "min": 59.74,
+      "max": 60.01
+    },
+    "replay/digits": {
+      "n": 360,
+      "mean": 4.1203611111111105,
+      "min": 3.0,
+      "max": 6.88
+    },
+    "replay/free": {
+      "n": 12,
+      "mean": 59.54583333333333,
+      "min": 57.94,
+      "max": 60.01
+    }
+  },
+  "alignment": {
+    "mode": "speech",
+    "n_replays": 372,
+    "max_lag_disagreement_ms_limit": 100.0,
+    "lag_s_min": -2.057,
+    "lag_s_median": 1.022875,
+    "lag_s_max": 5.630625,
+    "lag_disagreement_s_min": 0.0,
+    "lag_disagreement_s_median": 0.008,
+    "lag_disagreement_s_max": 0.0456875,
+    "clamped_s_min": 0.0,
+    "clamped_s_median": 0.0,
+    "clamped_s_max": 1.787,
+    "n_clamped": 3
+  },
+  "excluded_no_frames": [],
+  "bonafide_kinds": [
+    "free",
+    "digits"
+  ],
+  "n_bonafide": 62,
+  "n_replay": 372,
+  "n_indexed_missing_on_disk": 0,
+  "playback_devices": [
+    "bt_speaker",
+    "phone",
+    "tablet"
+  ],
+  "distances": [
+    "100",
+    "20"
+  ],
+  "threshold_method": "eer",
+  "model_paths_relative_to": "run directory",
+  "splits": {
+    "unseen_device": {
+      "description": "replay by playback device, bona fide by session (per speaker); source clip and its replays in one fold, cross-fold replays dropped",
+      "counts": {
+        "dev": {
+          "bonafide": 31,
+          "replay": 124,
+          "source_clips": 31,
+          "bonafide_by": {
+            "device": {
+              "laptop_mic": 31
+            },
+            "distance": {
+              "": 31
+            },
+            "session": {
+              "1": 31
+            },
+            "src_kind": {
+              "digits": 30,
+              "free": 1
+            }
+          },
+          "replay_by": {
+            "device": {
+              "bt_speaker": 62,
+              "phone": 62
+            },
+            "distance": {
+              "100": 62,
+              "20": 62
+            },
+            "session": {
+              "1": 124
+            },
+            "src_kind": {
+              "digits": 120,
+              "free": 4
+            }
+          }
+        },
+        "eval": {
+          "bonafide": 31,
+          "replay": 62,
+          "source_clips": 31,
+          "bonafide_by": {
+            "device": {
+              "laptop_mic": 31
+            },
+            "distance": {
+              "": 31
+            },
+            "session": {
+              "2": 31
+            },
+            "src_kind": {
+              "digits": 30,
+              "free": 1
+            }
+          },
+          "replay_by": {
+            "device": {
+              "tablet": 62
+            },
+            "distance": {
+              "100": 31,
+              "20": 31
+            },
+            "session": {
+              "2": 62
+            },
+            "src_kind": {
+              "digits": 60,
+              "free": 2
+            }
+          }
+        },
+        "dropped_replays": 186
+      },
+      "detectors": {
+        "gmm": {
+          "model_path": "models/unseen_device_gmm.npz",
+          "threshold": 6.260667136426352,
+          "dev_scores": "out_of_fold",
+          "dev_oof_eer": 0.0,
+          "eval_eer": 0.0,
+          "threshold_transfer": {
+            "method": "eer",
+            "far_target": null,
+            "threshold": 6.260667136426352,
+            "n_dev": 155,
+            "n_eval": 93,
+            "dev_far": 0.0,
+            "dev_frr": 0.0,
+            "dev_eer": 0.0,
+            "eval_far": 0.0,
+            "eval_frr": 0.16129032258064513,
+            "eval_eer": 0.0
+          },
+          "eval_at_dev_threshold": {
+            "apcer": {
+              "k": 0,
+              "n": 62,
+              "rate": 0.0,
+              "ci": [
+                0.0,
+                0.057762634429290936
+              ]
+            },
+            "bpcer": {
+              "k": 5,
+              "n": 31,
+              "rate": 0.16129032258064516,
+              "ci": [
+                0.05452432621508354,
+                0.33727158497317933
+              ]
+            },
+            "apcer_by": {
+              "device": {
+                "tablet": {
+                  "k": 0,
+                  "n": 62,
+                  "rate": 0.0,
+                  "ci": [
+                    0.0,
+                    0.057762634429290936
+                  ]
+                }
+              },
+              "distance": {
+                "100": {
+                  "k": 0,
+                  "n": 31,
+                  "rate": 0.0,
+                  "ci": [
+                    0.0,
+                    0.11218874692236996
+                  ]
+                },
+                "20": {
+                  "k": 0,
+                  "n": 31,
+                  "rate": 0.0,
+                  "ci": [
+                    0.0,
+                    0.11218874692236996
+                  ]
+                }
+              },
+              "session": {
+                "2": {
+                  "k": 0,
+                  "n": 62,
+                  "rate": 0.0,
+                  "ci": [
+                    0.0,
+                    0.057762634429290936
+                  ]
+                }
+              }
+            },
+            "bpcer_by": {
+              "session": {
+                "2": {
+                  "k": 5,
+                  "n": 31,
+                  "rate": 0.16129032258064516,
+                  "ci": [
+                    0.05452432621508354,
+                    0.33727158497317933
+                  ]
+                }
+              },
+              "src_kind": {
+                "digits": {
+                  "k": 4,
+                  "n": 30,
+                  "rate": 0.13333333333333333,
+                  "ci": [
+                    0.03755349633836333,
+                    0.30721835027612676
+                  ]
+                },
+                "free": {
+                  "k": 1,
+                  "n": 1,
+                  "rate": 1.0,
+                  "ci": [
+                    0.025000000000000022,
+                    1.0
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "svm": {
+          "model_path": "models/unseen_device_svm.npz",
+          "threshold": -0.05197381261122691,
+          "dev_scores": "out_of_fold",
+          "dev_oof_eer": 0.0,
+          "eval_eer": 0.0,
+          "threshold_transfer": {
+            "method": "eer",
+            "far_target": null,
+            "threshold": -0.05197381261122691,
+            "n_dev": 155,
+            "n_eval": 93,
+            "dev_far": 0.0,
+            "dev_frr": 0.0,
+            "dev_eer": 0.0,
+            "eval_far": 0.0,
+            "eval_frr": 0.0,
+            "eval_eer": 0.0
+          },
+          "eval_at_dev_threshold": {
+            "apcer": {
+              "k": 0,
+              "n": 62,
+              "rate": 0.0,
+              "ci": [
+                0.0,
+                0.057762634429290936
+              ]
+            },
+            "bpcer": {
+              "k": 0,
+              "n": 31,
+              "rate": 0.0,
+              "ci": [
+                0.0,
+                0.11218874692236996
+              ]
+            },
+            "apcer_by": {
+              "device": {
+                "tablet": {
+                  "k": 0,
+                  "n": 62,
+                  "rate": 0.0,
+                  "ci": [
+                    0.0,
+                    0.057762634429290936
+                  ]
+                }
+              },
+              "distance": {
+                "100": {
+                  "k": 0,
+                  "n": 31,
+                  "rate": 0.0,
+                  "ci": [
+                    0.0,
+                    0.11218874692236996
+                  ]
+                },
+                "20": {
+                  "k": 0,
+                  "n": 31,
+                  "rate": 0.0,
+                  "ci": [
+                    0.0,
+                    0.11218874692236996
+                  ]
+                }
+              },
+              "session": {
+                "2": {
+                  "k": 0,
+                  "n": 62,
+                  "rate": 0.0,
+                  "ci": [
+                    0.0,
+                    0.057762634429290936
+                  ]
+                }
+              }
+            },
+            "bpcer_by": {
+              "session": {
+                "2": {
+                  "k": 0,
+                  "n": 31,
+                  "rate": 0.0,
+                  "ci": [
+                    0.0,
+                    0.11218874692236996
+                  ]
+                }
+              },
+              "src_kind": {
+                "digits": {
+                  "k": 0,
+                  "n": 30,
+                  "rate": 0.0,
+                  "ci": [
+                    0.0,
+                    0.11570330822202778
+                  ]
+                },
+                "free": {
+                  "k": 0,
+                  "n": 1,
+                  "rate": 0.0,
+                  "ci": [
+                    0.0,
+                    0.975
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "shortcut": {
+          "model_path": "models/unseen_device_shortcut.npz",
+          "threshold": -0.10212739837085216,
+          "dev_scores": "out_of_fold",
+          "dev_oof_eer": 0.16129032258064513,
+          "eval_eer": 0.09677419354838711,
+          "threshold_transfer": {
+            "method": "eer",
+            "far_target": null,
+            "threshold": -0.10212739837085216,
+            "n_dev": 155,
+            "n_eval": 93,
+            "dev_far": 0.16129032258064516,
+            "dev_frr": 0.16129032258064513,
+            "dev_eer": 0.16129032258064513,
+            "eval_far": 0.5645161290322581,
+            "eval_frr": 0.0,
+            "eval_eer": 0.09677419354838711
+          },
+          "eval_at_dev_threshold": {
+            "apcer": {
+              "k": 35,
+              "n": 62,
+              "rate": 0.5645161290322581,
+              "ci": [
+                0.4325739643641524,
+                0.6900879377318291
+              ]
+            },
+            "bpcer": {
+              "k": 0,
+              "n": 31,
+              "rate": 0.0,
+              "ci": [
+                0.0,
+                0.11218874692236996
+              ]
+            },
+            "apcer_by": {
+              "device": {
+                "tablet": {
+                  "k": 35,
+                  "n": 62,
+                  "rate": 0.5645161290322581,
+                  "ci": [
+                    0.4325739643641524,
+                    0.6900879377318291
+                  ]
+                }
+              },
+              "distance": {
+                "100": {
+                  "k": 17,
+                  "n": 31,
+                  "rate": 0.5483870967741935,
+                  "ci": [
+                    0.3603423271608172,
+                    0.7268350139962649
+                  ]
+                },
+                "20": {
+                  "k": 18,
+                  "n": 31,
+                  "rate": 0.5806451612903226,
+                  "ci": [
+                    0.39075922249209244,
+                    0.7545240492613484
+                  ]
+                }
+              },
+              "session": {
+                "2": {
+                  "k": 35,
+                  "n": 62,
+                  "rate": 0.5645161290322581,
+                  "ci": [
+                    0.4325739643641524,
+                    0.6900879377318291
+                  ]
+                }
+              }
+            },
+            "bpcer_by": {
+              "session": {
+                "2": {
+                  "k": 0,
+                  "n": 31,
+                  "rate": 0.0,
+                  "ci": [
+                    0.0,
+                    0.11218874692236996
+                  ]
+                }
+              },
+              "src_kind": {
+                "digits": {
+                  "k": 0,
+                  "n": 30,
+                  "rate": 0.0,
+                  "ci": [
+                    0.0,
+                    0.11570330822202778
+                  ]
+                },
+                "free": {
+                  "k": 0,
+                  "n": 1,
+                  "rate": 0.0,
+                  "ci": [
+                    0.0,
+                    0.975
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "dev_devices": [
+        "bt_speaker",
+        "phone"
+      ],
+      "eval_devices": [
+        "tablet"
+      ],
+      "dev_sessions": [
+        1
+      ],
+      "eval_sessions": [
+        2
+      ]
+    }
+  },
+  "skipped_splits": {
+    "speaker_disjoint": "needs >= 3 speakers, found 1"
+  },
+  "selected_detector": {
+    "rule": "among antispoof.replay.detectors: lowest dev out-of-fold EER; ties -> first in that order (eval not used)",
+    "dev_oof_eer": {
+      "gmm": 0.0,
+      "svm": 0.0
+    },
+    "detector": "gmm"
+  },
+  "rotation": {
+    "description": "secondary: all (dev sessions, dev devices) assignments of the unseen_device split, same seed and settings; primary is the configured split",
+    "n_assignments": 6,
+    "skipped": [],
+    "per_detector": {
+      "gmm": {
+        "n_assignments": 6,
+        "eval_eer_mean": 0.005376344086021503,
+        "eval_eer_min": 0.0,
+        "eval_eer_max": 0.03225806451612902,
+        "eval_apcer_mean": 0.01881720430107527,
+        "eval_apcer_min": 0.0,
+        "eval_apcer_max": 0.11290322580645161,
+        "eval_bpcer_mean": 0.06451612903225806,
+        "eval_bpcer_min": 0.0,
+        "eval_bpcer_max": 0.16129032258064516
+      },
+      "svm": {
+        "n_assignments": 6,
+        "eval_eer_mean": 0.004032258064516126,
+        "eval_eer_min": 0.0,
+        "eval_eer_max": 0.02419354838709676,
+        "eval_apcer_mean": 0.0,
+        "eval_apcer_min": 0.0,
+        "eval_apcer_max": 0.0,
+        "eval_bpcer_mean": 0.16129032258064516,
+        "eval_bpcer_min": 0.0,
+        "eval_bpcer_max": 0.41935483870967744
+      },
+      "shortcut": {
+        "n_assignments": 6,
+        "eval_eer_mean": 0.16801075268817203,
+        "eval_eer_min": 0.040322580645161275,
+        "eval_eer_max": 0.32258064516129037,
+        "eval_apcer_mean": 0.20967741935483872,
+        "eval_apcer_min": 0.04838709677419355,
+        "eval_apcer_max": 0.5645161290322581,
+        "eval_bpcer_mean": 0.3010752688172043,
+        "eval_bpcer_min": 0.0,
+        "eval_bpcer_max": 0.7741935483870968
+      }
+    },
+    "table": "rotation.csv"
+  },
+  "terms": "ISO/IEC 30107-3: APCER = replay presentations accepted as bona fide, BPCER = bona fide presentations rejected; CIs exact Clopper-Pearson"
+}

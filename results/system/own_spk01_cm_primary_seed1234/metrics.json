@@ -1,0 +1,245 @@
+{
+  "corpus": "own",
+  "split_mode": "single_speaker",
+  "n_speakers": 1,
+  "seed": 1234,
+  "num_threads": 1,
+  "replay_run": "results/replay/own_spk01_primary_seed1234",
+  "cm_split": "unseen_device",
+  "cm_detector": "gmm",
+  "cm_threshold": 6.043443197807828,
+  "cm_model_path": "models/unseen_device_gmm.npz",
+  "cm_feature_config": {
+    "vad": true,
+    "highpass_hz": null,
+    "align_crop": "none"
+  },
+  "speaker_threshold": 0.46715521812438965,
+  "speaker_threshold_source": "results/challenge/cv_full_seed1234/metrics.json:threshold_transfer.threshold",
+  "impostor_source": "common_voice",
+  "n_impostor_speakers_common_voice": 20,
+  "n_enrolled_speakers": 1,
+  "enroll_sessions": {
+    "spk01": [
+      1
+    ]
+  },
+  "replay_challenge": "digits of the source clip (worst case for the digit check)",
+  "scenarios": {
+    "genuine": {
+      "n": 30,
+      "n_claimed_speakers": 1,
+      "accept_speaker_only": {
+        "k": 30,
+        "n": 30,
+        "rate": 1.0,
+        "ci": [
+          0.8842966917779722,
+          1.0
+        ]
+      },
+      "accept_digits_only": {
+        "k": 29,
+        "n": 30,
+        "rate": 0.9666666666666667,
+        "ci": [
+          0.8278305443665873,
+          0.9991564290733695
+        ]
+      },
+      "accept_cm_only": {
+        "k": 27,
+        "n": 30,
+        "rate": 0.9,
+        "ci": [
+          0.7347115495257919,
+          0.9788828629702774
+        ]
+      },
+      "accept_cm_off": {
+        "k": 29,
+        "n": 30,
+        "rate": 0.9666666666666667,
+        "ci": [
+          0.8278305443665873,
+          0.9991564290733695
+        ]
+      },
+      "accept_cm_on": {
+        "k": 27,
+        "n": 30,
+        "rate": 0.9,
+        "ci": [
+          0.7347115495257919,
+          0.9788828629702774
+        ]
+      }
+    },
+    "impostor": {
+      "n": 100,
+      "n_claimed_speakers": 1,
+      "accept_speaker_only": {
+        "k": 0,
+        "n": 100,
+        "rate": 0.0,
+        "ci": [
+          0.0,
+          0.03621669264517641
+        ]
+      },
+      "accept_digits_only": {
+        "k": 96,
+        "n": 100,
+        "rate": 0.96,
+        "ci": [
+          0.9007428432873401,
+          0.9889955060138118
+        ]
+      },
+      "accept_cm_only": {
+        "k": 38,
+        "n": 100,
+        "rate": 0.38,
+        "ci": [
+          0.28476747614147946,
+          0.4825393057508065
+        ]
+      },
+      "accept_cm_off": {
+        "k": 0,
+        "n": 100,
+        "rate": 0.0,
+        "ci": [
+          0.0,
+          0.03621669264517641
+        ]
+      },
+      "accept_cm_on": {
+        "k": 0,
+        "n": 100,
+        "rate": 0.0,
+        "ci": [
+          0.0,
+          0.03621669264517641
+        ]
+      }
+    },
+    "replay": {
+      "n": 60,
+      "n_claimed_speakers": 1,
+      "accept_speaker_only": {
+        "k": 8,
+        "n": 60,
+        "rate": 0.13333333333333333,
+        "ci": [
+          0.0593644227053572,
+          0.24592222113041987
+        ]
+      },
+      "accept_digits_only": {
+        "k": 58,
+        "n": 60,
+        "rate": 0.9666666666666667,
+        "ci": [
+          0.8847189555807483,
+          0.9959373753579065
+        ]
+      },
+      "accept_cm_only": {
+        "k": 0,
+        "n": 60,
+        "rate": 0.0,
+        "ci": [
+          0.0,
+          0.05962949228616691
+        ]
+      },
+      "accept_cm_off": {
+        "k": 8,
+        "n": 60,
+        "rate": 0.13333333333333333,
+        "ci": [
+          0.0593644227053572,
+          0.24592222113041987
+        ]
+      },
+      "accept_cm_on": {
+        "k": 0,
+        "n": 60,
+        "rate": 0.0,
+        "ci": [
+          0.0,
+          0.05962949228616691
+        ]
+      },
+      "by": {
+        "device": {
+          "tablet": {
+            "accept_cm_off": {
+              "k": 8,
+              "n": 60,
+              "rate": 0.13333333333333333,
+              "ci": [
+                0.0593644227053572,
+                0.24592222113041987
+              ]
+            },
+            "accept_cm_on": {
+              "k": 0,
+              "n": 60,
+              "rate": 0.0,
+              "ci": [
+                0.0,
+                0.05962949228616691
+              ]
+            }
+          }
+        },
+        "distance": {
+          "100": {
+            "accept_cm_off": {
+              "k": 1,
+              "n": 30,
+              "rate": 0.03333333333333333,
+              "ci": [
+                0.0008435709266304795,
+                0.17216945563341265
+              ]
+            },
+            "accept_cm_on": {
+              "k": 0,
+              "n": 30,
+              "rate": 0.0,
+              "ci": [
+                0.0,
+                0.11570330822202778
+              ]
+            }
+          },
+          "20": {
+            "accept_cm_off": {
+              "k": 7,
+              "n": 30,
+              "rate": 0.23333333333333334,
+              "ci": [
+                0.09933786495801977,
+                0.4228365229782195
+              ]
+            },
+            "accept_cm_on": {
+              "k": 0,
+              "n": 30,
+              "rate": 0.0,
+              "ci": [
+                0.0,
+                0.11570330822202778
+              ]
+            }
+          }
+        }
+      }
+    }
+  },
+  "rate_ci": "exact Clopper-Pearson",
+  "note": "Only eval-fold clips of the CM split are scored. Common Voice impostors (if used) come from another recording domain, which also affects the CM score."
+}
