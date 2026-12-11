@@ -3,7 +3,7 @@
 Parameters (durations, number of prompts, devices) are set in `config.yaml` under `own_corpus`.
 
 ## Consent
-- Each speaker signs a written consent form before recording (purpose: thesis research; voice data is a GDPR special category; raw audio stays local; withdrawal possible at any time, which deletes the speaker's files and index rows).
+- Each speaker signs a written consent form before recording (template: [`docs/consent_form.md`](docs/consent_form.md), Polish; purpose: thesis research; voice data is a GDPR special category; raw audio stays local; withdrawal possible at any time, which deletes the speaker's files and index rows).
 - The signed form is stored on paper or offline, never in the repository. It is linked to the speaker only through a private key sheet (name ↔ `spkNN`) kept outside the repository.
 - The recorder refuses to run without `--consent`.
 

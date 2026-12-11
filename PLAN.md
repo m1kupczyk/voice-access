@@ -231,7 +231,7 @@ Done when:
 - [x] `src/config.py` and `src/repro.py`
 - [x] Audio loader + unit tests
 - [x] VoxCeleb1 test downloaded, manifest built, trial list check passes
-- [ ] Own-corpus recorder CLI + recording protocol + consent form (CLI `python -m src.data.record` and `RECORDING_PROTOCOL.md` done; consent form template not in the repository yet)
+- [x] Own-corpus recorder CLI + recording protocol + consent form (CLI `python -m src.data.record`, `RECORDING_PROTOCOL.md`, template `docs/consent_form.md`; signed forms are kept offline, never in the repository)
 - [x] Own-corpus split mode (speaker-disjoint with >= 3 speakers, else single-speaker) + unit tests, mode written to `metrics.json`
 - [x] Final step: `spk01` session 1 recorded (2026-12-10, `data/raw/own/spk01/s1/`)
 - [x] Final step: `spk01` session 2 recorded (2026-12-11, `data/raw/own/spk01/s2/`)

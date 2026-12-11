@@ -14,6 +14,7 @@ from src.data import common_voice as cv
 from src.eval.run_challenge import (
     asr_metrics,
     build_trials,
+    far_frr,
     own_split_info,
     scenario_rates,
 )
@@ -116,8 +117,15 @@ def test_trials_and_rates() -> None:
     counts = t["scenario"].value_counts().to_dict()
     assert counts == {"genuine": 4, "impostor": 4, "wrong_digits": 4, "replay": 4}
     assert (t.loc[t["scenario"] == "replay", "challenge"] != "").all()
-    r = scenario_rates(t, 0.5)
+    r = scenario_rates(t, 0.5, 0.95)
     assert r["genuine"]["accept_speaker_only"] == 1.0
+    assert r["genuine"]["accept_combined_k"] == 3 and r["genuine"]["n"] == 4
+    lo, hi = r["genuine"]["accept_combined_ci"]
+    assert lo < 0.75 < hi
+    ff = far_frr(t, 0.5, 0.95)
+    assert ff["speaker_only"]["far"]["k"] == 0 and ff["speaker_only"]["far"]["n"] == 4
+    assert ff["speaker_only"]["frr"]["k"] == 0
+    assert ff["combined"]["frr"]["k"] == 1 and ff["combined"]["frr"]["rate"] == 0.25
     assert r["genuine"]["accept_combined"] == 0.75  # one misrecognized utterance
     assert r["impostor"]["accept_speaker_only"] == 0.0
     assert r["wrong_digits"]["accept_combined"] == 0.0
@@ -132,3 +140,17 @@ def test_own_split_info() -> None:
                     (5, "speaker_disjoint")]:
         info = own_split_info({f"spk{i:02d}": emb for i in range(n)}, cfg)
         assert info == {"split_mode": mode, "n_speakers": n}
+
+
+@pytest.mark.parametrize("k,n", [(0, 30), (0, 100), (29, 30), (30, 30), (1, 30), (50, 100)])
+@pytest.mark.parametrize("level", [0.95, 0.99])
+def test_clopper_pearson_matches_scipy(k: int, n: int, level: float) -> None:
+    from scipy.stats import binomtest
+
+    from src.eval.metrics import clopper_pearson_ci, rate_with_ci
+
+    ref = binomtest(k, n).proportion_ci(confidence_level=level, method="exact")
+    lo, hi = clopper_pearson_ci(k, n, level)
+    assert lo == pytest.approx(ref.low, abs=1e-12) and hi == pytest.approx(ref.high, abs=1e-12)
+    r = rate_with_ci(k, n, level)
+    assert r["k"] == k and r["n"] == n and r["rate"] == k / n and r["ci"] == [lo, hi]

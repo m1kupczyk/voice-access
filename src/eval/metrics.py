@@ -230,3 +230,21 @@ def percentile_ci(samples: np.ndarray, ci_level: float) -> tuple[Any, Any]:
     alpha = (1.0 - ci_level) / 2.0
     lo, hi = np.quantile(np.asarray(samples), [alpha, 1.0 - alpha], axis=0)
     return lo, hi
+
+
+def clopper_pearson_ci(k: int, n: int, level: float) -> tuple[float, float]:
+    """Exact two-sided Clopper-Pearson CI for a binomial proportion k/n."""
+    from scipy.stats import beta
+
+    if n <= 0 or not 0 <= k <= n:
+        raise ValueError(f"invalid counts k={k}, n={n}")
+    alpha = 1.0 - level
+    lo = 0.0 if k == 0 else float(beta.ppf(alpha / 2.0, k, n - k + 1))
+    hi = 1.0 if k == n else float(beta.ppf(1.0 - alpha / 2.0, k + 1, n - k))
+    return lo, hi
+
+
+def rate_with_ci(k: int, n: int, level: float) -> dict[str, Any]:
+    """Count, rate and exact Clopper-Pearson CI as a JSON-ready dict."""
+    lo, hi = clopper_pearson_ci(k, n, level)
+    return {"k": int(k), "n": int(n), "rate": k / n, "ci": [lo, hi]}

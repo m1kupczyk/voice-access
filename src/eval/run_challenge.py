@@ -36,7 +36,7 @@ from src.config import load_config
 from src.data import common_voice as cv
 from src.data.audio import load_audio
 from src.eval.metrics import (
-    compute_eer, percentile_ci, speaker_bootstrap_eer, speaker_disjoint_split,
+    compute_eer, percentile_ci, rate_with_ci, speaker_bootstrap_eer, speaker_disjoint_split,
     transfer_threshold_from_config,
 )
 from src.models.ecapa import EcapaEmbedder
@@ -169,19 +169,54 @@ def build_trials(
     return pd.DataFrame(rows)
 
 
-def scenario_rates(trials: pd.DataFrame, threshold: float) -> dict[str, Any]:
-    """Per scenario: trial count and acceptance rate by speaker check, digits check, combined."""
-    out: dict[str, Any] = {}
+RATE_CI_METHOD = "clopper_pearson_exact"
+
+
+def scenario_rates(trials: pd.DataFrame, threshold: float, ci_level: float) -> dict[str, Any]:
+    """Per scenario: trial count and acceptance rate by speaker check, digits check, combined.
+
+    Each rate also gets its accept count (`<rate>_k`, out of `n`) and an exact
+    Clopper-Pearson CI (`<rate>_ci`) at `ci_level`.
+    """
+    out: dict[str, Any] = {"ci_level": ci_level, "ci_method": RATE_CI_METHOD}
     for scn in SCENARIOS:
         t = trials[trials["scenario"] == scn]
         if t.empty:
             out[scn] = {"n": 0}
             continue
         dec = [decide(r.challenge, r.recognized, r.score, threshold) for r in t.itertuples()]
-        out[scn] = {"n": len(t),
-                    "accept_speaker_only": float(np.mean([d.score_ok for d in dec])),
-                    "accept_digits_only": float(np.mean([d.digits_ok for d in dec])),
-                    "accept_combined": float(np.mean([d.accepted for d in dec]))}
+        n = len(t)
+        block: dict[str, Any] = {"n": n}
+        for key, attr in (("accept_speaker_only", "score_ok"), ("accept_digits_only", "digits_ok"),
+                          ("accept_combined", "accepted")):
+            r = rate_with_ci(sum(bool(getattr(d, attr)) for d in dec), n, ci_level)
+            block[key] = r["rate"]
+            block[f"{key}_k"] = r["k"]
+            block[f"{key}_ci"] = r["ci"]
+        out[scn] = block
+    return out
+
+
+def far_frr(trials: pd.DataFrame, threshold: float, ci_level: float) -> dict[str, Any]:
+    """FAR (impostor trials accepted) and FRR (genuine trials rejected) at `threshold`.
+
+    Reported for the speaker-only decision and the combined (speaker + digits) decision,
+    each with counts and an exact Clopper-Pearson CI at `ci_level`.
+    """
+    out: dict[str, Any] = {"threshold": float(threshold), "ci_level": ci_level,
+                           "ci_method": RATE_CI_METHOD,
+                           "definition": "far: impostor scenario accepted; frr: genuine rejected"}
+    dec = {scn: [decide(r.challenge, r.recognized, r.score, threshold)
+                 for r in trials[trials["scenario"] == scn].itertuples()]
+           for scn in ("genuine", "impostor")}
+    for name, attr in (("speaker_only", "score_ok"), ("combined", "accepted")):
+        block: dict[str, Any] = {}
+        imp, gen = dec["impostor"], dec["genuine"]
+        if imp:
+            block["far"] = rate_with_ci(sum(bool(getattr(d, attr)) for d in imp), len(imp), ci_level)
+        if gen:
+            block["frr"] = rate_with_ci(sum(not getattr(d, attr) for d in gen), len(gen), ci_level)
+        out[name] = block
     return out
 
 
@@ -244,6 +279,7 @@ def run_cv(cfg: dict[str, Any], max_speakers: int | None, run_id: str | None) ->
         parts["dev"]["label"], parts["dev"]["score"], parts["eval"]["label"],
         parts["eval"]["score"], cfg)
     thr = transfer["threshold"]
+    ci_level = float(cfg["eval"]["rate_ci"]["level"])
     metrics: dict[str, Any] = {
         "corpus": "common_voice_sw_pl_digits", "split_mode": "speaker_disjoint",
         "n_speakers": len(speakers), "n_speakers_excluded_too_few_digits": n_excluded,
@@ -252,8 +288,10 @@ def run_cv(cfg: dict[str, Any], max_speakers: int | None, run_id: str | None) ->
         "digit_string_length": int(cfg["challenge"]["digit_string_length"]),
         "asr": asr_metrics(utts), "speaker_overall": _speaker_eer_block(trials, cfg),
         "threshold_transfer": transfer,
-        "scenarios_dev": scenario_rates(trials[trials["split"] == "dev"], thr),
-        "scenarios_eval": scenario_rates(trials[trials["split"] == "eval"], thr),
+        "scenarios_dev": scenario_rates(trials[trials["split"] == "dev"], thr, ci_level),
+        "scenarios_eval": scenario_rates(trials[trials["split"] == "eval"], thr, ci_level),
+        "far_frr_dev": far_frr(trials[trials["split"] == "dev"], thr, ci_level),
+        "far_frr_eval": far_frr(trials[trials["split"] == "eval"], thr, ci_level),
         "limitation": LIMITATION,
     }
     _save(run_dir, trials, utts, metrics)
@@ -278,6 +316,7 @@ def run_own(
     seed = int(cfg["seed"])
     set_seed(seed)
     thr = float(json.load(open(threshold_from, encoding="utf-8"))["threshold_transfer"]["threshold"])
+    ci_level = float(cfg["eval"]["rate_ci"]["level"])
     run_dir = make_run_dir(cfg, cfg["challenge_eval"]["results_experiment"], run_id)
     embedder, asr = EcapaEmbedder(cfg), WhisperASR(cfg)
     asr.warmup()
@@ -299,7 +338,8 @@ def run_own(
         "n_impostor_speakers_common_voice": len(imp_speakers),
         "threshold_source": threshold_from, "threshold": thr,
         "asr": asr_metrics(own_u), "speaker_overall": _speaker_eer_block(trials, cfg),
-        "scenarios": scenario_rates(trials, thr),
+        "scenarios": scenario_rates(trials, thr, ci_level),
+        "far_frr": far_frr(trials, thr, ci_level),
         "note": ("Single-speaker setup: no population-level claim. Impostors are Common Voice "
                  "synthetic strings (different domain); threshold comes from the Common Voice dev "
                  "split. Own-corpus genuine trials are naturally read digit strings."),

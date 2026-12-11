@@ -209,6 +209,8 @@ eval:
   bootstrap:                 # speaker-level (cluster) bootstrap, clusters = enrollment speakers
     n_resamples: 1000
     ci_level: 0.95
+  rate_ci:                   # exact (Clopper-Pearson) binomial CI for acceptance rates, FAR, FRR
+    level: 0.95
   plots:
     dpi: 300
     formats: [png, pdf]
