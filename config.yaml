@@ -257,3 +257,43 @@ eval:
                results/gmm/gmm_seed4, results/gmm/gmm_seed5]
       - name: ECAPA-TDNN
         runs: [results/ecapa/full_seed1234]
+
+thesis_tables:               # python -m src.eval.thesis_tables --out results/thesis/<run_id>/
+  pct_decimals: 2            # rates, EER, FAR/FRR, APCER/BPCER and CIs, shown in percent
+  dcf_decimals: 4            # normalized minDCF
+  score_decimals: 3          # thresholds, CM/speaker scores
+  latency_decimals: 2        # seconds
+  decimal_separator: "."
+  sd_ddof: 1                 # sample std across seeds (same as eval.report)
+  consistency_tol: 1.0e-9    # stored values read from two files must agree to this
+  sv:
+    gmm_runs: [results/gmm/gmm_seed1, results/gmm/gmm_seed2, results/gmm/gmm_seed3,
+               results/gmm/gmm_seed4, results/gmm/gmm_seed5]
+    ecapa_run: results/ecapa/full_seed1234
+    report_dir: results/eval/sv_report   # minDCF and speaker-bootstrap CI (sv_runs.csv, sv_summary.csv)
+  challenge_cv_run: results/challenge/cv_full_seed1234
+  challenge_own_run: results/challenge/own_spk01_seed1234
+  replay:
+    split: unseen_device
+    quoted_run: results/replay/own_spk01_ctrl_hp_speech_aligned_seed1234   # quoted in PLAN.md
+    # deployable run = api.replay.model_path
+    runs:                    # rows in this order; detectors that must be present in each run
+      - {label: primary, run: results/replay/own_spk01_primary_seed1234, detectors: [gmm, svm]}
+      - {label: highpass, run: results/replay/own_spk01_ctrl_highpass_seed1234, detectors: [gmm, svm]}
+      - {label: speech_aligned, run: results/replay/own_spk01_ctrl_speech_aligned_seed1234, detectors: [gmm, svm]}
+      - {label: hp_speech_aligned, run: results/replay/own_spk01_ctrl_hp_speech_aligned_seed1234, detectors: [gmm, svm, shortcut]}
+      - {label: hp_noc0, run: results/replay/own_spk01_ctrl_hp_noc0_seed1234, detectors: [gmm, svm]}
+      - {label: hp_speech_aligned_noc0, run: results/replay/own_spk01_ctrl_hp_speech_aligned_noc0_seed1234, detectors: [gmm, svm]}
+      - {label: shortcut, run: results/replay/own_spk01_ctrl_shortcut_seed1234, detectors: [shortcut]}
+      - {label: nonspeech, run: results/replay/own_spk01_ctrl_nonspeech_seed1234, detectors: [gmm, svm, shortcut]}
+  system:
+    replay_by: distance
+    runs:
+      - {label: primary, run: results/system/own_spk01_cm_primary_seed1234}
+      - {label: hp_speech_aligned, run: results/system/own_spk01_cm_hp_speech_aligned_seed1234}
+      - {label: hp_noc0, run: results/system/own_spk01_cm_hp_noc0_seed1234}
+  live:                      # blocks: null = per-scenario rows (no blocks stored); else these blocks
+    - {label: test1, stats: results/live/test1/stats.json, blocks: null}
+    - {label: test2, stats: results/live/test2/stats.json, blocks: [genuine, wrong_digits, replay_A, replay_B]}
+    - {label: test2 excl33, stats: results/live/test2/excl33/stats.json, blocks: [replay_B]}
+    - {label: test2 excl41, stats: results/live/test2/excl41/stats.json, blocks: [replay_B]}

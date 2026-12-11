@@ -227,7 +227,7 @@ Done when:
 
 ### Stage 0: Project setup
 - [x] Directory structure created
-- [ ] `requirements.txt` written, installed in `.venv`, `requirements.lock.txt` generated
+- [x] `requirements.txt` written, installed in `.venv`, `requirements.lock.txt` generated
 - [x] `config.yaml` with all parameters, paths and seeds
 - [x] `.gitignore` excludes audio, `data/`, databases, pretrained models, `.venv`
 - [x] `src/config.py` and `src/repro.py`
@@ -333,6 +333,9 @@ Run: `python -m src.api.main`, then http://127.0.0.1:8000/ (Polish UI, microphon
   - Replay B, one invalid attempt excluded (operator mis-click, nothing played; #33 or #41, operator unsure; both have non-digit ASR output and a CM rejection, and both exclusions give the same counts: `results/live/test2/excl41/stats.json`, `results/live/test2/excl33/stats.json`): n=20, accepted 1/20 (CI 0.001-0.249), would pass without CM (digits and speaker OK) 9/20 (CI 0.231-0.685), CM accepted 2/20 (CI 0.012-0.317).
   - Replay B, all 21 attempts (`results/live/test2/stats.json`): accepted 1/21 (CI 0.001-0.238), would pass without CM 9/21 (CI 0.218-0.660), CM accepted 2/21 (CI 0.012-0.304).
   - The accepted replay B attempt is #40: CM score 2.440 vs threshold 1.991, speaker score 0.544 vs 0.467. The other CM pass, #46 (CM 2.024), was rejected on `speaker` (0.333). Replay B CM scores sit much closer to the threshold than replay A, so the strong attack is not reliably separated by this CM; the CM blocked 8 of the 9 B attempts that digits and speaker would have accepted.
+
+### Thesis
+- [x] Thesis tables generated from stored results, no hand-typed numbers (`python -m src.eval.thesis_tables --out results/thesis/<run_id>/`; T1-T6 in `results/thesis/tables_v1/tables.md` and `tables.tex`, each with its source paths and CI method)
 
 ## 7. Risks and notes
 
