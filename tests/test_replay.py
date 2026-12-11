@@ -415,3 +415,171 @@ def test_cli_exits_without_data(cfg: dict[str, Any], tmp_path: Path, module: str
             mod.run(c, str(tmp_path / "replay_run"), "unseen_device", "svm", None, None)
     assert "own corpus is empty" in str(e.value)
     assert not (tmp_path / "results").exists()
+
+
+# --------------------------------------------------------------------------- confound controls
+def test_cm_preprocessing_matches_api(cfg: dict[str, Any], tmp_path: Path) -> None:
+    """run_replay and the API feed the CM identical audio; VAD is applied once, by the CM."""
+    import io
+
+    import soundfile as sf
+
+    from src.api.service import decode_audio
+    from src.eval.run_replay import load_clip
+
+    rng = np.random.default_rng(5)
+    x = np.concatenate([np.zeros(SR // 2, np.float32), 0.5 * voice(rng),
+                        np.zeros(SR // 2, np.float32)])
+    path = tmp_path / "clip.wav"
+    sf.write(path, x, SR, subtype="FLOAT")
+    buf = io.BytesIO()
+    sf.write(buf, x, SR, format="WAV", subtype="FLOAT")
+    offline, api = load_clip(str(path), cfg), decode_audio(buf.getvalue(), cfg)
+    assert np.array_equal(offline, api)
+    assert offline.size == x.size                      # loader does not trim (ecapa.vad false)
+    det = make_detector("svm", cfg)
+    f = det.features(offline)
+    assert np.array_equal(f, det.features(api))
+    assert f.shape[0] < extract_lfcc(offline, cfg).shape[0]   # CM VAD trims the silence once
+
+
+def test_apply_overrides(cfg: dict[str, Any]) -> None:
+    from src.config import apply_overrides
+
+    c = apply_overrides(copy.deepcopy(cfg), ["antispoof.replay.highpass_hz=120",
+                                             "antispoof.replay.align_crop=speech"])
+    assert c["antispoof"]["replay"]["highpass_hz"] == 120
+    assert c["antispoof"]["replay"]["align_crop"] == "speech"
+    for bad in ("antispoof.replay.nope=1", "nosection.x=1", "noequals"):
+        with pytest.raises(ValueError):
+            apply_overrides(copy.deepcopy(cfg), [bad])
+
+
+def test_highpass_removes_rumble(cfg: dict[str, Any]) -> None:
+    from src.data.audio import highpass
+
+    t = np.arange(SR) / SR
+    rumble = np.sin(2 * np.pi * 40 * t).astype(np.float32)
+    tone = np.sin(2 * np.pi * 1000 * t).astype(np.float32)
+    y = highpass(rumble + tone, SR, 120.0, 4)
+    mid = slice(SR // 4, 3 * SR // 4)
+    assert np.abs(y[mid] - tone[mid]).max() < 0.05
+    c = copy.deepcopy(cfg)
+    c["antispoof"]["replay"]["highpass_hz"] = 120.0
+    x = voice(np.random.default_rng(3))
+    assert not np.allclose(make_detector("gmm", c).features(x + 0.5 * rumble),
+                           make_detector("gmm", cfg).features(x + 0.5 * rumble))
+
+
+def test_nonspeech_mode_needs_vad_off(cfg: dict[str, Any]) -> None:
+    c = copy.deepcopy(cfg)
+    c["antispoof"]["replay"]["align_crop"] = "nonspeech"
+    with pytest.raises(ValueError, match="vad = false"):
+        make_detector("gmm", c)
+    c["antispoof"]["replay"]["vad"] = False
+    make_detector("gmm", c)
+    c["antispoof"]["replay"]["align_crop"] = "bogus"
+    with pytest.raises(ValueError, match="align_crop"):
+        make_detector("gmm", c)
+
+
+def test_aligned_crop_recovers_source_span(cfg: dict[str, Any]) -> None:
+    from src.antispoof.align import aligned_crop, bonafide_crop
+    from src.data.audio import vad_bounds
+
+    rng = np.random.default_rng(6)
+    src = np.concatenate([np.zeros(SR // 2, np.float32), voice(rng),
+                          np.zeros(SR // 2, np.float32)])
+    lag = int(1.3 * SR)
+    rp = np.zeros(lag + src.size + SR, np.float32)
+    rp[lag:lag + src.size] = replay(src, "phone", rng) * 0.5
+    t = np.arange(SR // 10) / SR
+    rp[SR // 5:SR // 5 + t.size] += np.sin(2 * np.pi * 50 * t) * 0.9   # click/rumble before
+    rp[-SR // 2:] += 0.9 * rng.standard_normal(SR // 2) * (np.arange(SR // 2) < SR // 20)
+    crop, info = aligned_crop(rp, src, cfg)
+    b0, b1 = vad_bounds(src, SR, cfg["audio"]["vad"], cfg["audio"]["eps"])
+    assert abs(info["lag_s"] - 1.3) < 0.02 and info["clamped_s"] == 0   # filter delay, reverb
+    assert crop.size == b1 - b0 == bonafide_crop(src, cfg).size
+    assert abs(np.abs(crop).max() - cfg["audio"]["peak_target"]) < 1e-5
+    rest, _ = aligned_crop(rp, src, cfg, "nonspeech")
+    assert rest.size == rp.size - crop.size
+    assert np.abs(rest).max() > 0.5                     # the 50 Hz burst lies outside speech
+    assert bonafide_crop(src, cfg, "nonspeech").size == src.size - (b1 - b0)
+
+
+def test_align_crop_model_refuses_raw_audio(cfg: dict[str, Any]) -> None:
+    c = copy.deepcopy(cfg)
+    c["antispoof"]["replay"]["align_crop"] = "speech"
+    f, y = dataset(cfg, ["phone"], 4, seed=7)
+    det = make_detector("svm", c).fit(f, y)
+    assert np.isfinite(det.score_features(f[0]))
+    with pytest.raises(ValueError, match="offline control"):
+        det.score(voice(np.random.default_rng(0)))
+
+
+def test_shortcut_detector_uses_duration(cfg: dict[str, Any], tmp_path: Path) -> None:
+    rng = np.random.default_rng(8)
+    det = make_detector("shortcut", cfg)
+    pad = np.zeros(SR, np.float32)
+    bf = [det.features(voice(rng, 1.0)) for _ in range(6)]
+    rp = [det.features(np.concatenate([pad, voice(rng, 1.0), pad])) for _ in range(6)]
+    assert bf[0].shape == (1, 6 + len(cfg["antispoof"]["replay"]["shortcut"]["energy_percentiles"]))
+    det.fit(bf + rp, [1] * 6 + [0] * 6)
+    s = [det.score_features(f) for f in bf + rp]
+    assert compute_eer([1] * 6 + [0] * 6, s) == 0.0
+    det.save(tmp_path / "s.npz")
+    assert load_detector(tmp_path / "s.npz", cfg).score_features(bf[0]) == pytest.approx(s[0])
+
+
+def test_rotation_assignments() -> None:
+    from src.data.own import unseen_device_assignments, unseen_device_fold
+
+    corpus = replay_corpus(own_manifest(1), ["free", "digits"])
+    a = unseen_device_assignments(corpus, 0.5, 100, 0)
+    assert len(a) == 2 * 3                              # 2 sessions x C(3 devices, 2)
+    folds = [unseen_device_fold(corpus, set(d), set(s)) for d, s in a]
+    for f in folds:
+        _assert_valid_split(corpus, f)
+    assert any(f.equals(unseen_device_split(corpus, 0.5, s)) for s in range(3) for f in folds)
+    assert len(unseen_device_assignments(corpus, 0.5, 4, 0)) == 4
+    assert unseen_device_assignments(corpus, 0.5, 4, 0) == unseen_device_assignments(
+        corpus, 0.5, 4, 0)
+
+
+def test_error_rates_and_selection() -> None:
+    from src.eval.run_replay import error_rates, select_detector
+
+    ev = pd.DataFrame({"label": [1, 1, 1, 0, 0, 0, 0], "score": [2, 0.5, -1, -2, 1, -3, -4],
+                       "device": ["laptop_mic"] * 3 + ["phone", "phone", "tablet", "tablet"],
+                       "distance": ["", "", "", "20", "100", "20", "100"],
+                       "session": [1, 1, 2, 1, 1, 2, 2], "src_kind": ["digits"] * 7})
+    er = error_rates(ev, 0.0, 0.95)
+    assert (er["apcer"]["k"], er["apcer"]["n"]) == (1, 4)
+    assert (er["bpcer"]["k"], er["bpcer"]["n"]) == (1, 3)
+    assert er["apcer_by"]["device"]["phone"]["k"] == 1
+    assert er["apcer_by"]["device"]["tablet"]["k"] == 0
+    assert er["bpcer_by"]["session"]["2"]["k"] == 1
+    block = {"detectors": {"gmm": {"dev_oof_eer": 0.0}, "svm": {"dev_oof_eer": 0.0}}}
+    assert select_detector(block, ["gmm", "svm"], ["gmm", "svm"])["detector"] == "gmm"
+    block["detectors"]["svm"]["dev_oof_eer"] = -1.0
+    assert select_detector(block, ["gmm", "svm"], ["gmm", "svm"])["detector"] == "svm"
+    block["detectors"]["shortcut"] = {"dev_oof_eer": -2.0}
+    assert select_detector(block, ["gmm", "svm", "shortcut"], ["gmm", "svm"])["detector"] == "svm"
+    assert select_detector(block, ["shortcut"], ["gmm", "svm"]) is None
+
+
+def test_system_rates_counts_and_ci() -> None:
+    from src.eval.run_system import system_rates
+
+    t = pd.DataFrame({"scenario": ["genuine"] * 3 + ["replay"] * 2, "claimed": ["spk01"] * 5,
+                      "speaker_ok": [1, 1, 0, 1, 1], "digits_ok": [1, 1, 1, 1, 0],
+                      "cm_ok": [1, 1, 1, 0, 1], "accept_cm_off": [1, 1, 0, 1, 0],
+                      "accept_cm_on": [1, 1, 0, 0, 0], "device": ["laptop_mic"] * 3 + ["tablet"] * 2,
+                      "distance": ["", "", "", "20", "100"]}).astype({c: bool for c in (
+                          "speaker_ok", "digits_ok", "cm_ok", "accept_cm_off", "accept_cm_on")})
+    r = system_rates(t, 0.95)
+    assert r["impostor"] == {"n": 0}
+    g = r["genuine"]["accept_cm_on"]
+    assert (g["k"], g["n"]) == (2, 3) and 0 < g["ci"][0] < 2 / 3 < g["ci"][1] < 1
+    assert r["replay"]["accept_cm_off"]["k"] == 1 and r["replay"]["accept_cm_on"]["k"] == 0
+    assert r["replay"]["by"]["distance"]["20"]["accept_cm_off"]["k"] == 1

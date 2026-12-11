@@ -14,6 +14,7 @@ split of a run_replay run are scored, so the CM never saw them in training or th
 
 Usage:
     python -m src.eval.run_system --replay-run results/replay/<run_id> [--split unseen_device]
+        [--detector selected]
 """
 
 from __future__ import annotations
@@ -40,11 +41,13 @@ import numpy as np
 import pandas as pd
 from tqdm import tqdm
 
+from src.antispoof.align import aligned_crop, bonafide_crop
 from src.antispoof.replay import ReplayDetector, load_from_run
 from src.challenge.pipeline import decide
 from src.config import load_config
 from src.data.audio import load_audio
 from src.data.own import load_own_manifest, replay_corpus, split_info
+from src.eval.metrics import rate_with_ci
 from src.repro import make_run_dir, set_seed
 from src.verification.scoring import cosine_score
 
@@ -94,6 +97,21 @@ def select_clips(corpus: pd.DataFrame, cfg: dict[str, Any], eval_ids: set[str]
     return enroll, test, replays
 
 
+def cm_score(cm: ReplayDetector, audio: np.ndarray, cfg: dict[str, Any],
+             source: np.ndarray | None = None) -> float:
+    """CM score as in run_replay. A model trained on source-aligned crops (offline control)
+    scores bona fide clips on their VAD span and replays on their source clip's span."""
+    mode = cm.fcfg.get("align_crop", "none")
+    if mode == "none":
+        return float(cm.score(audio))
+    crop = (bonafide_crop(audio, cfg, mode) if source is None
+            else aligned_crop(audio, source, cfg, mode)[0])
+    feats = cm.features(crop)
+    if feats.shape[0] == 0:
+        raise ValueError("replay CM: no frames left after cropping")
+    return float(cm.score_features(feats))
+
+
 def process_clips(clips: pd.DataFrame, cfg: dict[str, Any], embedder: Any, asr: Any,
                   cm: ReplayDetector, scenario_kind: str) -> tuple[pd.DataFrame, np.ndarray]:
     """ECAPA embedding, ASR digits and CM score per clip (same preprocessing as the API)."""
@@ -101,12 +119,13 @@ def process_clips(clips: pd.DataFrame, cfg: dict[str, Any], embedder: Any, asr: 
     rows, embs = [], []
     for r in tqdm(list(clips.itertuples(index=False)), desc=scenario_kind):
         audio = load_audio(r.path, cfg, vad=vad)
+        source = load_audio(r.source_clip, cfg, vad=vad) if r.label == 0 else None
         _, recognized, _ = asr.recognize_digits(audio)
         embs.append(embedder.embed(audio))
         rows.append({"source": scenario_kind, "speaker": r.speaker_id, "clip": r.clip,
                      "device": r.device, "distance": r.distance,
                      "challenge": _digits(r.src_prompt), "recognized": recognized,
-                     "cm_score": float(cm.score(audio))})
+                     "cm_score": cm_score(cm, audio, cfg, source)})
     return pd.DataFrame(rows), np.stack(embs)
 
 
@@ -140,18 +159,26 @@ def add_decisions(trials: pd.DataFrame, thr: float, cm_thr: float) -> pd.DataFra
         accept_cm_on=[d.accepted for d in on])
 
 
-def system_rates(trials: pd.DataFrame) -> dict[str, Any]:
-    """Per scenario: trial count and acceptance rates (each check alone, combined CM off/on)."""
+def system_rates(trials: pd.DataFrame, level: float) -> dict[str, Any]:
+    """Per scenario: acceptance counts, rates and exact CIs (each check alone, combined CM
+    off/on); replays also by playback device and distance (combined, CM off/on)."""
+    checks = ("speaker_ok", "digits_ok", "cm_ok", "accept_cm_off", "accept_cm_on")
+    names = ("accept_speaker_only", "accept_digits_only", "accept_cm_only", "accept_cm_off",
+             "accept_cm_on")
     out: dict[str, Any] = {}
     for scn in SCENARIOS:
         t = trials[trials["scenario"] == scn]
-        out[scn] = {"n": 0} if t.empty else {
-            "n": len(t), "n_claimed_speakers": int(t["claimed"].nunique()),
-            "accept_speaker_only": float(t["speaker_ok"].mean()),
-            "accept_digits_only": float(t["digits_ok"].mean()),
-            "accept_cm_only": float(t["cm_ok"].mean()),
-            "accept_cm_off": float(t["accept_cm_off"].mean()),
-            "accept_cm_on": float(t["accept_cm_on"].mean())}
+        if t.empty:
+            out[scn] = {"n": 0}
+            continue
+        out[scn] = {"n": len(t), "n_claimed_speakers": int(t["claimed"].nunique()),
+                    **{n: rate_with_ci(int(t[c].sum()), len(t), level)
+                       for n, c in zip(names, checks)}}
+        if scn == "replay":
+            out[scn]["by"] = {col: {str(k): {n: rate_with_ci(int(g[c].sum()), len(g), level)
+                                             for n, c in zip(names[3:], checks[3:])}
+                                    for k, g in t.groupby(t[col].astype(str))}
+                              for col in ("device", "distance")}
     return out
 
 
@@ -176,6 +203,12 @@ def run(cfg: dict[str, Any], replay_run: str | None, split: str, detector: str,
         raise SystemExit(f"run_system: own corpus is empty (no index at "
                          f"{cfg['paths']['own_root']}); record bona fide and replay clips first")
     try:
+        if detector == "selected":  # dev-only choice recorded by run_replay
+            with open(run_path / "metrics.json", encoding="utf-8") as f:
+                sel = json.load(f).get("selected_detector")
+            if not sel:
+                raise ValueError(f"{run_path}: no selected_detector in metrics.json")
+            detector = sel["detector"]
         cm, cm_thr, cm_block = load_from_run(run_path, split, detector, cfg)
         corpus = replay_corpus(df, cfg["antispoof"]["replay"]["bonafide_kinds"])
         enroll, test, replays = select_clips(corpus, cfg, eval_clips(run_path, split))
@@ -209,7 +242,7 @@ def run(cfg: dict[str, Any], replay_run: str | None, split: str, detector: str,
         pick = np.random.default_rng(seed).permutation(len(plan))[:n_imp]
         speakers = [plan["speaker"].iloc[i] for i in sorted(pick)]
         cv_u, cv_e, _ = process_cv_speakers(cfg, embedder, asr, speakers, clips, plan,
-                                            extra=lambda a: {"cm_score": float(cm.score(a))})
+                                            extra=lambda a: {"cm_score": cm_score(cm, a, cfg)})
         cv_u = cv_u.assign(source="common_voice", clip="", device="", distance="")
         utts.append(cv_u[list(own_u.columns)])
         embs.append(cv_e)
@@ -221,6 +254,7 @@ def run(cfg: dict[str, Any], replay_run: str | None, split: str, detector: str,
         "corpus": "own", **info, "seed": seed, "num_threads": n_threads,
         "replay_run": str(run_path), "cm_split": split, "cm_detector": detector,
         "cm_threshold": cm_thr, "cm_model_path": cm_block["model_path"],
+        "cm_feature_config": {k: cm.fcfg.get(k) for k in ("vad", "highpass_hz", "align_crop")},
         "speaker_threshold": thr, "speaker_threshold_source": thr_source,
         "impostor_source": "own_corpus" if own_impostors else "common_voice",
         "n_impostor_speakers_common_voice": n_cv,
@@ -228,7 +262,8 @@ def run(cfg: dict[str, Any], replay_run: str | None, split: str, detector: str,
         "enroll_sessions": {s: sorted(int(x) for x in g["session"].unique())
                             for s, g in enroll.groupby("speaker_id")},
         "replay_challenge": "digits of the source clip (worst case for the digit check)",
-        "scenarios": system_rates(trials),
+        "scenarios": system_rates(trials, float(cfg["eval"]["rate_ci"]["level"])),
+        "rate_ci": "exact Clopper-Pearson",
         "note": ("Only eval-fold clips of the CM split are scored. Common Voice impostors (if "
                  "used) come from another recording domain, which also affects the CM score."),
     }
@@ -246,7 +281,9 @@ def main() -> int:
     ap.add_argument("--config", default=None)
     ap.add_argument("--replay-run", default=None, help="default: api.replay.model_path")
     ap.add_argument("--split", default=None, help="default: api.replay.split")
-    ap.add_argument("--detector", default=None, help="default: api.replay.detector")
+    ap.add_argument("--detector", default=None,
+                    help="gmm | svm | selected (run_replay's dev-only choice); "
+                         "default: api.replay.detector")
     ap.add_argument("--max-impostor", type=int, default=None,
                     help="Common Voice impostor speakers (single-speaker corpus)")
     ap.add_argument("--run-id", default=None)

@@ -8,7 +8,7 @@ from typing import Any
 
 import numpy as np
 import soundfile as sf
-from scipy.signal import resample_poly
+from scipy.signal import butter, resample_poly, sosfiltfilt
 
 
 def to_mono(wav: np.ndarray) -> np.ndarray:
@@ -34,6 +34,51 @@ def peak_normalize(wav: np.ndarray, peak: float, eps: float) -> np.ndarray:
     return (wav * (peak / m)).astype(np.float32)
 
 
+def _vad_frames(
+    wav: np.ndarray, sr: int, vad_cfg: dict[str, Any], eps: float
+) -> tuple[np.ndarray, int, int]:
+    """Per-frame speech flags (kept runs only), frame length and hop in samples.
+
+    A frame is speech if its energy is within `threshold_db` of the loudest frame and it lies
+    in a speech run of at least `min_speech_ms`. Returns an empty flag array if the input is
+    shorter than one frame or digital silence.
+    """
+    frame = int(sr * vad_cfg["frame_ms"] / 1000)
+    hop = int(sr * vad_cfg["hop_ms"] / 1000)
+    if wav.size < frame:
+        return np.zeros(0, dtype=bool), frame, hop
+    n_frames = 1 + (wav.size - frame) // hop
+    idx = np.arange(frame)[None, :] + hop * np.arange(n_frames)[:, None]
+    energy = np.mean(wav[idx].astype(np.float64) ** 2, axis=1)
+    if energy.max() < eps:  # digital silence
+        return np.zeros(n_frames, dtype=bool), frame, hop
+    db = 10.0 * np.log10(energy + eps)
+    is_speech = db >= db.max() + vad_cfg["threshold_db"]
+
+    # Find runs of speech frames and keep those long enough.
+    edges = np.diff(np.concatenate(([0], is_speech.astype(np.int8), [0])))
+    starts, ends = np.where(edges == 1)[0], np.where(edges == -1)[0]  # ends exclusive
+    min_frames = max(1, int(round(vad_cfg["min_speech_ms"] / vad_cfg["hop_ms"])))
+    kept = np.zeros(n_frames, dtype=bool)
+    for a, b in zip(starts, ends):
+        if b - a >= min_frames:
+            kept[a:b] = True
+    return kept, frame, hop
+
+
+def vad_bounds(
+    wav: np.ndarray, sr: int, vad_cfg: dict[str, Any], eps: float = 1e-8
+) -> tuple[int, int] | None:
+    """Sample range [begin, end) kept by `vad_trim`, or None if no speech is found."""
+    kept, frame, hop = _vad_frames(wav, sr, vad_cfg, eps)
+    if not kept.any():
+        return None
+    on = np.flatnonzero(kept)
+    first, last = on[0], on[-1] + 1
+    pad = int(sr * vad_cfg["pad_ms"] / 1000)
+    return max(0, first * hop - pad), min(wav.size, (last - 1) * hop + frame + pad)
+
+
 def vad_trim(wav: np.ndarray, sr: int, vad_cfg: dict[str, Any], eps: float = 1e-8) -> np.ndarray:
     """Trim leading/trailing silence with a frame-energy VAD.
 
@@ -42,30 +87,18 @@ def vad_trim(wav: np.ndarray, sr: int, vad_cfg: dict[str, Any], eps: float = 1e-
     cut from the first to the last remaining run, padded by `pad_ms`.
     Returns an empty array if no speech is found.
     """
-    frame = int(sr * vad_cfg["frame_ms"] / 1000)
-    hop = int(sr * vad_cfg["hop_ms"] / 1000)
-    if wav.size < frame:
-        return wav[:0]
-    n_frames = 1 + (wav.size - frame) // hop
-    idx = np.arange(frame)[None, :] + hop * np.arange(n_frames)[:, None]
-    energy = np.mean(wav[idx].astype(np.float64) ** 2, axis=1)
-    if energy.max() < eps:  # digital silence
-        return wav[:0]
-    db = 10.0 * np.log10(energy + eps)
-    is_speech = db >= db.max() + vad_cfg["threshold_db"]
+    b = vad_bounds(wav, sr, vad_cfg, eps)
+    return wav[:0] if b is None else wav[b[0]:b[1]]
 
-    # Find runs of speech frames and keep those long enough.
-    edges = np.diff(np.concatenate(([0], is_speech.astype(np.int8), [0])))
-    starts, ends = np.where(edges == 1)[0], np.where(edges == -1)[0]  # ends exclusive
-    min_frames = max(1, int(round(vad_cfg["min_speech_ms"] / vad_cfg["hop_ms"])))
-    keep = (ends - starts) >= min_frames
-    if not keep.any():
-        return wav[:0]
-    first, last = starts[keep][0], ends[keep][-1]
-    pad = int(sr * vad_cfg["pad_ms"] / 1000)
-    begin = max(0, first * hop - pad)
-    end = min(wav.size, (last - 1) * hop + frame + pad)
-    return wav[begin:end]
+
+def highpass(wav: np.ndarray, sr: int, cutoff_hz: float, order: int) -> np.ndarray:
+    """Zero-phase Butterworth high-pass (sosfiltfilt); returns float32."""
+    if not 0.0 < cutoff_hz < sr / 2:
+        raise ValueError("highpass: need 0 < cutoff_hz < sample_rate / 2")
+    sos = butter(int(order), cutoff_hz, btype="highpass", fs=sr, output="sos")
+    if wav.size <= 3 * (2 * sos.shape[0] + 1):  # sosfiltfilt default padlen
+        return wav.astype(np.float32)
+    return sosfiltfilt(sos, wav.astype(np.float64)).astype(np.float32)
 
 
 def load_audio(path: str | Path, cfg: dict[str, Any], vad: bool | None = None) -> np.ndarray:

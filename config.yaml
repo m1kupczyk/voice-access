@@ -142,6 +142,27 @@ common_voice:
 antispoof:
   replay:
     vad: true                  # trim silence before LFCC (offline runs and API alike)
+    # Confound controls (defaults = primary behaviour; override per run with --set key=value).
+    highpass_hz: null          # Butterworth high-pass before VAD/LFCC (Hz); null = off
+    highpass_order: 4
+    align_crop: none           # none | speech | nonspeech; offline only (needs the source clip):
+                               # speech = replays cut to their source clip's VAD span (xcorr), bona
+                               # fide to their own; nonspeech = only audio outside it (needs vad: false);
+                               # such models cannot score raw audio
+    align:                     # source alignment used by align_crop
+      highpass_hz: 120.0       # both clips high-passed before cross-correlation (rumble removal)
+      highpass_order: 4
+      max_lag_disagreement_ms: 100   # waveform vs energy-envelope lag; larger -> run aborts
+    shortcut:                  # trivial baseline detector: logistic regression on duration/energy
+      energy_percentiles: [10, 50, 90]   # frame energy percentiles (dB), audio.vad framing
+      C: 1.0
+      class_weight: balanced
+      max_iter: 1000
+      std_floor: 1.0e-8
+    rotation:                  # secondary result: every (dev sessions, dev devices) assignment
+      enabled: true
+      max_assignments: 100     # seeded sample if more assignments exist
+    # run_system detector: among `detectors`, lowest dev OOF EER, ties -> order in `detectors`
     bonafide_kinds: [free, digits]   # own-corpus kinds used as bona fide samples
     detectors: [gmm, svm]
     dev_fraction: 0.5          # dev share of sessions, speakers and playback devices

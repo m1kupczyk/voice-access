@@ -44,6 +44,27 @@ def validate_config(cfg: dict[str, Any]) -> None:
         raise ValueError("config: audio.vad requires 0 < hop_ms <= frame_ms")
 
 
+def apply_overrides(cfg: dict[str, Any], overrides: list[str]) -> dict[str, Any]:
+    """Set existing keys from 'dotted.key=yaml_value' strings in place, then re-validate.
+
+    Only keys already present in the config can be set, so a typo cannot add a silent key.
+    """
+    for item in overrides:
+        key, sep, raw = item.partition("=")
+        if not sep or not key:
+            raise ValueError(f"config override '{item}': expected dotted.key=value")
+        *parents, leaf = key.split(".")
+        try:
+            node = _get(cfg, ".".join(parents))
+        except (KeyError, TypeError):
+            raise ValueError(f"config override '{item}': unknown section") from None
+        if not isinstance(node, dict) or leaf not in node:
+            raise ValueError(f"config override '{item}': unknown key '{key}'")
+        node[leaf] = yaml.safe_load(raw)
+    validate_config(cfg)
+    return cfg
+
+
 def load_config(path: str | Path = DEFAULT_CONFIG_PATH) -> dict[str, Any]:
     """Read and validate the YAML config."""
     with open(path, encoding="utf-8") as f:

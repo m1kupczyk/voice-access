@@ -119,7 +119,7 @@ def _pick_dev(units: list[Any], dev_fraction: float, rng: np.random.Generator,
     units = sorted(units)
     if len(units) < 2:
         raise ValueError(f"split needs >= 2 {what}, found {len(units)}")
-    n_dev = min(max(round(dev_fraction * len(units)), 1), len(units) - 1)
+    n_dev = _n_dev(len(units), dev_fraction)
     return {units[i] for i in rng.permutation(len(units))[:n_dev]}
 
 
@@ -131,6 +131,18 @@ def _combine(corpus: pd.DataFrame, content_dev: pd.Series, dev_devices: set[Any]
     is_rp = corpus["label"].to_numpy() == 0
     fold = np.where(is_rp & (device != content), "dropped", content)
     return pd.Series(fold, index=corpus.index, name="fold")
+
+
+def unseen_device_fold(corpus: pd.DataFrame, dev_devices: set[Any],
+                       dev_sessions: set[tuple[str, int]]) -> pd.Series:
+    """Fold per row for a given assignment: playback devices and (speaker, session) pairs in dev."""
+    key = list(zip(corpus["speaker_id"], corpus["src_session"].astype(int)))
+    content_dev = pd.Series([k in dev_sessions for k in key], index=corpus.index)
+    return _combine(corpus, content_dev, dev_devices)
+
+
+def _n_dev(n_units: int, dev_fraction: float) -> int:
+    return min(max(round(dev_fraction * n_units), 1), n_units - 1)
 
 
 def unseen_device_split(corpus: pd.DataFrame, dev_fraction: float, seed: int) -> pd.Series:
@@ -147,9 +159,36 @@ def unseen_device_split(corpus: pd.DataFrame, dev_fraction: float, seed: int) ->
         picked = _pick_dev(list(g["src_session"].unique()), dev_fraction,
                            np.random.default_rng([seed, 1, i]), f"sessions of {spk}")
         dev_sessions |= {(spk, int(x)) for x in picked}
-    key = list(zip(corpus["speaker_id"], corpus["src_session"].astype(int)))
-    content_dev = pd.Series([k in dev_sessions for k in key], index=corpus.index)
-    return _combine(corpus, content_dev, dev_devices)
+    return unseen_device_fold(corpus, dev_devices, dev_sessions)
+
+
+def unseen_device_assignments(
+    corpus: pd.DataFrame, dev_fraction: float, max_assignments: int, seed: int
+) -> list[tuple[frozenset[Any], frozenset[tuple[str, int]]]]:
+    """All (dev devices, dev sessions) assignments of `unseen_device_split` (same dev sizes).
+
+    Ordered deterministically; if there are more than `max_assignments`, a seeded sample is
+    kept. Used for the secondary rotation result; the configured split stays primary.
+    """
+    from itertools import combinations, product
+
+    devices = sorted(corpus.loc[corpus["label"] == 0, "device"].unique())
+    if len(devices) < 2:
+        raise ValueError(f"split needs >= 2 playback devices, found {len(devices)}")
+    dev_sets = [frozenset(c) for c in combinations(devices, _n_dev(len(devices), dev_fraction))]
+    per_spk = []
+    for spk, g in sorted(corpus.groupby("speaker_id"), key=lambda t: t[0]):
+        sess = sorted(int(x) for x in g["src_session"].unique())
+        if len(sess) < 2:
+            raise ValueError(f"split needs >= 2 sessions of {spk}, found {len(sess)}")
+        per_spk.append([{(spk, x) for x in c}
+                        for c in combinations(sess, _n_dev(len(sess), dev_fraction))])
+    out = [(d, frozenset().union(*s)) for d in dev_sets for s in product(*per_spk)]
+    if len(out) > max_assignments:
+        keep = np.sort(np.random.default_rng([seed, 3]).choice(len(out), max_assignments,
+                                                               replace=False))
+        out = [out[i] for i in keep]
+    return out
 
 
 def speaker_disjoint_split(corpus: pd.DataFrame, dev_fraction: float, seed: int) -> pd.Series:

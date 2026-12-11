@@ -1,9 +1,10 @@
-"""Replay countermeasures on LFCC: GMM pair (bona fide vs replay) and SVM on utterance statistics.
+"""Replay countermeasures on LFCC: GMM pair (bona fide vs replay) and SVM on utterance statistics,
+plus a trivial duration/energy baseline (`shortcut`) used as a confound control.
 
 Conventions: label 1 = bona fide, 0 = replay; higher score = more likely bona fide; a clip is
 accepted as bona fide if score >= threshold (same as api.replay.threshold).
 
-Both detectors share fit / score_features / score / save / load. Models are saved as .npz
+All detectors share fit / score_features / score / save / load. Models are saved as .npz
 (no pickle) together with the feature configuration used in training, so a loaded model
 always extracts the same features.
 """
@@ -17,11 +18,13 @@ from pathlib import Path
 from typing import Any, ClassVar
 
 import numpy as np
+from sklearn.linear_model import LogisticRegression
 from sklearn.mixture import GaussianMixture
 from sklearn.model_selection import StratifiedGroupKFold
 from sklearn.svm import SVC
 
-from src.data.audio import vad_trim
+from src.antispoof.align import ALIGN_MODES
+from src.data.audio import highpass, vad_bounds, vad_trim
 from src.features.lfcc import extract_lfcc
 from src.models.gmm_ubm import frame_loglik_sum
 
@@ -31,17 +34,35 @@ BONAFIDE, REPLAY = 1, 0
 def feature_config(cfg: dict[str, Any]) -> dict[str, Any]:
     """Subset of the config that determines CM features (stored with every saved model)."""
     a = cfg["audio"]
-    return {"audio": {"sample_rate": int(a["sample_rate"]), "eps": float(a["eps"]),
+    r = cfg["antispoof"]["replay"]
+    fcfg = {"audio": {"sample_rate": int(a["sample_rate"]), "eps": float(a["eps"]),
                       "vad": dict(a["vad"])},
             "features": {"lfcc": dict(cfg["features"]["lfcc"])},
-            "vad": bool(cfg["antispoof"]["replay"]["vad"])}
+            "vad": bool(r["vad"]),
+            "highpass_hz": None if r["highpass_hz"] is None else float(r["highpass_hz"]),
+            "highpass_order": int(r["highpass_order"]),
+            "align_crop": str(r["align_crop"]),
+            "shortcut": dict(r["shortcut"])}
+    if fcfg["align_crop"] not in ALIGN_MODES:
+        raise ValueError(f"antispoof.replay.align_crop must be one of {ALIGN_MODES}")
+    if fcfg["align_crop"] == "nonspeech" and fcfg["vad"]:
+        raise ValueError("antispoof.replay.align_crop = nonspeech needs antispoof.replay.vad = "
+                         "false (VAD would trim the non-speech audio away)")
+    return fcfg
 
 
 def extract_cm_features(audio: np.ndarray, fcfg: dict[str, Any]) -> np.ndarray:
-    """Optional VAD trim, then LFCC. `fcfg` comes from `feature_config`."""
+    """Optional high-pass, then optional VAD trim, then LFCC.
+
+    `fcfg` comes from `feature_config`; models saved before the confound controls existed
+    have no high-pass key and keep their behaviour.
+    """
     a = fcfg["audio"]
+    sr = int(a["sample_rate"])
+    if fcfg.get("highpass_hz") is not None:
+        audio = highpass(audio, sr, float(fcfg["highpass_hz"]), int(fcfg["highpass_order"]))
     if fcfg["vad"]:
-        audio = vad_trim(audio, a["sample_rate"], a["vad"], a["eps"])
+        audio = vad_trim(audio, sr, a["vad"], a["eps"])
     return extract_lfcc(audio, fcfg)
 
 
@@ -82,6 +103,9 @@ class ReplayDetector(ABC):
 
     def score(self, audio: np.ndarray) -> float:
         """Audio (preprocessed like decode_audio / load_audio) -> CM score."""
+        if self.fcfg.get("align_crop", "none") != "none":
+            raise ValueError("replay CM: model trained on source-aligned crops (offline control); "
+                             "it cannot score raw audio")
         feats = self.features(audio)
         if feats.shape[0] == 0:
             raise ValueError("replay CM: no frames left after VAD")
@@ -212,7 +236,73 @@ class SvmDetector(ReplayDetector):
                                         "kernel")}
 
 
-DETECTORS: dict[str, type[ReplayDetector]] = {"gmm": GmmPairDetector, "svm": SvmDetector}
+def shortcut_stats(audio: np.ndarray, fcfg: dict[str, Any]) -> np.ndarray:
+    """Duration and energy statistics of an untrimmed clip, shape (1, 6 + n_percentiles).
+
+    [duration, VAD span, leading silence, trailing silence (all s), frame energy mean (dB),
+    frame energy std (dB), frame energy percentiles (dB)]; frames follow audio.vad.
+    """
+    a = fcfg["audio"]
+    sr, v, eps = int(a["sample_rate"]), a["vad"], float(a["eps"])
+    frame, hop = int(sr * v["frame_ms"] / 1000), int(sr * v["hop_ms"] / 1000)
+    pct = [float(q) for q in fcfg["shortcut"]["energy_percentiles"]]
+    dur = audio.size / sr
+    if audio.size < frame:
+        return np.zeros((0, 6 + len(pct)))
+    b = vad_bounds(audio, sr, v, eps) or (0, 0)
+    n = 1 + (audio.size - frame) // hop
+    idx = np.arange(frame)[None, :] + hop * np.arange(n)[:, None]
+    db = 10.0 * np.log10(np.mean(audio[idx].astype(np.float64) ** 2, axis=1) + eps)
+    row = [dur, (b[1] - b[0]) / sr, b[0] / sr, (audio.size - b[1]) / sr, db.mean(), db.std(),
+           *np.percentile(db, pct)]
+    return np.asarray(row, dtype=np.float64)[None, :]
+
+
+class ShortcutDetector(ReplayDetector):
+    """Trivial baseline: logistic regression on duration and energy statistics only (no LFCC).
+
+    Measures how much a recording shortcut alone (clip length, silences, levels) separates
+    the classes; the input is the clip as loaded (cut when align_crop is on), so high-pass and
+    VAD settings do not apply.
+    """
+
+    name = "shortcut"
+
+    def __init__(self, cfg: dict[str, Any]) -> None:
+        super().__init__(cfg)
+        self.state: dict[str, np.ndarray] = {}
+
+    def features(self, audio: np.ndarray) -> np.ndarray:
+        return shortcut_stats(audio, self.fcfg)
+
+    def fit(self, feats: Sequence[np.ndarray], labels: Sequence[int]) -> ShortcutDetector:
+        y = _check_training(feats, labels)
+        s = self.cfg["antispoof"]["replay"]["shortcut"]
+        x = np.vstack(feats)
+        mu = x.mean(0)
+        sd = np.maximum(x.std(0), float(s["std_floor"]))
+        m = LogisticRegression(C=float(s["C"]), class_weight=s["class_weight"],
+                               max_iter=int(s["max_iter"])).fit((x - mu) / sd, y)
+        if list(m.classes_) != [REPLAY, BONAFIDE]:
+            raise RuntimeError("shortcut CM: unexpected class order")
+        self.state = {"mu": mu, "sd": sd, "coef": m.coef_[0].astype(np.float64),
+                      "intercept": np.array(float(m.intercept_[0]))}
+        return self
+
+    def score_features(self, feats: np.ndarray) -> float:
+        st = self.state
+        x = (feats[0] - st["mu"]) / st["sd"]
+        return float(st["coef"] @ x + float(st["intercept"]))
+
+    def _state(self) -> dict[str, np.ndarray]:
+        return dict(self.state)
+
+    def _set_state(self, z: Any) -> None:
+        self.state = {k: z[k] for k in ("mu", "sd", "coef", "intercept")}
+
+
+DETECTORS: dict[str, type[ReplayDetector]] = {"gmm": GmmPairDetector, "svm": SvmDetector,
+                                               "shortcut": ShortcutDetector}
 
 
 def make_detector(name: str, cfg: dict[str, Any]) -> ReplayDetector:
