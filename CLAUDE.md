@@ -15,11 +15,12 @@ covers own-corpus recording and consent.
   CM results in `results/replay/own_spk01_*_seed1234/` (primary + confound controls; PLAN quotes
   the confound-controlled `own_spk01_ctrl_hp_speech_aligned_seed1234`), system-level rates in
   `results/system/own_spk01_cm_*_seed1234/`. `api.replay.enabled` is true with the deployable CM
-  (high-pass + no c0, `results/replay/own_spk01_ctrl_hp_noc0_seed1234`); live test 2 pending.
+  (high-pass + no c0, `results/replay/own_spk01_ctrl_hp_noc0_seed1234`); live test 2 with this CM
+  done (`results/live/test2/`).
   Optional cross-domain CM (ASVspoof 2019 PA) not done.
 - Own-corpus runs done for stages 3-5 (`spk01` only, `split_mode: single_speaker`); more speakers
   would enable speaker-disjoint splits.
-- Pending: live test 2 with the CM enabled, README, thesis.
+- Pending: README, thesis.
 
 ## Communication
 - Talk to me in Polish. Code, docstrings, comments and commit messages in English.

@@ -1,0 +1,378 @@
+{
+  "kind": "live_acceptance_test",
+  "note": "operator-labelled live attempts; not a replacement for the offline evaluation",
+  "generated_at": "2026-12-11T16:28:45.188618+00:00",
+  "db_path": "data/api/voice_access.db",
+  "user_id": null,
+  "git_commit": "689d0a6bbbdc32c96436d0347e98b4d647f7ca6b",
+  "replay_cm": {
+    "enabled": true,
+    "model_path": "results/replay/own_spk01_ctrl_hp_noc0_seed1234",
+    "split": "unseen_device",
+    "detector": "gmm",
+    "threshold": null,
+    "threshold_used": 1.9910572112891252,
+    "note": "read from config.yaml at stats time, not stored per attempt"
+  },
+  "excluded_ids": [],
+  "n_attempts_logged": 52,
+  "n_attempts": 52,
+  "scenarios": [
+    {
+      "scenario": "genuine",
+      "n_attempts": 21,
+      "n_accepted": 20,
+      "accept_rate": 0.9523809523809523,
+      "n_scored": 21,
+      "score_mean": 0.6995671475483071,
+      "score_median": 0.7020561791620256,
+      "latency_mean_s": 2.6082498372000242,
+      "reject_reasons": {
+        "speaker": 0,
+        "digits": 1,
+        "both": 0,
+        "expired": 0,
+        "replay_cm": 0,
+        "other": 0
+      }
+    },
+    {
+      "scenario": "wrong_digits",
+      "n_attempts": 5,
+      "n_accepted": 0,
+      "accept_rate": 0.0,
+      "n_scored": 5,
+      "score_mean": 0.6276853919017003,
+      "score_median": 0.6704147668396346,
+      "latency_mean_s": 2.2555385167943314,
+      "reject_reasons": {
+        "speaker": 0,
+        "digits": 4,
+        "both": 1,
+        "expired": 0,
+        "replay_cm": 0,
+        "other": 0
+      }
+    },
+    {
+      "scenario": "impostor",
+      "n_attempts": 0,
+      "n_accepted": 0,
+      "accept_rate": null,
+      "n_scored": 0,
+      "score_mean": null,
+      "score_median": null,
+      "latency_mean_s": null,
+      "reject_reasons": {
+        "speaker": 0,
+        "digits": 0,
+        "both": 0,
+        "expired": 0,
+        "replay_cm": 0,
+        "other": 0
+      }
+    },
+    {
+      "scenario": "replay",
+      "n_attempts": 26,
+      "n_accepted": 1,
+      "accept_rate": 0.038461538461538464,
+      "n_scored": 26,
+      "score_mean": 0.4433966053190471,
+      "score_median": 0.44101147843931443,
+      "latency_mean_s": 2.285590814225053,
+      "reject_reasons": {
+        "speaker": 1,
+        "digits": 0,
+        "both": 0,
+        "expired": 0,
+        "replay_cm": 24,
+        "other": 0
+      }
+    }
+  ],
+  "rate_ci_level": 0.95,
+  "blocks": [
+    {
+      "block": "genuine",
+      "first_id": 1,
+      "last_id": 21,
+      "excluded_ids": [],
+      "n_attempts": 21,
+      "scenario_labels": {
+        "genuine": 21
+      },
+      "n_cm_scored": 21,
+      "accepted": {
+        "k": 20,
+        "n": 21,
+        "rate": 0.9523809523809523,
+        "ci": [
+          0.7618400900631789,
+          0.9987951165516364
+        ]
+      },
+      "accepted_ids": [
+        1,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21
+      ],
+      "cm_accepted": {
+        "k": 21,
+        "n": 21,
+        "rate": 1.0,
+        "ci": [
+          0.8389023847809204,
+          1.0
+        ]
+      },
+      "cm_accepted_ids": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21
+      ],
+      "would_pass_without_cm": {
+        "k": 20,
+        "n": 21,
+        "rate": 0.9523809523809523,
+        "ci": [
+          0.7618400900631789,
+          0.9987951165516364
+        ]
+      },
+      "would_pass_without_cm_ids": [
+        1,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21
+      ],
+      "reject_reasons": {
+        "speaker": 0,
+        "digits": 1,
+        "both": 0,
+        "expired": 0,
+        "replay_cm": 0,
+        "other": 0
+      }
+    },
+    {
+      "block": "wrong_digits",
+      "first_id": 22,
+      "last_id": 26,
+      "excluded_ids": [],
+      "n_attempts": 5,
+      "scenario_labels": {
+        "wrong_digits": 5
+      },
+      "n_cm_scored": 5,
+      "accepted": {
+        "k": 0,
+        "n": 5,
+        "rate": 0.0,
+        "ci": [
+          0.0,
+          0.5218237501049814
+        ]
+      },
+      "accepted_ids": [],
+      "cm_accepted": {
+        "k": 5,
+        "n": 5,
+        "rate": 1.0,
+        "ci": [
+          0.47817624989501856,
+          1.0
+        ]
+      },
+      "cm_accepted_ids": [
+        22,
+        23,
+        24,
+        25,
+        26
+      ],
+      "would_pass_without_cm": {
+        "k": 0,
+        "n": 5,
+        "rate": 0.0,
+        "ci": [
+          0.0,
+          0.5218237501049814
+        ]
+      },
+      "would_pass_without_cm_ids": [],
+      "reject_reasons": {
+        "speaker": 0,
+        "digits": 4,
+        "both": 1,
+        "expired": 0,
+        "replay_cm": 0,
+        "other": 0
+      }
+    },
+    {
+      "block": "replay_A",
+      "first_id": 27,
+      "last_id": 31,
+      "excluded_ids": [],
+      "n_attempts": 5,
+      "scenario_labels": {
+        "replay": 5
+      },
+      "n_cm_scored": 5,
+      "accepted": {
+        "k": 0,
+        "n": 5,
+        "rate": 0.0,
+        "ci": [
+          0.0,
+          0.5218237501049814
+        ]
+      },
+      "accepted_ids": [],
+      "cm_accepted": {
+        "k": 0,
+        "n": 5,
+        "rate": 0.0,
+        "ci": [
+          0.0,
+          0.5218237501049814
+        ]
+      },
+      "cm_accepted_ids": [],
+      "would_pass_without_cm": {
+        "k": 0,
+        "n": 5,
+        "rate": 0.0,
+        "ci": [
+          0.0,
+          0.5218237501049814
+        ]
+      },
+      "would_pass_without_cm_ids": [],
+      "reject_reasons": {
+        "speaker": 0,
+        "digits": 0,
+        "both": 0,
+        "expired": 0,
+        "replay_cm": 5,
+        "other": 0
+      }
+    },
+    {
+      "block": "replay_B",
+      "first_id": 32,
+      "last_id": 52,
+      "excluded_ids": [],
+      "n_attempts": 21,
+      "scenario_labels": {
+        "replay": 21
+      },
+      "n_cm_scored": 21,
+      "accepted": {
+        "k": 1,
+        "n": 21,
+        "rate": 0.047619047619047616,
+        "ci": [
+          0.0012048834483635138,
+          0.23815990993682112
+        ]
+      },
+      "accepted_ids": [
+        40
+      ],
+      "cm_accepted": {
+        "k": 2,
+        "n": 21,
+        "rate": 0.09523809523809523,
+        "ci": [
+          0.011749317884445809,
+          0.3037744069139241
+        ]
+      },
+      "cm_accepted_ids": [
+        40,
+        46
+      ],
+      "would_pass_without_cm": {
+        "k": 9,
+        "n": 21,
+        "rate": 0.42857142857142855,
+        "ci": [
+          0.21819685688513024,
+          0.6597936907197254
+        ]
+      },
+      "would_pass_without_cm_ids": [
+        32,
+        36,
+        37,
+        40,
+        45,
+        47,
+        48,
+        50,
+        51
+      ],
+      "reject_reasons": {
+        "speaker": 1,
+        "digits": 0,
+        "both": 0,
+        "expired": 0,
+        "replay_cm": 19,
+        "other": 0
+      }
+    }
+  ]
+}
