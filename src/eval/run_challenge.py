@@ -260,6 +260,14 @@ def run_cv(cfg: dict[str, Any], max_speakers: int | None, run_id: str | None) ->
     return run_dir
 
 
+def own_split_info(templates: dict[str, np.ndarray], cfg: dict[str, Any]) -> dict[str, Any]:
+    """`split_mode` (speaker_disjoint | single_speaker) and `n_speakers` of the own-corpus run."""
+    from src.data.own import split_mode
+
+    n = len(templates)
+    return {"split_mode": split_mode(n, cfg), "n_speakers": n}
+
+
 def run_own(
     cfg: dict[str, Any], threshold_from: str, run_id: str | None, max_impostor: int | None
 ) -> Path:
@@ -287,9 +295,7 @@ def run_own(
                           np.random.default_rng([seed, 2]))
     trials["split"] = "none"
     metrics: dict[str, Any] = {
-        "corpus": "own", "split_mode": "single_speaker" if len(templates) < int(
-            cfg["own_corpus"]["min_speakers_disjoint"]) else "pooled",
-        "n_speakers": len(templates), "sessions": sessions, "seed": seed,
+        "corpus": "own", **own_split_info(templates, cfg), "sessions": sessions, "seed": seed,
         "n_impostor_speakers_common_voice": len(imp_speakers),
         "threshold_source": threshold_from, "threshold": thr,
         "asr": asr_metrics(own_u), "speaker_overall": _speaker_eer_block(trials, cfg),

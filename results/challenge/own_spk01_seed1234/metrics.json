@@ -1,0 +1,64 @@
+{
+  "corpus": "own",
+  "split_mode": "single_speaker",
+  "n_speakers": 1,
+  "sessions": {
+    "spk01": {
+      "enroll_session": 1,
+      "test_sessions": [
+        2
+      ]
+    }
+  },
+  "seed": 1234,
+  "n_impostor_speakers_common_voice": 20,
+  "threshold_source": "results/challenge/cv_full_seed1234/metrics.json",
+  "threshold": 0.46715521812438965,
+  "asr": {
+    "n_utterances": 30,
+    "digit_string_accuracy": 0.9666666666666667,
+    "digit_error_rate": 0.005555555555555556,
+    "asr_latency_mean_s": 1.3773451791300129,
+    "asr_latency_median_s": 1.376374333514832,
+    "asr_latency_p95_s": 1.683346727513708,
+    "ecapa_latency_mean_s": 0.1171800459191824,
+    "audio_mean_s": 8.0
+  },
+  "speaker_overall": {
+    "n_target": 30,
+    "n_nontarget": 100,
+    "eer": 0.0,
+    "eer_ci": [
+      0.0,
+      0.0
+    ],
+    "ci_level": 0.95
+  },
+  "scenarios": {
+    "genuine": {
+      "n": 30,
+      "accept_speaker_only": 1.0,
+      "accept_digits_only": 0.9666666666666667,
+      "accept_combined": 0.9666666666666667
+    },
+    "impostor": {
+      "n": 100,
+      "accept_speaker_only": 0.0,
+      "accept_digits_only": 0.96,
+      "accept_combined": 0.0
+    },
+    "wrong_digits": {
+      "n": 30,
+      "accept_speaker_only": 1.0,
+      "accept_digits_only": 0.0,
+      "accept_combined": 0.0
+    },
+    "replay": {
+      "n": 30,
+      "accept_speaker_only": 1.0,
+      "accept_digits_only": 0.0,
+      "accept_combined": 0.0
+    }
+  },
+  "note": "Single-speaker setup: no population-level claim. Impostors are Common Voice synthetic strings (different domain); threshold comes from the Common Voice dev split. Own-corpus genuine trials are naturally read digit strings."
+}

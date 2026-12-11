@@ -11,7 +11,12 @@ from src.challenge.digits import different_challenge, generate_challenge
 from src.challenge.normalize import edit_distance, normalize_digits
 from src.challenge.pipeline import ChallengePipeline, decide
 from src.data import common_voice as cv
-from src.eval.run_challenge import asr_metrics, build_trials, scenario_rates
+from src.eval.run_challenge import (
+    asr_metrics,
+    build_trials,
+    own_split_info,
+    scenario_rates,
+)
 
 CFG = {
     "seed": 7, "audio": {"sample_rate": 16000},
@@ -118,3 +123,12 @@ def test_trials_and_rates() -> None:
     assert r["wrong_digits"]["accept_combined"] == 0.0
     m = asr_metrics(utts)
     assert m["digit_string_accuracy"] == 0.75 and m["digit_error_rate"] == 1 / 16
+
+
+def test_own_split_info() -> None:
+    cfg = {"own_corpus": {"min_speakers_disjoint": 3}}
+    emb = np.zeros(4)
+    for n, mode in [(1, "single_speaker"), (2, "single_speaker"), (3, "speaker_disjoint"),
+                    (5, "speaker_disjoint")]:
+        info = own_split_info({f"spk{i:02d}": emb for i in range(n)}, cfg)
+        assert info == {"split_mode": mode, "n_speakers": n}

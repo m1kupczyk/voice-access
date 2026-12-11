@@ -1,0 +1,7 @@
+{
+  "experiment": "challenge",
+  "run_id": "own_spk01_seed1234",
+  "seed": 1234,
+  "num_threads": 1,
+  "git_commit": "c8e4ecc80a78bfb4e3e723b376a5756351b9dbb9"
+}

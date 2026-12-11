@@ -231,10 +231,10 @@ Done when:
 - [x] `src/config.py` and `src/repro.py`
 - [x] Audio loader + unit tests
 - [x] VoxCeleb1 test downloaded, manifest built, trial list check passes
-- [ ] Own-corpus recorder CLI + recording protocol + consent form
+- [ ] Own-corpus recorder CLI + recording protocol + consent form (CLI `python -m src.data.record` and `RECORDING_PROTOCOL.md` done; consent form template not in the repository yet)
 - [x] Own-corpus split mode (speaker-disjoint with >= 3 speakers, else single-speaker) + unit tests, mode written to `metrics.json`
-- [ ] Final step: `spk01` session 1 recorded
-- [ ] Final step: `spk01` session 2 recorded
+- [x] Final step: `spk01` session 1 recorded (2026-12-10, `data/raw/own/spk01/s1/`)
+- [x] Final step: `spk01` session 2 recorded (2026-12-11, `data/raw/own/spk01/s2/`)
 
 ### Stage 1: MFCC + GMM-UBM
 - [x] MFCC + deltas + CMVN (`src/features/mfcc.py`)
@@ -255,7 +255,7 @@ Stage 2 result (`results/ecapa/full_seed1234/metrics.json`, 37611 trials, seed 1
 - [x] Cross-check against `sklearn.metrics.roc_curve`
 - [x] DET/ROC plots (GMM vs ECAPA) (`python -m src.eval.report`, output in `results/eval/sv_report/`)
 - [x] Threshold selection on dev, transfer to eval (first real report: `results/challenge/cv_full_seed1234/metrics.json`, Common Voice SW)
-- [ ] Final step: threshold transfer on the own corpus (split mode in `metrics.json`)
+- [x] Final step: threshold transfer on the own corpus (split mode in `metrics.json`) (`results/challenge/own_spk01_seed1234/metrics.json`: `split_mode: single_speaker`, `n_speakers: 1`, threshold 0.467 from `results/challenge/cv_full_seed1234/metrics.json`)
 - [x] Bootstrap confidence intervals (speaker-level, enrollment speakers as clusters)
 
 ### Stage 4: Text-dependent
@@ -268,7 +268,11 @@ Stage 2 result (`results/ecapa/full_seed1234/metrics.json`, 37611 trials, seed 1
 - [x] ASR accuracy, digit error rate and latency results (Common Voice SW) (`results/challenge/cv_full_seed1234/`)
 - [x] ECAPA EER on short digit utterances (Common Voice SW, speaker-disjoint dev/eval) (same run)
 - [x] Attack scenario results (impostor, wrong digits, pre-recorded utterance) (Common Voice SW) (same run)
-- [ ] Final step: `spk01` real-conditions test (same metrics, split mode in `metrics.json`)
+- [x] Final step: `spk01` real-conditions test (same metrics, split mode in `metrics.json`) (`results/challenge/own_spk01_seed1234/metrics.json`)
+  - Enrollment: free speech of session 1; test: 30 digit strings of session 2; impostors: 20 Common Voice SW speakers (100 trials). Bona fide only, replay clips excluded.
+  - From `results/challenge/own_spk01_seed1234/metrics.json`: digit-string accuracy 0.967, digit error rate 0.0056, ASR latency mean 1.38 s; ECAPA EER 0.0 (30 target / 100 non-target); combined acceptance genuine 0.967, impostor 0.0, wrong digits 0.0, replay 0.0.
+  - The single digit error (`s2/digits_06`, `113041` -> `13041`) is Whisper dropping one of two repeated adjacent digits; the label is correct (confirmed by the speaker).
+  - Too few trials for meaningful CIs: one speaker, so the speaker-level bootstrap has a single cluster and `eer_ci` [0, 0] is degenerate; FAR/FRR at the transferred threshold (scenario rates) have no CI. Within-speaker, cross-domain impostors only; no population-level claim.
 
 ### Stage 5: Replay detection
 - [x] LFCC features (CQCC optional) (`src/features/lfcc.py`, `features.lfcc`; CQCC not implemented)
@@ -277,7 +281,7 @@ Stage 2 result (`results/ecapa/full_seed1234/metrics.json`, 37611 trials, seed 1
 - [x] Split logic (unseen-device always, speaker-disjoint only with >= 3 speakers) + unit tests (`src/data/own.py`, `tests/test_replay.py`; source clip and its replays always in one fold)
 - [x] Countermeasure integrated into pipeline (`decide`/`ChallengePipeline` in `src/challenge/pipeline.py`, API `load_replay_detector`; runs: `python -m src.eval.run_replay`, `python -m src.eval.run_system`)
 - [x] Replay re-recording CLI (`python -m src.data.record_replay`, `tests/test_record_replay.py`; protocol in `RECORDING_PROTOCOL.md`)
-- [ ] Final step: replay corpus recorded (live own recordings replayed through several devices, device/distance metadata)
+- [x] Final step: replay corpus recorded (live own recordings replayed through several devices, device/distance metadata) (12 sets: sessions 1-2 x `bt_speaker`/`phone`/`tablet` x 20/100 cm, `data/raw/own/recordings.csv`)
 - [ ] Final step: CM EER on unseen-device split (+ speaker-disjoint split if >= 3 speakers)
 - [ ] Final step: system-level rates (genuine, impostor, replay)
 - [ ] Optional: cross-domain CM (ASVspoof 2019 PA train, own recordings test)
