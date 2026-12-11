@@ -1,0 +1,9 @@
+{
+  "experiment": "challenge",
+  "run_id": "cv_full_ci_seed1234",
+  "seed": 1234,
+  "num_threads": 1,
+  "git_commit": "07da11ace500b61bcd8348ac850b37b55d7280ed",
+  "git_dirty": false,
+  "git_dirty_files": []
+}
