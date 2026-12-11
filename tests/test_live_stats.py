@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import argparse
 import csv
 import io
 import json
@@ -19,7 +20,9 @@ from src.eval.live_stats import (
     UNLABELED,
     aggregate,
     attempts_csv,
+    block_stats,
     main,
+    parse_block,
 )
 
 SCENARIOS = ["genuine", "wrong_digits", "impostor", "replay"]
@@ -79,6 +82,45 @@ def test_aggregate() -> None:
     assert by[UNLABELED]["reject_reasons"][OTHER_REASON] == 1
 
 
+def att(i: int, accepted: bool, digits_ok: bool, score_ok: bool, cm_ok: bool | None,
+        reason: str | None = None, scenario: str = "replay") -> dict[str, Any]:
+    return row(scenario, accepted, 0.5, 1.0, reason, id=i, digits_ok=int(digits_ok),
+               score_ok=int(score_ok), cm_ok=None if cm_ok is None else int(cm_ok),
+               cm_score=None if cm_ok is None else (2.0 if cm_ok else -1.0))
+
+
+def test_parse_block() -> None:
+    assert parse_block("replay_B:32-52") == ("replay_B", 32, 52)
+    assert parse_block("a:b:7-7") == ("a:b", 7, 7)
+    for bad in ("x", "x:5", "x:9-3", ":1-2", "x:a-b"):
+        with pytest.raises(argparse.ArgumentTypeError):
+            parse_block(bad)
+
+
+def test_block_stats() -> None:
+    rows = [
+        att(1, True, True, True, True, scenario="genuine"),       # outside block
+        att(2, False, True, True, False, "replay_cm"),             # would pass without CM
+        att(3, True, True, True, True),                            # accepted
+        att(4, False, True, False, True, "speaker"),               # CM pass, speaker fail
+        att(5, False, False, False, False, "replay_cm"),
+        att(7, False, False, True, False, "replay_cm", scenario="genuine"),
+    ]
+    b = block_stats("B", 2, 7, rows, 0.95, excluded=[1, 6])
+    assert b["n_attempts"] == 5 and b["excluded_ids"] == [6]
+    assert b["scenario_labels"] == {"replay": 4, "genuine": 1}
+    assert b["accepted"]["k"] == 1 and b["accepted"]["n"] == 5 and b["accepted_ids"] == [3]
+    assert b["cm_accepted_ids"] == [3, 4] and b["cm_accepted"]["rate"] == pytest.approx(0.4)
+    assert b["would_pass_without_cm_ids"] == [2, 3]
+    assert b["reject_reasons"]["replay_cm"] == 3 and b["reject_reasons"]["speaker"] == 1
+    lo, hi = b["accepted"]["ci"]
+    assert lo == pytest.approx(0.0050508, abs=1e-6) and hi == pytest.approx(0.7164179, abs=1e-6)
+    empty = block_stats("E", 100, 200, rows, 0.95)
+    assert empty["n_attempts"] == 0 and empty["accepted"] is None
+    no_cm = block_stats("G", 1, 1, [att(1, True, True, True, None)], 0.95)
+    assert no_cm["n_cm_scored"] == 0 and no_cm["cm_accepted"]["k"] == 0
+
+
 def test_attempts_csv() -> None:
     rows = [row("genuine", True, 0.7, 1.5, None, id=1, user_id=1, created_at=0.0,
                 asr_text="jeden dwa", vector=b"\0")]
@@ -131,7 +173,36 @@ def test_cli(tmp_path: Path) -> None:
     assert imp["reject_reasons"]["speaker"] == 1
     lines = (out / "attempts.csv").read_text().splitlines()
     assert len(lines) == 2 and "impostor" in lines[1]
+    assert stats["excluded_ids"] == [] and "blocks" not in stats
     with pytest.raises(FileExistsError):
         main(["--out", str(out), "--db", str(path)])
     with pytest.raises(SystemExit):
         main(["--out", str(tmp_path / "x"), "--db", str(tmp_path / "missing.db")])
+
+
+def test_cli_blocks_exclude(tmp_path: Path) -> None:
+    path = tmp_path / "api.db"
+    db = Database(path)
+    uid = db.create_user("spk01", 0.0)
+    for i in range(4):
+        db.log_attempt(user_id=uid, created_at=float(i), accepted=int(i == 0), score=0.9,
+                       latency_s=1.0, scenario="genuine" if i < 2 else "replay",
+                       digits_ok=1, score_ok=1, cm_score=1.0, cm_ok=int(i == 0),
+                       reject_reason=None if i == 0 else "replay_cm")
+    db.close()
+    out = tmp_path / "run"
+    main(["--out", str(out), "--db", str(path), "--block", "G:1-2", "--block", "B:3-4",
+          "--exclude", "4"])
+    stats = json.loads((out / "stats.json").read_text())
+    assert stats["excluded_ids"] == [4] and stats["n_attempts"] == 3
+    assert stats["n_attempts_logged"] == 4
+    by = {b["block"]: b for b in stats["blocks"]}
+    assert by["G"]["accepted"]["k"] == 1 and by["G"]["n_attempts"] == 2
+    assert by["B"]["n_attempts"] == 1 and by["B"]["excluded_ids"] == [4]
+    assert by["B"]["would_pass_without_cm"]["k"] == 1 and by["B"]["cm_accepted"]["k"] == 0
+    assert len((out / "attempts.csv").read_text().splitlines()) == 5  # full log
+    with pytest.raises(SystemExit):
+        main(["--out", str(tmp_path / "x"), "--db", str(path), "--exclude", "99"])
+    with pytest.raises(SystemExit):
+        main(["--out", str(tmp_path / "y"), "--db", str(path), "--block", "G:1-2",
+              "--block", "G:3-4"])
