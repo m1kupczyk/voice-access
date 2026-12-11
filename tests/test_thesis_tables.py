@@ -23,7 +23,9 @@ from src.eval.thesis_tables import (
 
 TT = {
     "pct_decimals": 2, "dcf_decimals": 4, "score_decimals": 3, "latency_decimals": 2,
-    "decimal_separator": ".", "sd_ddof": 1, "consistency_tol": 1e-9,
+    "decimal_separator": ".", "sd_ddof": 1, "consistency_tol": 1e-9, "language": "pl",
+    "decimal_separator_by_language": {"en": ".", "pl": ","},
+    "docx": {"font_pt": 9, "note_font_pt": 7.5, "table_style": "Table Grid"},
     "sv": {"gmm_runs": ["results/gmm/s1", "results/gmm/s2"], "ecapa_run": "results/ecapa/e",
            "report_dir": "results/eval/rep"},
     "challenge_cv_run": "results/challenge/cv",
@@ -85,7 +87,6 @@ def tree(tmp_path: Path) -> tuple[dict[str, Any], Path]:
         {"system": "ECAPA-TDNN", "eer_mean": 0.01, "eer_ci_lo": 0.005, "eer_ci_hi": 0.015}])
     _write(root, f"{rep}/report.json", {"seed": 7, "bootstrap": {"n_resamples": 10, "ci_level": 0.95},
                                         "min_dcf": {"p_target": 0.01, "c_miss": 1.0, "c_fa": 1.0}})
-    flat = {"n": 10, "accept_speaker_only": 0.5, "accept_digits_only": 0.5, "accept_combined": 0.25}
     _write(root, "results/challenge/cv/metrics.json", {
         "split_mode": "speaker_disjoint", "n_speakers": 4, "n_speakers_excluded_too_few_digits": 1,
         "asr_model": "small", "asr_language": "pl", "digit_string_length": 4,
@@ -95,9 +96,15 @@ def tree(tmp_path: Path) -> tuple[dict[str, Any], Path]:
         "speaker_overall": {"n_target": 10, "n_nontarget": 30, "eer": 0.1, "eer_ci": [0.05, 0.2],
                             "ci_level": 0.95},
         "threshold_transfer": {"method": "eer", "threshold": 0.46716, "n_dev": 40, "n_eval": 40,
-                               "dev_far": 0.1, "dev_frr": 0.1, "dev_eer": 0.1, "eval_far": 0.2,
+                               "dev_far": 0.1, "dev_frr": 0.1, "dev_eer": 0.1, "eval_far": 0.1,
                                "eval_frr": 0.1, "eval_eer": 0.15},
-        **{f"scenarios_{s}": {n: flat for n in ("genuine", "impostor", "wrong_digits", "replay")}
+        **{f"far_frr_{s}": {"threshold": 0.46716, "ci_level": 0.95,
+                            "ci_method": "clopper_pearson_exact",
+                            "speaker_only": {"far": _rate(1, 10), "frr": _rate(1, 10)}}
+           for s in ("dev", "eval")},
+        **{f"scenarios_{s}": {"ci_level": 0.95, "ci_method": "clopper_pearson_exact",
+                              **{n: _scen_flat(10, 3) for n in ("genuine", "impostor",
+                                                                "wrong_digits", "replay")}}
            for s in ("dev", "eval")}})
     ff = {"far": _rate(0, 10), "frr": _rate(1, 10)}
     _write(root, "results/challenge/own/metrics.json", {
@@ -134,7 +141,7 @@ def tree(tmp_path: Path) -> tuple[dict[str, Any], Path]:
 def test_fmt_percent_ci_and_separator() -> None:
     f = Fmt({**TT, "decimal_separator": ","})
     assert f.pct(0.008986) == "0,90"
-    assert f.rate(_rate(1, 4), "x", "y") == "1/4, 25,00 [0,00, 50,00]"
+    assert f.rate(_rate(1, 4), "x", "y") == "1/4; 25,00 [0,00; 50,00]"
     assert f.mean_sd([0.10, 0.12], 1, f.pct) == "11,00 ± 1,41"
     assert f.mean_sd([0.5], 1, f.pct) == "50,00"
 
@@ -149,6 +156,9 @@ def test_tables_values_and_provenance(tree: tuple[dict[str, Any], Path]) -> None
     assert "results/gmm/s2/metrics.json" in tables["T1"].sources
     assert "threshold 0.467" in tables["T2b"].caption
     assert ["Digit error rate (%)", "2.56"] in tables["T2a"].rows
+    assert tables["T2b"].rows[1] == ["eval", "40", "1/10, 10.00 [0.00, 50.00]",
+                                     "1/10, 10.00 [0.00, 50.00]", "15.00"]
+    assert tables["T2c"].rows[0][3] == "3/10, 30.00 [0.00, 50.00]"
     assert tables["T3a"].rows[0][2] == "3/10, 30.00 [0.00, 50.00]"
     t4 = tables["T4"].rows
     assert t4[0][-1] == "deployable (API), selected on dev"
@@ -201,3 +211,32 @@ def test_inconsistent_sources_fail(tree: tuple[dict[str, Any], Path]) -> None:
 
 def test_tex_escape() -> None:
     assert tex_escape("a_b 5% → x") == r"a\_b 5\% $\rightarrow$ x"
+
+
+def test_cv_rate_mismatch_fails(tree: tuple[dict[str, Any], Path]) -> None:
+    cfg, root = tree
+    path = root / "results/challenge/cv/metrics.json"
+    m = json.loads(path.read_text())
+    m["far_frr_eval"]["speaker_only"]["far"] = _rate(2, 10)
+    path.write_text(json.dumps(m))
+    with pytest.raises(ValueError, match="far_frr_eval.speaker_only.far"):
+        build_tables(cfg, root)
+
+
+def test_docx_polish(tree: tuple[dict[str, Any], Path], tmp_path: Path) -> None:
+    from docx import Document
+
+    cfg, root = tree
+    out = tmp_path / "out"
+    write_tables(cfg, root, out)
+    doc = Document(str(out / "tables.docx"))
+    assert len(doc.tables) == 9
+    t2a = doc.tables[1]
+    assert [c.text for c in t2a.rows[0].cells] == ["Miara", "Wartość"]
+    assert [c.text for c in t2a.rows[3].cells] == ["Stopa błędów cyfr (%)", "2,56"]
+    assert doc.tables[2].rows[2].cells[2].text == "1/10; 10,00 [0,00; 50,00]"
+    captions = [p.text for p in doc.paragraphs if p.text.startswith("Tabela ")]
+    assert len(captions) == 9 and captions[1].startswith("Tabela 2. Wyzwanie cyfrowe")
+    assert any(p.text.startswith("Źródło (T2a): results/challenge/cv/metrics.json")
+               for p in doc.paragraphs)
+    assert "2.56" in (out / "tables.md").read_text()  # md stays English with a decimal point

@@ -263,7 +263,13 @@ thesis_tables:               # python -m src.eval.thesis_tables --out results/th
   dcf_decimals: 4            # normalized minDCF
   score_decimals: 3          # thresholds, CM/speaker scores
   latency_decimals: 2        # seconds
-  decimal_separator: "."
+  decimal_separator: "."      # md and tex (English text)
+  language: pl               # tables.docx: caption/header language (en | pl) and decimal separator
+  decimal_separator_by_language: {en: ".", pl: ","}
+  docx:
+    font_pt: 9               # table cells and caption
+    note_font_pt: 7.5        # source / CI / note lines under each table
+    table_style: Table Grid
   sd_ddof: 1                 # sample std across seeds (same as eval.report)
   consistency_tol: 1.0e-9    # stored values read from two files must agree to this
   sv:
@@ -271,7 +277,7 @@ thesis_tables:               # python -m src.eval.thesis_tables --out results/th
                results/gmm/gmm_seed4, results/gmm/gmm_seed5]
     ecapa_run: results/ecapa/full_seed1234
     report_dir: results/eval/sv_report   # minDCF and speaker-bootstrap CI (sv_runs.csv, sv_summary.csv)
-  challenge_cv_run: results/challenge/cv_full_seed1234
+  challenge_cv_run: results/challenge/cv_full_ci_seed1234
   challenge_own_run: results/challenge/own_spk01_seed1234
   replay:
     split: unseen_device

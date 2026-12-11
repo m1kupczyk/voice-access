@@ -20,3 +20,4 @@ sounddevice
 pytest
 httpx
 ruff
+python-docx
