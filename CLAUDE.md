@@ -11,10 +11,13 @@ covers own-corpus recording and consent.
 ## Stan projektu
 - Stages 0-4 done on public data (VoxCeleb1-O, LibriSpeech UBM, Common Voice SW).
 - Stage 6 (FastAPI + SQLite) done, including the live microphone test (`results/live/test1/`).
-- Stage 5 (replay detection): code done (LFCC, GMM/SVM countermeasures, device-disjoint splits,
-  CM in pipeline and API, replay re-recording CLI `src.data.record_replay`); own replay corpus
-  and final CM/system-level results pending.
-- Own-corpus runs pending: no `spk01` recordings yet.
+- Stage 5 (replay detection) done on the own corpus (`spk01`, 2 sessions, 12 replay sets):
+  CM results in `results/replay/own_spk01_*_seed1234/` (primary + confound controls; PLAN quotes
+  the confound-controlled `own_spk01_ctrl_hp_speech_aligned_seed1234`), system-level rates in
+  `results/system/own_spk01_cm_*_seed1234/`. `api.replay.enabled` is still false.
+  Optional cross-domain CM (ASVspoof 2019 PA) not done.
+- Own-corpus runs done for stages 0-5 (`spk01` only, `split_mode: single_speaker`); more speakers
+  would enable speaker-disjoint splits.
 
 ## Communication
 - Talk to me in Polish. Code, docstrings, comments and commit messages in English.
