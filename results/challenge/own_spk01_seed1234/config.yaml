@@ -205,6 +205,8 @@ eval:
   bootstrap:
     n_resamples: 1000
     ci_level: 0.95
+  rate_ci:
+    level: 0.95
   plots:
     dpi: 300
     formats:

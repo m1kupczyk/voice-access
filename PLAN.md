@@ -268,11 +268,13 @@ Stage 2 result (`results/ecapa/full_seed1234/metrics.json`, 37611 trials, seed 1
 - [x] ASR accuracy, digit error rate and latency results (Common Voice SW) (`results/challenge/cv_full_seed1234/`)
 - [x] ECAPA EER on short digit utterances (Common Voice SW, speaker-disjoint dev/eval) (same run)
 - [x] Attack scenario results (impostor, wrong digits, pre-recorded utterance) (Common Voice SW) (same run)
+  - `results/challenge/cv_full_seed1234/metrics.json` predates the accept counts, exact CIs, `far_frr_dev`/`far_frr_eval` and `git_dirty` fields (run not repeated).
 - [x] Final step: `spk01` real-conditions test (same metrics, split mode in `metrics.json`) (`results/challenge/own_spk01_seed1234/metrics.json`)
   - Enrollment: free speech of session 1; test: 30 digit strings of session 2; impostors: 20 Common Voice SW speakers (100 trials). Bona fide only, replay clips excluded.
-  - From `results/challenge/own_spk01_seed1234/metrics.json`: digit-string accuracy 0.967, digit error rate 0.0056, ASR latency mean 1.38 s; ECAPA EER 0.0 (30 target / 100 non-target); combined acceptance genuine 0.967, impostor 0.0, wrong digits 0.0, replay 0.0.
+  - From `results/challenge/own_spk01_seed1234/metrics.json` (rerun on a clean tree at `a7e4dc7`, `run_info.json`: `git_dirty: false`; scores and all non-latency metrics identical to the earlier run): digit-string accuracy 0.967, digit error rate 0.0056, ASR latency mean 2.02 s; ECAPA EER 0.0 (30 target / 100 non-target); combined acceptance genuine 0.967, impostor 0.0, wrong digits 0.0, replay 0.0.
+  - Exact 95% Clopper-Pearson CIs (`scenarios.*_ci`, `far_frr`, same file), threshold 0.467: combined acceptance genuine 29/30 [0.828, 0.999], impostor 0/100 [0, 0.036], wrong digits 0/30 [0, 0.116], replay 0/30 [0, 0.116]; speaker-only FAR 0/100 [0, 0.036], FRR 0/30 [0, 0.116]; combined FAR 0/100 [0, 0.036], FRR 1/30 [0.001, 0.172].
   - The single digit error (`s2/digits_06`, `113041` -> `13041`) is Whisper dropping one of two repeated adjacent digits; the label is correct (confirmed by the speaker).
-  - Too few trials for meaningful CIs: one speaker, so the speaker-level bootstrap has a single cluster and `eer_ci` [0, 0] is degenerate; FAR/FRR at the transferred threshold (scenario rates) have no CI. Within-speaker, cross-domain impostors only; no population-level claim.
+  - Too few trials for meaningful CIs: one speaker, so the speaker-level bootstrap has a single cluster and `eer_ci` [0, 0] is degenerate; FAR/FRR at the transferred threshold now carry exact binomial CIs (above), which are wide. Within-speaker, cross-domain impostors only; no population-level claim.
 
 ### Stage 5: Replay detection
 - [x] LFCC features (CQCC optional) (`src/features/lfcc.py`, `features.lfcc`; CQCC not implemented)

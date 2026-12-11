@@ -3,5 +3,7 @@
   "run_id": "own_spk01_seed1234",
   "seed": 1234,
   "num_threads": 1,
-  "git_commit": "c8e4ecc80a78bfb4e3e723b376a5756351b9dbb9"
+  "git_commit": "a7e4dc7c5e103191f900bccb3896c78183fc96c9",
+  "git_dirty": false,
+  "git_dirty_files": []
 }
