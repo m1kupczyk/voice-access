@@ -130,11 +130,12 @@ and `/admin/*` request (and admin-only `/enroll`, `DELETE /users/{id}`, `/challe
 | `POST /auth/voice/start` `{login}` | public | login challenge if the account is active |
 | `POST /auth/voice/verify?nonce=` (audio body) | public | verify; accept -> session, reject -> counter; `next_step`, `attempts_remaining` (no scores) |
 | `POST /auth/pin` `{login, pin}` | public | PIN fallback, only after `voice_max_attempts` voice rejections |
-| `POST /auth/logout`, `GET /auth/me`, `GET /auth/me/attempts`, `POST /auth/pin/change` | user session | session, own login history (no scores), PIN change (needs current PIN) |
+| `POST /auth/logout`, `GET /auth/me`, `GET /auth/me/attempts`, `POST /auth/pin/change` | user session | session (with failed logins since the last login), own login history (no scores), PIN change (needs current PIN) |
 | `POST /admin/login`, `/admin/logout`, `GET /admin/me` | admin | admin session |
 | `GET/POST /admin/users` (`{name, pin, audio_base64}`) | admin | list; create + enroll + set PIN |
 | `POST /admin/users/{id}/unlock`, `/reset-pin`; `DELETE /admin/users/{id}` | admin | unlock, new PIN, delete (cascade warning) |
-| `GET /admin/attempts`, `/admin/stats`, `/admin/audit` | admin | voice + PIN log (filters, paging), live stats, audit |
+| `GET /admin/attempts`, `/admin/stats`, `/admin/audit` | admin | voice + PIN log (filters, `source=pre_migration`, paging), live stats (`daily_source=login\|operator\|all`), audit |
+| `GET /admin/test-series?user_id=&since=`, `GET /admin/eval-tables` | admin | test-mode series counter (`auth.test_series.targets`); stored thesis tables (`api.eval_tables_json`, read-only) |
 | `GET/PUT /admin/settings` | admin | lockout / session / PIN-length policy; thresholds read-only |
 | `POST /enroll`, `DELETE /users/{id}`, `GET /stats`, `/stats.csv` | admin | legacy enrollment, deletion, live statistics |
 
@@ -168,16 +169,17 @@ Checks: `npm run typecheck`, `npm run lint`, `npm test` (vitest), `npm run build
 
 | Page | Path | Purpose |
 |---|---|---|
-| Login | `/` | login -> challenge digits with TTL countdown -> recording -> "Dostęp przyznany / odmówiony" with attempts left; PIN pad after the voice limit; lock screen with countdown or "skontaktuj się z administratorem" |
-| Account | `/konto` | own access history (no scores), PIN change, logout |
+| Login | `/` | microphone check; login -> challenge digits with TTL countdown -> recording -> "Dostęp przyznany / odmówiony" with attempts left; PIN pad after the voice limit; lock screen with countdown or "skontaktuj się z administratorem" |
+| Account | `/konto` | failed logins since the last login, own access history (no scores), PIN change, logout |
 | Admin login | `/panel/login` | admin login + password |
-| Pulpit | `/panel` | KPIs, attempts per day by outcome, speaker and CM score histograms with thresholds |
-| Użytkownicy | `/panel/uzytkownicy` | status, unlock, reset PIN, delete (cascade warning) |
+| Pulpit | `/panel` | KPIs (`k/n (za mało prób)` below `auth.rate_min_n`), attempts per day by outcome (source switch), speaker and CM score histograms with thresholds |
+| Użytkownicy | `/panel/uzytkownicy` | status, missing-PIN warning, unlock, reset / set PIN, delete (cascade warning) |
 | Nowy użytkownik | `/panel/uzytkownicy/nowy` | enrollment wizard: name, free speech, PIN, confirm |
-| Próby | `/panel/proby` | voice + PIN attempts, filters, paging, CSV export |
+| Próby | `/panel/proby` | voice + PIN attempts, checks Mówca / Cyfry / CM, source incl. "Sprzed migracji", filters, paging, CSV export |
+| Wyniki ewaluacji | `/panel/wyniki` | thesis tables from `api.eval_tables_json` (`tables.json`), with sources; read-only |
 | Ustawienia | `/panel/ustawienia` | lockout / session / PIN-length limits; biometric thresholds read-only |
-| Dziennik zmian | `/panel/dziennik` | audit log |
-| Tryb testowy | `/panel/test` | operator console (`/challenge` + `/verify`, scenario label, the three checks with scores); live tests run here |
+| Dziennik zmian | `/panel/dziennik` | audit log (values as `key: value`) |
+| Tryb testowy | `/panel/test` | operator console (`/challenge` + `/verify`, scenario label, the three checks with scores, series counter vs `auth.test_series.targets`); live tests run here |
 
 All pages share one recorder: same `getUserMedia` constraints (no echo cancellation, noise
 suppression or AGC, mono), bitrate from `/health`, format fallbacks webm/ogg opus, mp4, webm; live
@@ -210,7 +212,7 @@ Metric values are not repeated here; they are in the files below and quoted with
 | System-level acceptance (genuine / impostor / replay), CM off vs on | `results/system/own_spk01_cm_primary_seed1234`, `results/system/own_spk01_cm_hp_speech_aligned_seed1234`, `results/system/own_spk01_cm_hp_noc0_seed1234` |
 | Live test 1 (API, no CM) | `results/live/test1` |
 | Live test 2 (API, deployable CM), with invalid-attempt exclusion variants | `results/live/test2`, `results/live/test2/excl33`, `results/live/test2/excl41` |
-| Thesis tables T1-T6 generated from the results above: `tables.md`, `tables.tex` (booktabs), `tables.docx` (Word, Polish captions, decimal comma) | `results/thesis/tables_v2` (`python -m src.eval.thesis_tables --out results/thesis/<run_id>/`) |
+| Thesis tables T1-T6 generated from the results above: `tables.md`, `tables.tex` (booktabs), `tables.docx` (Word, Polish captions, decimal comma), `tables.json` (admin page "Wyniki ewaluacji") | `results/thesis/tables_v3` (md and tex identical to `tables_v2`; `python -m src.eval.thesis_tables --out results/thesis/<run_id>/`) |
 
 ### Reproducibility
 
@@ -230,6 +232,7 @@ Recorded commits, checked against the published `main` history:
 | `live/test2` (all three `stats.json`) | `689d0a6` | yes |
 | `challenge/cv_full_ci_seed1234` | `07da11a` | yes |
 | `thesis/tables_v2` | `368d55f` | yes |
+| `thesis/tables_v3` | `269d8dd` | no (branch `feature/auth-ui`) |
 | `gmm/gmm_seed1..5` | `9378e65` | no |
 | `ecapa/full_seed1234` | `e5b71b8` | no |
 | `eval/sv_report` | `49a9fe7` | no |
