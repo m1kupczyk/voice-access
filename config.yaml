@@ -212,6 +212,13 @@ api:
   ffmpeg_bin: ffmpeg                        # decodes browser formats (webm/opus, mp4) via pipes
   ffmpeg_timeout_seconds: 30
   audio_bits_per_second: 128000            # browser MediaRecorder bitrate (served via /health)
+  quality_hints:                            # browser-side recording hints (served via /health); never used in any decision
+    min_rms_dbfs: -45.0                     # RMS level below this -> "too quiet"
+    clip_level: 0.99                        # |sample| at or above this counts as clipped
+    max_clip_fraction: 0.001                # more clipped samples than this fraction -> "clipping"
+    min_seconds_challenge: 1.5              # digit-challenge recording shorter than this -> "too short"
+    min_seconds_enroll: 20.0                # free-speech enrollment shorter than this -> "too short"
+  frontend_dist: frontend/dist              # built SPA served at / if present (npm run build in frontend/)
   scenarios: [genuine, wrong_digits, impostor, replay]   # /verify labels for live stats only, never used in the decision
   default_scenario: genuine
   replay:                                   # stage 5 countermeasure hook
@@ -250,6 +257,8 @@ auth:                        # policy layer on top of /verify (roles, PIN fallba
   audit_page_default: 50
   audit_page_max: 500
   stats_histogram_bins: 20
+  stats_days_default: 14     # GET /admin/stats daily attempt counts (admin dashboard chart)
+  stats_days_max: 90
   settings:                  # admin-editable (settings table, GET/PUT /admin/settings): default, allowed [min, max]
     voice_max_attempts: {default: 3, min: 1, max: 10}
     pin_max_attempts: {default: 3, min: 1, max: 10}

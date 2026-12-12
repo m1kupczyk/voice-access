@@ -79,6 +79,15 @@ class StatsResponse(BaseModel):
     scenarios: list[ScenarioStats]
 
 
+class QualityHints(BaseModel):
+    """Client-side recording hints (api.quality_hints); never used in any decision."""
+    min_rms_dbfs: float
+    clip_level: float
+    max_clip_fraction: float
+    min_seconds_challenge: float
+    min_seconds_enroll: float
+
+
 class HealthResponse(BaseModel):
     status: str
     speaker_model: str
@@ -87,6 +96,9 @@ class HealthResponse(BaseModel):
     asr_model: str
     replay_enabled: bool
     audio_bits_per_second: int
+    quality_hints: QualityHints
+    scenarios: list[str]
+    csrf_header: str        # name only: the server checks presence, a cross-site page cannot set it
 
 
 # Auth / admin request bodies. Secrets are SecretStr: hidden in repr, logs and tracebacks.

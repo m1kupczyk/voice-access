@@ -295,7 +295,10 @@ class VoiceAccessService:
         return {"status": "ok", "speaker_model": self.model_name, "threshold": self.threshold,
                 "threshold_source": self.threshold_source, "asr_model": self.cfg["asr"]["model"],
                 "replay_enabled": self.replay is not None,
-                "audio_bits_per_second": int(self.cfg["api"]["audio_bits_per_second"])}
+                "audio_bits_per_second": int(self.cfg["api"]["audio_bits_per_second"]),
+                "quality_hints": {k: float(v) for k, v in self.cfg["api"]["quality_hints"].items()},
+                "scenarios": [str(s) for s in self.cfg["api"]["scenarios"]],
+                "csrf_header": str(self.cfg["auth"]["csrf_header"])}
 
 
 def build_service(cfg: dict[str, Any]) -> VoiceAccessService:

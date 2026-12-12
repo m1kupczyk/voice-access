@@ -225,10 +225,53 @@ def test_rejects_bad_uploads(env: Env) -> None:
     assert env.service.db.count("users") == 0
 
 
-def test_index_page(env: Env) -> None:
-    r = env.client.get("/")
-    assert r.status_code == 200 and "Rejestracja" in r.text and "Weryfikacja" in r.text
-    assert "Statystyki" in r.text and 'id="verify-scenario"' in r.text
+def _spa_client(cfg: dict[str, Any], dist: Path) -> Iterator[TestClient]:
+    from src.api.service import load_threshold
+
+    cfg["api"]["frontend_dist"] = str(dist)
+    asr = WhisperASR(cfg, transcriber=lambda audio: "")
+    thr, src = load_threshold(cfg)
+    svc = VoiceAccessService(cfg, Database(cfg["api"]["db_path"]), FakeEmbedder(), asr, thr, src,
+                             clock=Clock(), git_commit="test")
+    with TestClient(create_app(cfg, svc)) as client:
+        yield client
+
+
+def test_frontend_not_built_message(cfg: dict[str, Any], tmp_path: Path) -> None:
+    for client in _spa_client(cfg, tmp_path / "missing"):
+        r = client.get("/")
+        assert r.status_code == 503 and "npm run build" in r.text and "npm ci" in r.text
+        assert client.get("/panel/uzytkownicy").status_code == 503
+        assert client.get("/health").status_code == 200
+
+
+def test_frontend_spa_served(cfg: dict[str, Any], tmp_path: Path) -> None:
+    dist = tmp_path / "dist"
+    (dist / "assets").mkdir(parents=True)
+    (dist / "index.html").write_text("<!doctype html><div id=root></div>")
+    (dist / "assets" / "app.js").write_text("console.log(1)")
+    (tmp_path / "secret.txt").write_text("outside dist")
+    for client in _spa_client(cfg, dist):
+        for path in ("/", "/konto", "/panel", "/panel/uzytkownicy/nowy"):
+            r = client.get(path)
+            assert r.status_code == 200 and "id=root" in r.text, path
+        assert client.get("/assets/app.js").text == "console.log(1)"
+        assert client.get("/assets/missing.js").status_code == 404
+        assert "outside" not in client.get("/../secret.txt").text
+        assert "outside" not in client.get("/assets/%2e%2e/%2e%2e/secret.txt").text
+        for path in ("/admin/nope", "/auth/nope", "/openapi.json/x"):
+            r = client.get(path)
+            assert r.status_code == 404 and r.json() == {"detail": "Not Found"}, path
+        assert client.get("/admin/users").status_code == 401   # API route wins
+        assert client.get("/health").json()["status"] == "ok"
+
+
+def test_health_quality_hints(env: Env) -> None:
+    h = env.client.get("/health").json()
+    q = env.service.cfg["api"]["quality_hints"]
+    assert h["quality_hints"] == {k: float(v) for k, v in q.items()}
+    assert h["scenarios"] == list(env.service.cfg["api"]["scenarios"])
+    assert h["csrf_header"] == env.service.cfg["auth"]["csrf_header"]
 
 
 def _snapshot(dirs: list[Path]) -> set[Path]:

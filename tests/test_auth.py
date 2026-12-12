@@ -434,6 +434,19 @@ def test_admin_attempts_and_stats(env: Env) -> None:
     hist = s["histograms"]["speaker_score"]
     assert len(hist["edges"]) == env.service.cfg["auth"]["stats_histogram_bins"] + 1
     assert sum(sum(c) for c in hist["counts"].values()) == 4
+    days = env.service.cfg["auth"]["stats_days_default"]
+    assert len(s["daily"]) == days
+    assert s["daily"][-1] | {"date": None} == {"date": None, "voice_accepted": 1,
+                                               "voice_rejected": 3, "pin_accepted": 1,
+                                               "pin_rejected": 1}
+    env.clock.t += 86400   # next day; the admin session expired meanwhile
+    env.client.post("/admin/login", json={"login": "admin", "password": ADMIN_PASSWORD})
+    d = env.client.get("/admin/stats?days=2&tz_offset_minutes=-60").json()["daily"]
+    assert [sum(v for k, v in x.items() if k != "date") for x in d] == [6, 0]
+    assert d[0]["date"] < d[1]["date"]
+    for bad in ("days=0", f"days={env.service.cfg['auth']['stats_days_max'] + 1}",
+                "tz_offset_minutes=900"):
+        assert env.client.get(f"/admin/stats?{bad}").status_code == 422, bad
 
 
 def test_admin_login_lockout(env: Env) -> None:

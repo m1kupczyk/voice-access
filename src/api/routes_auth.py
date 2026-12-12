@@ -223,9 +223,9 @@ def build_router(cfg: dict[str, Any], read_body: ReadBody) -> APIRouter:
                                        scenario, source, since, until, limit, offset)
 
     @r.get("/admin/stats")
-    async def admin_stats(request: Request,
-                          _: AdminDep) -> dict[str, Any]:
-        return await run_in_threadpool(_ops(request).stats)
+    async def admin_stats(request: Request, _: AdminDep, days: int | None = Query(None),
+                          tz_offset_minutes: int = Query(0)) -> dict[str, Any]:
+        return await run_in_threadpool(_ops(request).stats, days, tz_offset_minutes)
 
     @r.get("/admin/settings")
     async def admin_get_settings(request: Request,

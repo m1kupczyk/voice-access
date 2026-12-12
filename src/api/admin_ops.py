@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import numpy as np
@@ -173,8 +174,35 @@ class AdminOps:
         return {"edges": edges.tolist(),
                 "counts": {s: np.histogram(vs, edges)[0].tolist() for s, vs in groups.items()}}
 
-    def stats(self) -> dict[str, Any]:
+    def daily(self, days: int, tz_offset_minutes: int) -> list[dict[str, Any]]:
+        """Voice attempts (all sources) and PIN logins per local day, oldest first.
+
+        tz_offset_minutes is the browser's Date.getTimezoneOffset() (UTC minus local).
+        """
+        shift = timedelta(minutes=-tz_offset_minutes)
+        today = (datetime.fromtimestamp(self.auth.clock(), UTC) + shift).date()
+        first = today - timedelta(days=days - 1)
+        start = datetime(first.year, first.month, first.day, tzinfo=UTC) - shift
+        out = {(first + timedelta(days=i)).isoformat(): {
+            "voice_accepted": 0, "voice_rejected": 0, "pin_accepted": 0, "pin_rejected": 0}
+            for i in range(days)}
+        rows = self.db.execute(
+            f"SELECT kind, created_at, accepted FROM ({_ATTEMPTS_UNION}) "
+            "WHERE created_at >= ? AND (kind = 'voice' OR source = ?)",
+            (start.timestamp(), LOGIN)).fetchall()
+        for r in rows:
+            day = (datetime.fromtimestamp(float(r["created_at"]), UTC) + shift).date().isoformat()
+            if day in out:
+                out[day][f"{r['kind']}_{'accepted' if r['accepted'] else 'rejected'}"] += 1
+        return [{"date": d, **c} for d, c in out.items()]
+
+    def stats(self, days: int | None = None, tz_offset_minutes: int = 0) -> dict[str, Any]:
         """Live acceptance per scenario plus login-policy counts (operator data, not a trial list)."""
+        a = self.cfg["auth"]
+        days = int(a["stats_days_default"]) if days is None else days
+        if not 1 <= days <= int(a["stats_days_max"]) or not -840 <= tz_offset_minutes <= 840:
+            raise ApiError(422, f"days must be in [1, {a['stats_days_max']}], "
+                                "tz_offset_minutes in [-840, 840]")
         level = float(self.cfg["eval"]["rate_ci"]["level"])
 
         def rate(k: int, n: int) -> dict[str, Any]:
@@ -201,6 +229,7 @@ class AdminOps:
             "thresholds": {"speaker": self.svc.threshold, "cm": self.svc.replay_threshold},
             "histograms": {"speaker_score": self._histograms(rows, "score"),
                            "cm_score": self._histograms(rows, "cm_score")},
+            "daily": self.daily(days, tz_offset_minutes),
         }
 
     # settings
