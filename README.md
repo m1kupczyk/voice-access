@@ -8,7 +8,8 @@ Voice-biometric access control prototype, built for an engineering thesis.
   matched against the challenge.
 - **Replay countermeasure:** LFCC features with a GMM pair and an SVM, evaluated on an own
   replay corpus with confound controls.
-- **Prototype:** FastAPI + SQLite service (enroll, challenge, verify) with a browser UI.
+- **Prototype:** FastAPI + SQLite service (enroll, challenge, verify) with a browser UI; voice
+  login with PIN fallback, lockout and an admin API.
 - **Evaluation:** FAR/FRR/EER, minDCF, DET/ROC curves, dev-to-eval threshold transfer and
   confidence intervals.
 
@@ -109,6 +110,39 @@ The exact settings of every run are in its `config.yaml` copy (see below). The o
 the results table use the same `--set` keys (`highpass_hz`, `align_crop`, `features.lfcc.drop_c0`).
 Tests: `pytest -q`; lint: `ruff check src tests`.
 
+## API
+
+`python -m src.api.main` serves http://127.0.0.1:8000/. Audio is the raw request body, decoded in
+memory. Create the first admin once (password via `getpass`):
+
+```bash
+python -m src.api.admin create-admin --name <name>
+```
+
+Sessions are HttpOnly, SameSite=Strict cookies (`auth.session`); every state-changing `/auth/*`
+and `/admin/*` request (and admin-only `/enroll`, `DELETE /users/{id}`) must send the header
+`X-Voice-Access: 1` (`auth.csrf_header`). Errors are generic; login responses carry no scores.
+
+| Endpoint | Access | Purpose |
+|---|---|---|
+| `GET /health` | public | models, threshold, CM status |
+| `GET /challenge`, `POST /verify` | public | operator / live-test verification (unchanged decision) |
+| `POST /auth/voice/start` `{login}` | public | login challenge if the account is active |
+| `POST /auth/voice/verify?nonce=` (audio body) | public | verify; accept -> session, reject -> counter; `next_step` |
+| `POST /auth/pin` `{login, pin}` | public | PIN fallback, only after `voice_max_attempts` voice rejections |
+| `POST /auth/logout`, `GET /auth/me`, `POST /auth/pin/change` | user session | session, PIN change (needs current PIN) |
+| `POST /admin/login`, `/admin/logout`, `GET /admin/me` | admin | admin session |
+| `GET/POST /admin/users` (`{name, pin, audio_base64}`) | admin | list; create + enroll + set PIN |
+| `POST /admin/users/{id}/unlock`, `/reset-pin`; `DELETE /admin/users/{id}` | admin | unlock, new PIN, delete (cascade warning) |
+| `GET /admin/attempts`, `/admin/stats`, `/admin/audit` | admin | voice + PIN log (filters, paging), live stats, audit |
+| `GET/PUT /admin/settings` | admin | lockout / session / PIN-length policy; thresholds read-only |
+| `POST /enroll`, `DELETE /users/{id}`, `GET /stats`, `/stats.csv` | admin | legacy enrollment, deletion, live statistics |
+
+Lockout: `voice_max_attempts` rejected voice attempts -> PIN required; `pin_max_attempts` wrong
+PINs -> locked for `lock_minutes` (0 = until admin unlock). Expired challenges do not count.
+Defaults and allowed ranges: `auth.settings` in `config.yaml`. Design and security notes
+(the PIN is the weakest factor): `PLAN.md`, section 8.
+
 ## Results
 
 Metric values are not repeated here; they are in the files below and quoted with their paths in
@@ -163,6 +197,8 @@ not available on GitHub. For those runs the saved `config.yaml` copy is the refe
 - The API stores **embeddings only**: SQLite (`api.db_path`, `data/api/voice_access.db`) holds users,
   embedding vectors, challenges and attempt scores/decisions. Uploaded audio is decoded in memory and
   never written to disk (tested in `tests/test_api.py`).
+- PINs and admin passwords are stored only as argon2id hashes and session tokens only as SHA-256
+  digests; none of them is logged (tested in `tests/test_auth.py`).
 - Raw audio is never committed. `.gitignore` excludes `*.wav`, `*.flac`, `*.m4a`, `*.mp3`, `/data/`,
   `*.db`, `pretrained_models/` and `.venv/`.
 - Own speakers are pseudonymized (`spkNN`); the name-to-ID key sheet and consent forms are kept offline.

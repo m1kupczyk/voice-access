@@ -21,3 +21,4 @@ pytest
 httpx
 ruff
 python-docx
+argon2-cffi

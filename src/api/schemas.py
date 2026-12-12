@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from pydantic import BaseModel
+from pydantic import BaseModel, SecretStr
 
 
 class EnrollResponse(BaseModel):
@@ -87,3 +87,64 @@ class HealthResponse(BaseModel):
     asr_model: str
     replay_enabled: bool
     audio_bits_per_second: int
+
+
+# Auth / admin request bodies. Secrets are SecretStr: hidden in repr, logs and tracebacks.
+
+class LoginStartRequest(BaseModel):
+    login: str
+
+
+class LoginStartResponse(BaseModel):
+    nonce: str
+    digits: str
+    expires_at: float
+    ttl_seconds: float
+
+
+class PinLoginRequest(BaseModel):
+    login: str
+    pin: SecretStr
+
+
+class PinChangeRequest(BaseModel):
+    current_pin: SecretStr
+    new_pin: SecretStr
+
+
+class AdminLoginRequest(BaseModel):
+    login: str
+    password: SecretStr
+
+
+class AdminCreateUserRequest(BaseModel):
+    name: str
+    pin: SecretStr
+    audio_base64: str    # free-speech recording; decoded in memory like /enroll
+
+
+class ResetPinRequest(BaseModel):
+    new_pin: SecretStr
+
+
+class LoginResponse(BaseModel):
+    authenticated: bool
+    user_id: int
+    name: str
+    method: str
+    expires_at: float
+
+
+class AdminLoginResponse(BaseModel):
+    authenticated: bool
+    admin_id: int
+    login: str
+    expires_at: float
+
+
+class MeResponse(BaseModel):
+    kind: str
+    id: int
+    name: str
+    method: str
+    expires_at: float

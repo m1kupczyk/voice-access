@@ -22,9 +22,16 @@ from src.challenge.pipeline import decide, rejection_reason
 from src.data.audio import process_audio
 from src.eval.live_stats import aggregate, attempts_csv
 from src.models.ecapa import EcapaEmbedder
+from src.repro import git_commit_hash, git_dirty_files
 from src.verification.verifier import EcapaVerifier
 
 SUPPORTED_SPEAKER_MODELS = ("ecapa",)
+OPERATOR_SOURCE = "operator"   # attempts.source of /verify; NULL = logged before the column existed
+
+
+def code_version() -> str:
+    """Git commit stored with every attempt; '+dirty' if tracked files outside results/ differ."""
+    return git_commit_hash() + ("+dirty" if git_dirty_files() else "")
 
 
 class ApiError(Exception):
@@ -129,6 +136,7 @@ class VoiceAccessService:
         replay: ReplayDetector | None = None,
         replay_threshold: float | None = None,
         clock: Callable[[], float] = time.time,
+        git_commit: str | None = None,
     ) -> None:
         model = cfg["api"]["speaker_model"]
         if model not in SUPPORTED_SPEAKER_MODELS:
@@ -144,6 +152,7 @@ class VoiceAccessService:
         self.replay = replay
         self.replay_threshold = replay_threshold
         self.clock = clock
+        self.git_commit = code_version() if git_commit is None else git_commit
         self._infer_lock = threading.Lock()  # one inference at a time on the shared models
 
     def _require_user(self, user_id: int) -> Any:
@@ -169,25 +178,31 @@ class VoiceAccessService:
                 "n_embeddings": len(self.db.get_embeddings(user_id, self.model_name)),
                 "audio_seconds": audio.size / sr}
 
-    def challenge(self, user_id: int) -> dict[str, Any]:
-        """Random digits (secrets) and a one-time nonce with expiry."""
+    def challenge(self, user_id: int, purpose: str | None = None) -> dict[str, Any]:
+        """Random digits (secrets) and a one-time nonce with expiry; `purpose` tags login flows."""
         self._require_user(user_id)
         a = self.cfg["api"]
         ttl = float(a["challenge_ttl_seconds"])
         nonce = secrets.token_urlsafe(int(a["nonce_bytes"]))
         digits = challenge_from_config(self.cfg)
         now = self.clock()
-        self.db.create_challenge(user_id, nonce, digits, now, now + ttl)
+        self.db.create_challenge(user_id, nonce, digits, now, now + ttl, purpose)
         return {"user_id": user_id, "nonce": nonce, "digits": digits, "expires_at": now + ttl,
                 "ttl_seconds": ttl}
 
     def _reject_challenge(self, user_id: int, challenge_id: int | None, expected: str | None,
                           status: int, reason: str, scenario: str,
-                          reject_reason: str | None = None) -> None:
+                          reject_reason: str | None = None,
+                          source: str = OPERATOR_SOURCE) -> None:
         self.db.log_attempt(user_id=user_id, challenge_id=challenge_id, created_at=self.clock(),
                             expected=expected, accepted=0, reason=reason, scenario=scenario,
-                            reject_reason=reject_reason)
+                            reject_reason=reject_reason, **self._provenance(source))
         raise ApiError(status, reason)
+
+    def _provenance(self, source: str) -> dict[str, Any]:
+        """Logged with every attempt; never enters the decision."""
+        return {"cm_threshold": self.replay_threshold, "git_commit": self.git_commit,
+                "source": source}
 
     def _scenario(self, scenario: str | None) -> str:
         a = self.cfg["api"]
@@ -197,10 +212,11 @@ class VoiceAccessService:
         return str(s)
 
     def verify(self, user_id: int, nonce: str, data: bytes,
-               scenario: str | None = None) -> dict[str, Any]:
+               scenario: str | None = None, source: str = OPERATOR_SOURCE) -> dict[str, Any]:
         """CM (if enabled) AND Whisper digits == challenge AND ECAPA cosine >= threshold.
 
-        `scenario` is an operator label stored for live statistics; it never enters the decision.
+        `scenario` is an operator label stored for live statistics and `source` the calling flow
+        (operator /verify or login); neither enters the decision.
         """
         scenario = self._scenario(scenario)
         self._require_user(user_id)
@@ -209,17 +225,18 @@ class VoiceAccessService:
             raise ApiError(404, "unknown challenge nonce")
         if ch.user_id != user_id:
             self._reject_challenge(user_id, None, None, 403, "challenge issued for another user",
-                                   scenario)
+                                   scenario, source=source)
         if not self.db.consume_challenge(nonce, self.clock()):
             self._reject_challenge(user_id, ch.id, ch.digits, 409, "challenge already used",
-                                   scenario)
+                                   scenario, source=source)
         if self.clock() > ch.expires_at:
             self._reject_challenge(user_id, ch.id, ch.digits, 410, "challenge expired", scenario,
-                                   "expired")
+                                   "expired", source)
         embs = self.db.get_embeddings(user_id, self.model_name)
         if not embs:
             self._reject_challenge(user_id, ch.id, ch.digits, 409,
-                                   f"user has no enrollment for {self.model_name}", scenario)
+                                   f"user has no enrollment for {self.model_name}", scenario,
+                                   source=source)
 
         t0 = time.perf_counter()
         audio = decode_audio(data, self.cfg)
@@ -242,7 +259,8 @@ class VoiceAccessService:
             asr_text=text, recognized=recognized, digits_ok=int(dec.digits_ok), score=dec.score,
             threshold=self.threshold, score_ok=int(dec.score_ok), cm_score=cm_score,
             cm_ok=int(cm_ok), accepted=int(accepted), reason=",".join(reasons) or None,
-            latency_s=time.perf_counter() - t0, scenario=scenario, reject_reason=reject_reason)
+            latency_s=time.perf_counter() - t0, scenario=scenario, reject_reason=reject_reason,
+            **self._provenance(source))
         return {
             "user_id": user_id, "accepted": accepted,
             "decision": "accepted" if accepted else "rejected",

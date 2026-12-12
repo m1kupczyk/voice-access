@@ -19,6 +19,7 @@ import pytest
 import soundfile as sf
 from fastapi.testclient import TestClient
 
+from src.api.auth import create_admin
 from src.api.db import Database
 from src.api.main import create_app
 from src.api.service import (
@@ -34,6 +35,16 @@ ROOT = Path(__file__).resolve().parents[1]
 PL_WORDS = ["zero", "jeden", "dwa", "trzy", "cztery", "pięć", "sześć", "siedem", "osiem", "dziewięć"]
 THRESHOLD = 0.5
 SPEAKER_A_HZ, SPEAKER_B_HZ = 220.0, 440.0
+ADMIN_LOGIN, ADMIN_PASSWORD = "admin", "Adm1n-Test-Passw0rd"
+FAST_ARGON2 = {"time_cost": 1, "memory_cost_kib": 1024, "parallelism": 1}   # tests only
+
+
+def login_admin(client: TestClient, service: VoiceAccessService, cfg: dict[str, Any]) -> None:
+    """Create the test admin, send the CSRF header by default and open an admin session."""
+    create_admin(service.db, cfg, ADMIN_LOGIN, ADMIN_PASSWORD, service.clock())
+    client.headers[cfg["auth"]["csrf_header"]] = "1"
+    r = client.post("/admin/login", json={"login": ADMIN_LOGIN, "password": ADMIN_PASSWORD})
+    assert r.status_code == 200, r.text
 
 
 class FakeEmbedder:
@@ -97,6 +108,7 @@ def cfg(tmp_path: Path) -> dict[str, Any]:
     c["api"].update(db_path=str(tmp_path / "api.db"), threshold_file=str(metrics))
     c["paths"]["embeddings_dir"] = str(tmp_path / "emb")
     c["api"]["replay"].update(enabled=False, model_path=None)  # tests enable the CM explicitly
+    c["auth"]["password_hash"].update(FAST_ARGON2)
     return c
 
 
@@ -108,8 +120,9 @@ def env(cfg: dict[str, Any]) -> Iterator[Env]:
     asr = WhisperASR(cfg, transcriber=lambda audio: reply["text"])
     thr, src = load_threshold(cfg)
     service = VoiceAccessService(cfg, Database(cfg["api"]["db_path"]), FakeEmbedder(), asr, thr,
-                                 src, clock=clock)
+                                 src, clock=clock, git_commit="test")
     with TestClient(create_app(cfg, service)) as client:
+        login_admin(client, service, cfg)
         yield Env(client, service, clock, reply)
 
 
@@ -348,6 +361,7 @@ def test_api_with_replay_detector_enabled(cfg: dict[str, Any], tmp_path: Path,
     svc = VoiceAccessService(cfg, Database(cfg["api"]["db_path"]), FakeEmbedder(), asr, thr, src,
                              replay=det, replay_threshold=cm_thr, clock=clock)
     with TestClient(create_app(cfg, svc)) as client:
+        login_admin(client, svc, cfg)
         env = Env(client, svc, clock, reply)
         assert client.get("/health").json()["replay_enabled"] is True
         uid = env.enroll("spk01")

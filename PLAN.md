@@ -70,6 +70,12 @@ voice-access/
       db.py                # SQLite schema and queries
       schemas.py           # pydantic request/response models
       service.py           # model loading and wiring
+      security.py          # argon2id hashing, session tokens, PIN rules (auth extension)
+      settings.py          # admin-editable policy settings (auth extension)
+      auth.py              # login policy: voice login, PIN fallback, lockout, sessions
+      admin_ops.py         # admin users / attempts / stats / settings / audit
+      routes_auth.py       # /auth/* and /admin/* routes
+      admin.py             # bootstrap CLI: create-admin
   tests/
   data/                    # gitignored
     raw/voxceleb1/
@@ -351,3 +357,33 @@ Run: `python -m src.api.main`, then http://127.0.0.1:8000/ (Polish UI, microphon
 - Biometric data falls under GDPR special categories: written consent, pseudonymized IDs, raw audio kept local only.
 - Whisper `small` on CPU may be slow for interactive use; measure latency before choosing it for the API.
 - No metric values belong in this document. Every number must come from executed code and be saved in `results/`.
+
+## 8. Extensions: auth and admin
+
+Policy layer on top of the stage 6 API (branch `feature/auth-ui`). **The per-attempt verification decision is unchanged**: thresholds, CM, features, ASR, ECAPA and `VoiceAccessService.verify` / `decide` are not modified; the login flow calls the same `verify` and only counts its outcomes. All results in `results/` stay valid: no experiment code or stored run changed, and the schema migration is additive only.
+
+Design:
+- **Roles.** Users log in with voice (PIN fallback); admins with login + password. Bootstrap: `python -m src.api.admin create-admin --name <name>` (password via `getpass`, never via arguments or logs). PINs and passwords are hashed with argon2id (`argon2-cffi`, parameters in `auth.password_hash`); plaintext is never stored, logged or echoed (request models use `SecretStr`, validation errors do not echo input).
+- **Enrollment** is admin-only (enrollment station): `POST /admin/users` creates the user, embeds free speech with the existing enroll logic and stores the PIN chosen by the user. PIN rules: length from settings, `auth.pin` (repeated digit, ascending/descending run, list of rejected PINs). Changing the length rules does not invalidate existing PINs.
+- **Login state machine** (server-side, `src/api/auth.py`): `POST /auth/voice/start {login}` issues a login challenge only if the account is `active` and enrolled. `POST /auth/voice/verify?nonce=` runs the existing verify; acceptance creates a session and resets the counters, rejection increments `voice_failures`; after `voice_max_attempts` the state is `pin_required`. `POST /auth/pin {login, pin}` is checked only in `pin_required`; after `pin_max_attempts` failures the account is `locked` for `lock_minutes` (0 = until admin unlock), after which it returns to `active` with counters reset (one lock cycle). Expired challenges, undecodable uploads, reused or non-login nonces are not counted. Errors are generic (unknown, locked and `pin_required` accounts give the same `/auth/voice/start` and `/auth/pin` responses); `/auth/voice/verify` returns no scores, only `next_step` (`voice`, `pin`, `none`) to the client that holds the challenge. A wrong current PIN on `POST /auth/pin/change` counts as a PIN failure. Also `POST /auth/logout`, `GET /auth/me`.
+- **Sessions.** Random token (`auth.session.token_bytes`), only its SHA-256 stored (`sessions`), HttpOnly cookie, SameSite=Strict, Secure from `auth.session.cookie_secure` (false on localhost), absolute TTL `session_ttl_minutes`. Locking an account or resetting its PIN revokes its sessions. **CSRF:** SameSite plus the required header `auth.csrf_header` on every state-changing auth/admin request (including the admin-only legacy `/enroll` and `DELETE /users`).
+- **Settings** (`settings` table, `GET/PUT /admin/settings`): `voice_max_attempts`, `pin_max_attempts`, `lock_minutes`, `session_ttl_minutes`, `pin_length_min/max`; defaults and allowed ranges in `auth.settings`, validated server-side (integer, range, min <= max). Biometric thresholds, CM and models are shown read-only and cannot be set via the API. Every change is audited with old/new values.
+- **Admin API** (admin session; 401 without one, 403 for a user session): `POST /admin/login`, `/admin/logout`, `GET /admin/me`, `GET/POST /admin/users`, `POST /admin/users/{id}/unlock`, `POST /admin/users/{id}/reset-pin`, `DELETE /admin/users/{id}` (response warns that attempts, PIN events and sessions are deleted by cascade), `GET /admin/attempts` (voice and PIN, filters, pagination), `GET /admin/stats` (acceptance per scenario, voice login success rate, PIN fallback rate, lockouts, CM rejections, score histograms with the thresholds; exact CIs; live operator data, not a replacement for the offline evaluation), `GET /admin/audit`. Admin logins have their own lockout (`auth.admin`).
+- **Existing endpoints.** `/enroll`, `DELETE /users/{id}`, `/stats`, `/stats.csv` are admin-only (and audited); `/health`, `/challenge`, `/verify` unchanged for the frontend. The current `index.html` enroll/statistics views need an admin session until the auth UI is built.
+- **Schema** (`src/api/db.py`): new tables `admins`, `sessions`, `auth_events`, `settings`, `audit_log` (`CREATE TABLE IF NOT EXISTS`); new nullable or defaulted columns via `ALTER TABLE ADD COLUMN` if missing: `users.pin_hash/auth_state/voice_failures/pin_failures/locked_until`, `challenges.purpose`, `attempts.cm_threshold/git_commit/source` (`operator` for `/verify`, `login` for the login flow, NULL for attempts logged before). Existing columns are unchanged, so `src.eval.live_stats` reads the DB as before (`attempts.csv` keeps its columns). Checked on a temporary copy of `data/api/voice_access.db`: `live_stats` with the test 2 blocks reproduced every field of `results/live/test2/stats.json` except `generated_at`, `git_commit` and `db_path`, and a byte-identical `attempts.csv`; the real DB was not modified. Tests use a temporary schema copy only. The API (or `create-admin`) migrates the real DB on first start.
+
+Security notes:
+- **The PIN is the weakest factor.** Anyone who knows a login can reach `pin_required` by submitting `voice_max_attempts` bad recordings, so the PIN alone grants a session. With a uniformly chosen 4-digit PIN and `pin_max_attempts` = 3, an online guesser succeeds with probability at most 3/10^4 per lock cycle (slightly more, 3/(10^4 - rejected), with the trivial-PIN list; real PIN choice is not uniform, which the list only partly mitigates). The lockout bounds the guess rate: with `lock_minutes` = L, at most 3 guesses per L minutes per account; with `lock_minutes` = 0, 3 guesses in total until an admin unlocks. Longer PINs (`pin_length_min`) reduce the chance by a factor of 10 per digit.
+- Lockout lets an attacker who knows a login lock that account (denial of service); `lock_minutes` > 0 limits it.
+- `/challenge` and `/verify` stay unauthenticated for the frontend and the live tests: they create no session and do not touch the counters, but `/verify` returns scores (a hill-climbing oracle outside the lockout). Restrict or disable them in any deployment beyond the prototype.
+- Unknown accounts still cost one argon2 verification (no timing difference); login responses never include biometric scores; no TLS (localhost), so set `cookie_secure: true` behind HTTPS. No per-IP rate limiting.
+
+Checklist:
+- [x] Roles, argon2id hashing, admin bootstrap CLI (`src/api/security.py`, `src/api/admin.py`; `argon2-cffi` in `requirements.txt`, lock regenerated: only `argon2-cffi` and `argon2-cffi-bindings` added)
+- [x] Admin-only enrollment with PIN rules (`POST /admin/users`, `auth.pin`)
+- [x] Voice login, PIN fallback, lockout, sessions, CSRF header (`src/api/auth.py`, `src/api/routes_auth.py`)
+- [x] Settings with server-side ranges, read-only biometric view, audit (`src/api/settings.py`, `src/api/admin_ops.py`)
+- [x] Admin API: users, unlock, reset PIN, delete with cascade warning, attempts, stats, audit
+- [x] Additive migration; CM threshold and git commit stored per attempt
+- [x] Tests (`tests/test_auth.py`: voice fails -> PIN -> success, PIN fails -> locked -> admin unlock, lockout timing with a fake clock, settings validation, 401/403, CSRF, no secrets in DB or logs, migration, login decision equal to `/verify`; mocked ECAPA/Whisper)
+- [ ] Auth UI (login, PIN fallback, admin panel)
