@@ -15,6 +15,7 @@ import { api } from "@/lib/api";
 import { errorMessage } from "@/lib/errors";
 import { fmtNumber } from "@/lib/format";
 import { pinChecks } from "@/lib/pinRules";
+import { count, CYFRA, WSKAZOWKA } from "@/lib/plural";
 import type { CreateUserResult } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -185,8 +186,8 @@ export function NewUserPage() {
             <CardContent>
               <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">
                 <dt className="text-muted-foreground">Nazwa</dt><dd className="font-medium">{name.trim()}</dd>
-                <dt className="text-muted-foreground">Nagranie</dt><dd>{fmtNumber(rec.seconds, 1)} s{rec.hints.length > 0 && <span className="text-amber-700 dark:text-warning"> · wskazówki jakości: {rec.hints.length}</span>}</dd>
-                <dt className="text-muted-foreground">PIN</dt><dd>{"•".repeat(pin.length)} ({pin.length} cyfr)</dd>
+                <dt className="text-muted-foreground">Nagranie</dt><dd>{fmtNumber(rec.seconds, 1)} s{rec.hints.length > 0 && <span className="text-amber-700 dark:text-warning"> · {count(rec.hints.length, WSKAZOWKA)} jakości</span>}</dd>
+                <dt className="text-muted-foreground">PIN</dt><dd>{"•".repeat(pin.length)} ({count(pin.length, CYFRA)})</dd>
               </dl>
               {create.isError && <p className="mt-4 text-sm text-destructive" role="alert">{errorMessage(create.error)}</p>}
             </CardContent>

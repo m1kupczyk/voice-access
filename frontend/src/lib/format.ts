@@ -41,15 +41,6 @@ export const SCENARIO_PL: Record<string, string> = {
   unlabeled: "Bez etykiety",
 };
 
-export const REASON_PL: Record<string, string> = {
-  speaker: "Głos",
-  digits: "Cyfry",
-  both: "Głos i cyfry",
-  expired: "Wygasło",
-  replay_cm: "Detekcja odtworzenia",
-  other: "Inne",
-};
-
 export const STATE_PL: Record<string, string> = {
   active: "Aktywne",
   pin_required: "Wymagany PIN",
@@ -58,4 +49,15 @@ export const STATE_PL: Record<string, string> = {
 
 export const METHOD_PL: Record<string, string> = { voice: "Głos", pin: "PIN", password: "Hasło" };
 
-export const SOURCE_PL: Record<string, string> = { login: "Logowanie", operator: "Tryb testowy", pin_change: "Zmiana PIN-u" };
+/** attempts.source; pre_migration = voice attempts logged before the column existed (NULL, not backfilled). */
+export const PRE_MIGRATION = "pre_migration";
+export const SOURCE_PL: Record<string, string> = { login: "Logowanie", operator: "Tryb testowy", pin_change: "Zmiana PIN-u", [PRE_MIGRATION]: "Sprzed migracji" };
+
+/** Source label of an attempt row: a voice row without a source predates the migration. */
+export function sourceLabel(kind: "voice" | "pin", source: string | null): string {
+  if (source === null) return kind === "voice" ? SOURCE_PL[PRE_MIGRATION] ?? "–" : "–";
+  return SOURCE_PL[source] ?? source;
+}
+
+/** Login method as a phrase: "Zalogowano głosem" / "Zalogowano PIN-em". */
+export const LOGGED_IN_PL: Record<string, string> = { voice: "Zalogowano głosem", pin: "Zalogowano PIN-em" };

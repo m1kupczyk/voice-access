@@ -1,7 +1,7 @@
 import type {
-  AdminSettings, AdminStats, AdminUser, AttemptRow, AuditEntry, CreateUserResult, DeleteUserResult,
-  Health, LoginChallenge, LoginResponse, Me, MyAttempt, OperatorChallenge, Page, SettingKey,
-  VerifyResult,
+  AdminSettings, AdminStats, AdminUser, AttemptRow, AuditEntry, CreateUserResult, DailySource,
+  DeleteUserResult, EvalTables, Health, LoginChallenge, LoginResponse, Me, MyAttempt,
+  OperatorChallenge, Page, SettingKey, TestSeries, VerifyResult,
 } from "@/lib/types";
 
 /** Error from the API (status 0 = no connection). `body` keeps extra fields such as next_step. */
@@ -122,7 +122,10 @@ export const api = {
   resetPin: (id: number, new_pin: string) => request<{ pin_set: boolean }>("POST", `/admin/users/${id}/reset-pin`, { json: { new_pin } }),
   deleteUser: (id: number) => request<DeleteUserResult>("DELETE", `/admin/users/${id}`),
   attempts: (query: Query) => request<Page<AttemptRow>>("GET", "/admin/attempts", { query }),
-  stats: (days: number) => request<AdminStats>("GET", "/admin/stats", { query: { days, tz_offset_minutes: new Date().getTimezoneOffset() } }),
+  stats: (days: number, daily_source: DailySource) =>
+    request<AdminStats>("GET", "/admin/stats", { query: { days, daily_source, tz_offset_minutes: new Date().getTimezoneOffset() } }),
+  testSeries: (user_id: number, since: number | null) => request<TestSeries>("GET", "/admin/test-series", { query: { user_id, since } }),
+  evalTables: () => request<EvalTables>("GET", "/admin/eval-tables"),
   settings: () => request<AdminSettings>("GET", "/admin/settings"),
   putSettings: (changes: Partial<Record<SettingKey, number>>) => request<AdminSettings>("PUT", "/admin/settings", { json: changes }),
   audit: (query: Query) => request<Page<AuditEntry>>("GET", "/admin/audit", { query }),

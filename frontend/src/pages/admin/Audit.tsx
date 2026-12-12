@@ -9,8 +9,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { api } from "@/lib/api";
+import { keyValues } from "@/lib/audit";
 import { PAGE_SIZES } from "@/lib/constants";
 import { fmtTime } from "@/lib/format";
+import { count, WPIS } from "@/lib/plural";
 
 const ACTION_PL: Record<string, string> = {
   create_admin: "Utworzenie administratora",
@@ -27,9 +29,20 @@ const ACTION_PL: Record<string, string> = {
 };
 const ALL = "all";
 
-function show(v: unknown): string {
-  if (v === null || v === undefined) return "–";
-  return typeof v === "object" ? JSON.stringify(v) : String(v);
+/** Old/new value as "key: value" lines (nested keys dotted); a bare value without a key. */
+function KeyValues({ value }: { value: unknown }) {
+  const pairs = keyValues(value);
+  if (!pairs.length) return <span className="text-muted-foreground">–</span>;
+  return (
+    <dl className="grid grid-cols-[auto_1fr] gap-x-2 gap-y-0.5 text-xs">
+      {pairs.map(([k, v]) => (
+        <div key={k} className="contents">
+          {k ? <dt className="text-muted-foreground">{k}:</dt> : <dt className="sr-only">wartość</dt>}
+          <dd className={k ? "font-mono break-all whitespace-normal" : "col-span-2 font-mono break-all whitespace-normal"}>{v}</dd>
+        </div>
+      ))}
+    </dl>
+  );
 }
 
 export function AuditPage() {
@@ -82,8 +95,8 @@ export function AuditPage() {
                     <TableCell>{e.admin_login ?? "–"}</TableCell>
                     <TableCell>{ACTION_PL[e.action] ?? e.action}</TableCell>
                     <TableCell className="font-mono text-xs">{e.target ?? "–"}</TableCell>
-                    <TableCell className="max-w-64 truncate font-mono text-xs" title={show(e.old_value)}>{show(e.old_value)}</TableCell>
-                    <TableCell className="max-w-64 truncate font-mono text-xs" title={show(e.new_value)}>{show(e.new_value)}</TableCell>
+                    <TableCell className="min-w-48 max-w-80 align-top"><KeyValues value={e.old_value} /></TableCell>
+                    <TableCell className="min-w-48 max-w-80 align-top"><KeyValues value={e.new_value} /></TableCell>
                   </TableRow>
                 ))}
               </TableBody>
@@ -93,7 +106,7 @@ export function AuditPage() {
       </Card>
       {q.data && q.data.total > 0 && (
         <div className="mt-3 flex items-center justify-between text-sm text-muted-foreground">
-          <span>{q.data.total} wpisów · strona {page + 1} z {pages}</span>
+          <span>{count(q.data.total, WPIS)} · strona {page + 1} z {pages}</span>
           <div className="flex gap-1">
             <Button variant="outline" size="icon" onClick={() => setPage((p) => p - 1)} disabled={page === 0} aria-label="Poprzednia strona"><ChevronLeft /></Button>
             <Button variant="outline" size="icon" onClick={() => setPage((p) => p + 1)} disabled={page + 1 >= pages} aria-label="Następna strona"><ChevronRight /></Button>

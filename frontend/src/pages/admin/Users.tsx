@@ -1,10 +1,11 @@
 import { useState, type FormEvent } from "react";
 import { Link } from "react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { KeyRound, Loader2, Trash2, Unlock, UserPlus } from "lucide-react";
+import { AlertTriangle, KeyRound, Loader2, Trash2, Unlock, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 import { EmptyState, ErrorState, PageHeader } from "@/components/States";
 import { StatusBadge } from "@/components/StatusBadge";
+import { Badge } from "@/components/ui/badge";
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -15,7 +16,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { api } from "@/lib/api";
 import { errorMessage } from "@/lib/errors";
+import { TONE_BADGE } from "@/lib/colors";
 import { fmtTime, METHOD_PL } from "@/lib/format";
+import { count, REKORD } from "@/lib/plural";
 import type { AdminUser } from "@/lib/types";
 
 export function UsersPage() {
@@ -85,7 +88,13 @@ export function UsersPage() {
                       </div>
                     </TableCell>
                     <TableCell className="text-right tabular-nums">{u.voice_failures} / {u.pin_failures}</TableCell>
-                    <TableCell>{u.has_pin ? "ustawiony" : <span className="text-destructive">brak</span>}</TableCell>
+                    <TableCell>
+                      {u.has_pin ? "ustawiony" : (
+                        <Badge variant={TONE_BADGE.warn} title="Bez PIN-u konto po limicie prób głosowych zostanie zablokowane do odblokowania przez administratora.">
+                          <AlertTriangle aria-hidden="true" /> Brak PIN-u
+                        </Badge>
+                      )}
+                    </TableCell>
                     <TableCell className="text-right tabular-nums">{u.n_embeddings}</TableCell>
                     <TableCell className="text-sm">
                       {u.last_attempt_at ? <>{fmtTime(u.last_attempt_at)} <span className="text-muted-foreground">({METHOD_PL[u.last_attempt_kind ?? ""] ?? "–"})</span></> : "–"}
@@ -95,8 +104,8 @@ export function UsersPage() {
                         <Button variant="ghost" size="sm" onClick={() => unlock.mutate(u)} disabled={u.auth_state === "active" || unlock.isPending} aria-label={`Odblokuj ${u.name}`}>
                           <Unlock /> <span className="hidden xl:inline">Odblokuj</span>
                         </Button>
-                        <Button variant="ghost" size="sm" onClick={() => setResetFor(u)} aria-label={`Ustaw nowy PIN dla ${u.name}`}>
-                          <KeyRound /> <span className="hidden xl:inline">Reset PIN</span>
+                        <Button variant={u.has_pin ? "ghost" : "outline"} size="sm" onClick={() => setResetFor(u)} aria-label={`${u.has_pin ? "Ustaw nowy PIN" : "Ustaw PIN"} dla ${u.name}`}>
+                          <KeyRound /> <span className={u.has_pin ? "hidden xl:inline" : undefined}>{u.has_pin ? "Reset PIN" : "Ustaw PIN"}</span>
                         </Button>
                         <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive" onClick={() => setDeleteFor(u)} aria-label={`Usuń ${u.name}`}>
                           <Trash2 /> <span className="hidden xl:inline">Usuń</span>
@@ -122,7 +131,7 @@ function ResetPinDialog({ user, onClose, onDone }: { user: AdminUser | null; onC
   const m = useMutation({
     mutationFn: () => api.resetPin(user?.id ?? 0, pin),
     onSuccess: () => {
-      toast.success(`Ustawiono nowy PIN dla ${user?.name}. Sesje użytkownika zostały unieważnione.`);
+      toast.success(`Ustawiono ${user?.has_pin ? "nowy " : ""}PIN dla ${user?.name}. Sesje użytkownika zostały unieważnione.`);
       close();
       onDone();
     },
@@ -143,8 +152,11 @@ function ResetPinDialog({ user, onClose, onDone }: { user: AdminUser | null; onC
       <DialogContent>
         <form onSubmit={onSubmit} className="flex flex-col gap-4">
           <DialogHeader>
-            <DialogTitle>Nowy PIN: {user?.name}</DialogTitle>
-            <DialogDescription>PIN wybiera użytkownik przy stanowisku. Licznik błędnych PIN-ów zostanie wyzerowany, a aktywne sesje unieważnione.</DialogDescription>
+            <DialogTitle>{user?.has_pin ? "Nowy PIN" : "Ustaw PIN"}: {user?.name}</DialogTitle>
+            <DialogDescription>
+              {user?.has_pin ? "" : "To konto nie ma PIN-u, więc po limicie prób głosowych zostałoby zablokowane. "}
+              PIN wybiera użytkownik przy stanowisku. Licznik błędnych PIN-ów zostanie wyzerowany, a aktywne sesje unieważnione.
+            </DialogDescription>
           </DialogHeader>
           <div className="flex flex-col gap-2">
             <Label htmlFor="reset-pin">Nowy PIN</Label>
@@ -173,7 +185,7 @@ function DeleteDialog({ user, onClose, onDone }: { user: AdminUser | null; onClo
     mutationFn: () => api.deleteUser(user?.id ?? 0),
     onSuccess: (r) => {
       const n = Object.values(r.deleted).reduce((a, b) => a + b, 0);
-      toast.success(`Usunięto użytkownika ${user?.name} (${n} rekordów, w tym próby: ${r.deleted.attempts ?? 0}).`);
+      toast.success(`Usunięto użytkownika ${user?.name} (${count(n, REKORD)}, w tym próby głosowe: ${r.deleted.attempts ?? 0}).`);
       m.reset();
       onClose();
       onDone();

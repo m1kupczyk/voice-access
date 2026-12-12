@@ -2,6 +2,7 @@ import { useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight, Download, Loader2, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
+import { CheckBadges } from "@/components/CheckBadges";
 import { EmptyState, ErrorState, PageHeader } from "@/components/States";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -16,10 +17,17 @@ import { api } from "@/lib/api";
 import { PAGE_SIZES } from "@/lib/constants";
 import { downloadText, toCsv } from "@/lib/csv";
 import { errorMessage } from "@/lib/errors";
-import { fmtNumber, fmtTime, REASON_PL, SCENARIO_PL, SOURCE_PL } from "@/lib/format";
+import { checksOfRow } from "@/lib/checks";
+import { TONE_BADGE } from "@/lib/colors";
+import { fmtNumber, fmtTime, SCENARIO_PL, sourceLabel, SOURCE_PL } from "@/lib/format";
+import { count, PROBA } from "@/lib/plural";
 import type { AttemptRow } from "@/lib/types";
 
 const ALL = "all";
+
+/** Pinned first column: stays visible while the table scrolls horizontally. */
+const STICKY = "sticky left-0 z-10 bg-card shadow-[1px_0_0_var(--border)]";
+const STICKY_ROW_HOVER = "group-hover:bg-[color-mix(in_oklch,var(--muted)_50%,var(--card))]";
 
 interface Filters {
   kind: string;
@@ -89,7 +97,7 @@ export function AttemptsPage() {
       }
       const out = rows.map((r) => ({ ...r, created_at: new Date(r.created_at * 1000).toISOString() }));
       downloadText(`proby_${new Date().toISOString().slice(0, 10)}.csv`, toCsv(CSV_COLUMNS, out));
-      toast.success(`Wyeksportowano ${rows.length} prób.`);
+      toast.success(`Wyeksportowano ${count(rows.length, PROBA)}.`);
     } catch (e) {
       toast.error(errorMessage(e));
     } finally {
@@ -140,28 +148,28 @@ export function AttemptsPage() {
             <Table className={q.isPlaceholderData ? "opacity-60" : undefined}>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Czas</TableHead>
+                  <TableHead className={STICKY}>Czas</TableHead>
                   <TableHead>Rodzaj</TableHead>
                   <TableHead>Użytkownik</TableHead>
                   <TableHead>Źródło</TableHead>
                   <TableHead>Scenariusz</TableHead>
                   <TableHead>Wynik</TableHead>
-                  <TableHead>Powód odrzucenia</TableHead>
+                  <TableHead>Kontrole</TableHead>
                   <TableHead>Cyfry (oczek. / rozpozn.)</TableHead>
-                  <TableHead className="text-right">Mówca</TableHead>
-                  <TableHead className="text-right">CM</TableHead>
+                  <TableHead className="text-right">Wynik mówcy</TableHead>
+                  <TableHead className="text-right">Wynik CM</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {q.data.items.map((a) => (
-                  <TableRow key={`${a.kind}-${a.id}`}>
-                    <TableCell className="tabular-nums">{fmtTime(a.created_at)}</TableCell>
+                  <TableRow key={`${a.kind}-${a.id}`} className="group">
+                    <TableCell className={`${STICKY} ${STICKY_ROW_HOVER} tabular-nums`}>{fmtTime(a.created_at)}</TableCell>
                     <TableCell>{a.kind === "voice" ? "Głos" : "PIN"}</TableCell>
                     <TableCell>{a.user_name}</TableCell>
-                    <TableCell>{SOURCE_PL[a.source ?? ""] ?? a.source ?? "–"}</TableCell>
+                    <TableCell>{sourceLabel(a.kind, a.source)}</TableCell>
                     <TableCell>{a.scenario ? SCENARIO_PL[a.scenario] ?? a.scenario : "–"}</TableCell>
-                    <TableCell><Badge variant={a.accepted ? "success" : "destructive"}>{a.accepted ? "Przyznany" : "Odmówiony"}</Badge></TableCell>
-                    <TableCell>{a.reject_reason ? REASON_PL[a.reject_reason] ?? a.reject_reason : "–"}</TableCell>
+                    <TableCell><Badge variant={a.accepted ? TONE_BADGE.ok : TONE_BADGE.fail}>{a.accepted ? "Przyznany" : "Odmówiony"}</Badge></TableCell>
+                    <TableCell>{a.kind === "voice" ? <CheckBadges checks={checksOfRow(a)} /> : "–"}</TableCell>
                     <TableCell className="font-mono text-xs">{a.expected ?? "–"} / {a.recognized ?? "–"}</TableCell>
                     <TableCell className="text-right tabular-nums">{fmtNumber(a.score)}</TableCell>
                     <TableCell className="text-right tabular-nums">{fmtNumber(a.cm_score)}</TableCell>
@@ -174,7 +182,7 @@ export function AttemptsPage() {
       </Card>
       {q.data && q.data.total > 0 && (
         <div className="mt-3 flex flex-col items-center justify-between gap-2 text-sm text-muted-foreground sm:flex-row">
-          <span>{q.data.total} prób · strona {page + 1} z {pages}</span>
+          <span>{count(q.data.total, PROBA)} · strona {page + 1} z {pages}</span>
           <div className="flex items-center gap-2">
             <Label htmlFor="page-size" className="font-normal">Na stronie</Label>
             <Select value={String(size)} onValueChange={(v) => { setSize(Number(v)); setPage(0); }}>

@@ -60,7 +60,7 @@ export function AdminLoginPage() {
                 {busy ? <Loader2 className="animate-spin" /> : <LogIn />} Zaloguj
               </Button>
               <p className="text-center text-xs text-muted-foreground">
-                Konto administratora tworzy się poleceniem <code className="font-mono">python -m src.api.admin create-admin</code>. <Link to="/" className="underline-offset-4 hover:underline">Logowanie użytkownika</Link>
+                <Link to="/" className="underline-offset-4 hover:underline">Logowanie użytkownika</Link>
               </p>
             </form>
           </CardContent>

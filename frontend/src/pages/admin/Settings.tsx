@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Info, Loader2, RotateCcw, Save } from "lucide-react";
 import { toast } from "sonner";
+import { PathText } from "@/components/PathText";
 import { ErrorState, PageHeader } from "@/components/States";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
@@ -11,6 +12,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
 import { errorMessage } from "@/lib/errors";
 import { fmtNumber } from "@/lib/format";
+import { count, ZMIANA } from "@/lib/plural";
 import { SETTING_FIELDS as FIELDS, toDraft, validateSettings, type Draft } from "@/lib/settingsForm";
 import type { AdminSettings, SettingKey } from "@/lib/types";
 
@@ -30,7 +32,7 @@ function SettingsForm({ s }: { s: AdminSettings }) {
     onSuccess: (r) => {
       qc.setQueryData(["admin-settings"], r);
       setDraft(toDraft(r.values));
-      toast.success(r.changed?.length ? `Zapisano zmiany: ${r.changed.length}.` : "Brak zmian do zapisania.");
+      toast.success(r.changed?.length ? `Zapisano ${count(r.changed.length, ZMIANA)}.` : "Brak zmian do zapisania.");
     },
     onError: (e) => toast.error(errorMessage(e)),
   });
@@ -97,11 +99,11 @@ function SettingsForm({ s }: { s: AdminSettings }) {
             <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
               <dt className="text-muted-foreground">Model mówcy</dt><dd className="break-all">{b.speaker_model}</dd>
               <dt className="text-muted-foreground">Próg mówcy</dt><dd className="tabular-nums">{fmtNumber(b.speaker_threshold)}</dd>
-              <dt className="text-muted-foreground">Źródło progu</dt><dd className="break-all font-mono text-xs">{b.threshold_source}</dd>
+              <dt className="text-muted-foreground">Źródło progu</dt><dd className="min-w-0"><PathText path={b.threshold_source} /></dd>
               <dt className="text-muted-foreground">ASR</dt><dd>Whisper {b.asr_model}</dd>
               <dt className="text-muted-foreground">Detekcja odtworzenia</dt><dd>{b.replay_enabled ? "włączona" : "wyłączona"}</dd>
               {b.replay_enabled && <><dt className="text-muted-foreground">Próg CM</dt><dd className="tabular-nums">{fmtNumber(b.cm_threshold)}</dd></>}
-              {b.cm_model_path && <><dt className="text-muted-foreground">Model CM</dt><dd className="break-all font-mono text-xs">{b.cm_model_path}</dd></>}
+              {b.cm_model_path && <><dt className="text-muted-foreground">Model CM</dt><dd className="min-w-0"><PathText path={b.cm_model_path} /></dd></>}
               <dt className="text-muted-foreground">Ważność wyzwania</dt><dd>{fmtNumber(b.challenge_ttl_seconds, 0)} s</dd>
               <dt className="text-muted-foreground">Długość ciągu cyfr</dt><dd>{b.digit_string_length}</dd>
             </dl>

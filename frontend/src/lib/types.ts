@@ -52,6 +52,9 @@ export interface Me {
   name: string;
   method: string;
   expires_at: number;
+  /** Users only: failed logins (voice or PIN) between the previous and the current login. */
+  failed_since_last_login?: number | null;
+  previous_login_at?: number | null;
 }
 
 export interface Page<T> {
@@ -128,9 +131,14 @@ export interface DailyCount {
   pin_rejected: number;
 }
 
+export type DailySource = "all" | "login" | "operator";
+
 export interface AdminStats {
   note: string;
   rate_ci_level: number;
+  /** Rates with fewer attempts are shown as "k/n (za mało prób)" (auth.rate_min_n). */
+  rate_min_n: number;
+  daily_source: DailySource;
   n_attempts: number;
   voice_login: Rate;
   logins: { voice: number; pin: number; pin_fallback_rate: Rate };
@@ -203,6 +211,36 @@ export interface VerifyResult {
   speaker: { model_name: string; score: number; threshold: number; score_ok: boolean; latency_s: number };
   replay: { enabled: boolean; score: number | null; threshold: number | null; cm_ok: boolean };
   attempt_id: number;
+}
+
+export interface TestSeries {
+  user_id: number;
+  since: number | null;
+  targets: Record<string, number>;
+  counts: Record<string, number>;
+}
+
+/** One stored thesis table (results/thesis/<run>/tables.json); cells are already formatted. */
+export interface EvalTable {
+  key: string;
+  caption: string;
+  header: string[];
+  rows: string[][];
+  align: string;
+  sources: string[];
+  ci_method: string;
+  notes: string[];
+}
+
+export interface EvalTables {
+  path: string;
+  content: {
+    experiment: string;
+    git_commit: string | null;
+    git_dirty: boolean;
+    default_language: string;
+    tables: Record<string, EvalTable[]>;
+  };
 }
 
 export interface CreateUserResult {

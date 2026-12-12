@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { useSearchParams } from "react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { CircleCheck, CircleX, Info, Loader2, RefreshCw, ShieldCheck, ShieldX } from "lucide-react";
+import { CircleCheck, CircleX, Info, ListRestart, Loader2, RefreshCw, ShieldCheck, ShieldX } from "lucide-react";
 import { toast } from "sonner";
 import { AudioRecorder } from "@/components/AudioRecorder";
+import { CheckBadges } from "@/components/CheckBadges";
 import { ChallengeDigits } from "@/components/ChallengeDigits";
 import { EmptyState, ErrorState, PageHeader } from "@/components/States";
 import { Button } from "@/components/ui/button";
@@ -15,8 +16,9 @@ import { useCountdown } from "@/hooks/useCountdown";
 import type { Recording } from "@/hooks/useRecorder";
 import { useHealth } from "@/hooks/useHealth";
 import { api } from "@/lib/api";
+import { TEST_SERIES_KEY } from "@/lib/constants";
 import { errorMessage } from "@/lib/errors";
-import { fmtNumber, REASON_PL, SCENARIO_PL } from "@/lib/format";
+import { fmtNumber, fmtTime, SCENARIO_PL } from "@/lib/format";
 import type { OperatorChallenge, VerifyResult } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -58,6 +60,7 @@ export function TestModePage() {
     try {
       const r = await api.operatorVerify(active.user_id, active.nonce, active.scenario, rec.blob);
       setResult(r);
+      void qc.invalidateQueries({ queryKey: ["test-series"] });
       void qc.invalidateQueries({ queryKey: ["admin-stats"] });
       void qc.invalidateQueries({ queryKey: ["admin-attempts"] });
     } catch (e) {
@@ -78,7 +81,8 @@ export function TestModePage() {
         Próby z tego widoku nie zmieniają liczników logowania ani blokad i są zapisywane ze źródłem „tryb testowy” (live_stats). Etykieta scenariusza służy wyłącznie statystykom i nie wpływa na decyzję.
       </p>
       <div className="grid gap-6 xl:grid-cols-[22rem_1fr]">
-        <Card className="self-start">
+        <div className="flex flex-col gap-6 self-start">
+        <Card>
           <CardHeader>
             <CardTitle>Parametry próby</CardTitle>
           </CardHeader>
@@ -108,6 +112,8 @@ export function TestModePage() {
             )}
           </CardContent>
         </Card>
+        {userId && <SeriesProgress userId={Number(userId)} />}
+        </div>
         <div className="flex flex-col gap-6">
           {active && <ChallengeCard active={active} onRecording={onRecording} busy={busy} />}
           {busy && active && (
@@ -119,6 +125,64 @@ export function TestModePage() {
         </div>
       </div>
     </>
+  );
+}
+
+/** Series start in localStorage; default: local midnight today. */
+function useSeriesSince(): [number, () => void] {
+  const [since, setSince] = useState<number>(() => {
+    const v = Number(localStorage.getItem(TEST_SERIES_KEY));
+    if (Number.isFinite(v) && v > 0) return v;
+    const d = new Date();
+    d.setHours(0, 0, 0, 0);
+    return d.getTime() / 1000;
+  });
+  const reset = () => {
+    const now = Date.now() / 1000;
+    localStorage.setItem(TEST_SERIES_KEY, String(now));
+    setSince(now);
+  };
+  return [since, reset];
+}
+
+/** Scored operator attempts per scenario since the series start vs targets (auth.test_series.targets). */
+function SeriesProgress({ userId }: { userId: number }) {
+  const [since, reset] = useSeriesSince();
+  const q = useQuery({ queryKey: ["test-series", userId, since], queryFn: () => api.testSeries(userId, since) });
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Postęp serii</CardTitle>
+        <CardDescription>Ocenione próby z trybu testowego od {fmtTime(since)}; wygasłe się nie liczą. Cele z config.yaml.</CardDescription>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-3">
+        {q.isError ? <ErrorState error={q.error} onRetry={() => q.refetch()} /> : !q.data ? <Skeleton className="h-28" /> : (
+          <ul className="flex flex-col gap-3">
+            {Object.entries(q.data.counts).map(([s, n]) => {
+              const target = q.data.targets[s] ?? 0;
+              const done = target > 0 && n >= target;
+              return (
+                <li key={s} className="flex flex-col gap-1">
+                  <div className="flex items-center justify-between text-sm">
+                    <span>{SCENARIO_PL[s] ?? s}</span>
+                    <span className={cn("flex items-center gap-1 tabular-nums", done ? "text-success" : "text-muted-foreground")}>
+                      {done && <CircleCheck className="size-3.5" aria-hidden="true" />}
+                      {target > 0 ? `${n} / ${target}` : `${n} (bez celu)`}
+                    </span>
+                  </div>
+                  {target > 0 && (
+                    <div className="h-1.5 overflow-hidden rounded-full bg-muted" role="progressbar" aria-label={SCENARIO_PL[s] ?? s} aria-valuemin={0} aria-valuemax={target} aria-valuenow={Math.min(n, target)}>
+                      <div className={cn("h-full rounded-full", done ? "bg-success" : "bg-primary")} style={{ width: `${Math.min(100, (100 * n) / target)}%` }} />
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        <Button variant="outline" size="sm" className="self-start" onClick={reset}><ListRestart /> Nowa seria (od teraz)</Button>
+      </CardContent>
+    </Card>
   );
 }
 
@@ -162,9 +226,9 @@ function ResultCard({ r }: { r: VerifyResult }) {
           </div>
           <div>
             <CardTitle className="text-xl">{r.accepted ? "Dostęp przyznany" : "Dostęp odmówiony"}</CardTitle>
-            <CardDescription>
+            <CardDescription className="flex flex-wrap items-center gap-2">
               Próba #{r.attempt_id} · {SCENARIO_PL[r.scenario] ?? r.scenario}
-              {r.reject_reason && <> · powód: {REASON_PL[r.reject_reason] ?? r.reject_reason}</>}
+              <CheckBadges checks={{ speaker: r.speaker.score_ok, digits: r.asr.digits_ok, cm: r.replay.enabled ? r.replay.cm_ok : null }} />
             </CardDescription>
           </div>
         </div>
