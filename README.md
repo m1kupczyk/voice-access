@@ -143,6 +143,54 @@ PINs -> locked for `lock_minutes` (0 = until admin unlock). Expired challenges d
 Defaults and allowed ranges: `auth.settings` in `config.yaml`. Design and security notes
 (the PIN is the weakest factor): `PLAN.md`, section 8.
 
+## Frontend
+
+`frontend/` is a React + Vite + TypeScript (strict) single-page app: Tailwind CSS, shadcn/ui
+components (copied into `src/components/ui`), lucide-react, Recharts, TanStack Query, React Router.
+No CDN or remote fonts, so it works offline. Requires Node.js and npm.
+
+```bash
+cd frontend
+npm ci              # exact versions from package-lock.json
+npm run build       # -> frontend/dist (gitignored)
+```
+
+`python -m src.api.main` then serves the app at http://127.0.0.1:8000/ (`api.frontend_dist`;
+client-side routes fall back to `index.html`, API routes are unchanged). Without a build, `/` shows
+how to build it. Dev mode with hot reload (Vite proxies the API to 127.0.0.1:8000):
+
+```bash
+cd frontend
+npm run dev         # http://localhost:5173/
+```
+
+Checks: `npm run typecheck`, `npm run lint`, `npm test` (vitest), `npm run build`.
+
+| Page | Path | Purpose |
+|---|---|---|
+| Login | `/` | login -> challenge digits with TTL countdown -> recording -> "Dostęp przyznany / odmówiony" with attempts left; PIN pad after the voice limit; lock screen with countdown or "skontaktuj się z administratorem" |
+| Account | `/konto` | own access history (no scores), PIN change, logout |
+| Admin login | `/panel/login` | admin login + password |
+| Pulpit | `/panel` | KPIs, attempts per day by outcome, speaker and CM score histograms with thresholds |
+| Użytkownicy | `/panel/uzytkownicy` | status, unlock, reset PIN, delete (cascade warning) |
+| Nowy użytkownik | `/panel/uzytkownicy/nowy` | enrollment wizard: name, free speech, PIN, confirm |
+| Próby | `/panel/proby` | voice + PIN attempts, filters, paging, CSV export |
+| Ustawienia | `/panel/ustawienia` | lockout / session / PIN-length limits; biometric thresholds read-only |
+| Dziennik zmian | `/panel/dziennik` | audit log |
+| Tryb testowy | `/panel/test` | operator console (`/challenge` + `/verify`, scenario label, the three checks with scores); live tests run here |
+
+All pages share one recorder: same `getUserMedia` constraints (no echo cancellation, noise
+suppression or AGC, mono), bitrate from `/health`, format fallbacks webm/ogg opus, mp4, webm; live
+level meter, waveform, timer, cancel; client-side hints (too quiet, clipping, too short) with
+thresholds from `api.quality_hints`, never used in decisions. Light/dark theme (system default).
+
+Screenshots (placeholders, to be added):
+
+- `docs/screenshots/login.png` - login with challenge digits
+- `docs/screenshots/pin.png` - PIN pad after the voice limit
+- `docs/screenshots/admin_overview.png` - admin overview with charts
+- `docs/screenshots/test_mode.png` - operator test mode result
+
 ## Results
 
 Metric values are not repeated here; they are in the files below and quoted with their paths in

@@ -31,7 +31,7 @@ covers own-corpus recording and consent.
 
 ## Code rules
 - Change only what I ask. Never rewrite whole files.
-- Layout: `src/{data,features,models,verification,antispoof,challenge,eval,api}`, `tests/`, `data/`, `results/`, `notebooks/`.
+- Layout: `src/{data,features,models,verification,antispoof,challenge,eval,api}`, `tests/`, `data/`, `results/`, `notebooks/`, `frontend/` (React + Vite + TS SPA; `npm run typecheck|lint|test|build`, built `frontend/dist` served by the API).
 - Type hints, English docstrings and comments.
 - All config in `config.yaml`, no magic numbers.
 - Experiments must be reproducible: seed, results in `results/<experiment>/<run_id>/`
