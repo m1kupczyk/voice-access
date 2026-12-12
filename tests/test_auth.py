@@ -97,8 +97,10 @@ def test_full_flow_voice_fails_then_pin(env: Env) -> None:
     uid = create_user(env)
     steps = [voice_login(env, "spk01", ok=False) for _ in range(3)]
     assert [r.status_code for r in steps] == [401, 401, 401]
-    assert [r.json()["next_step"] for r in steps] == ["voice", "voice", "pin"]
+    assert [r.json()["next_step"] for r in steps] == ["voice", "voice", "pin_required"]
+    assert [r.json()["attempts_remaining"] for r in steps] == [2, 1, 3]
     assert {r.json()["detail"] for r in steps} == {"authentication failed"}
+    assert all("score" not in r.text and "threshold" not in r.text for r in steps)
     assert user_row(env, uid)["auth_state"] == "pin_required"
     assert env.client.post("/auth/voice/start", json={"login": "spk01"}).status_code == 403
     r = env.client.post("/auth/pin", json={"login": "spk01", "pin": PIN})
@@ -113,12 +115,20 @@ def test_pin_fails_lock_then_admin_unlock(env: Env) -> None:
     for _ in range(3):
         voice_login(env, "spk01", ok=False)
     env.clock.t += 1
-    for _ in range(3):
-        r = env.client.post("/auth/pin", json={"login": "spk01", "pin": "000111"})
-        assert r.status_code == 401 and r.json() == {"detail": "authentication failed"}
+    bodies = [env.client.post("/auth/pin", json={"login": "spk01", "pin": "000111"})
+              for _ in range(3)]
+    assert {r.status_code for r in bodies} == {401}
+    assert [r.json() for r in bodies[:2]] == [
+        {"detail": "authentication failed", "next_step": "pin_required", "attempts_remaining": n}
+        for n in (2, 1)]
+    lock_minutes = env.client.get("/admin/settings").json()["values"]["lock_minutes"]
+    assert bodies[2].json() == {"detail": "authentication failed", "next_step": "locked",
+                                "attempts_remaining": 0,
+                                "locked_until": pytest.approx(env.clock.t + 60 * lock_minutes)}
     row = user_row(env, uid)
     assert row["auth_state"] == "locked" and row["pin_failures"] == 3
-    assert env.client.post("/auth/pin", json={"login": "spk01", "pin": PIN}).status_code == 401
+    after = env.client.post("/auth/pin", json={"login": "spk01", "pin": PIN})
+    assert (after.status_code, after.json()) == (401, {"detail": "authentication failed"})
     assert env.client.post("/auth/voice/start", json={"login": "spk01"}).status_code == 403
     users = env.client.get("/admin/users").json()
     assert users[0]["auth_state"] == "locked" and users[0]["last_attempt_kind"] == "pin"
@@ -284,7 +294,9 @@ def test_admin_only_access(env: Env) -> None:
                    ("get", "/admin/attempts"), ("get", "/admin/audit"), ("get", "/stats"),
                    ("get", "/stats.csv"), ("post", "/enroll?name=x"),
                    ("delete", f"/users/{uid}"), ("post", f"/admin/users/{uid}/unlock"),
-                   ("delete", f"/admin/users/{uid}"), ("put", "/admin/settings")]
+                   ("delete", f"/admin/users/{uid}"), ("put", "/admin/settings"),
+                   ("get", f"/challenge?user_id={uid}"),
+                   ("post", f"/verify?user_id={uid}&nonce=x")]
     env.client.cookies.delete(_cookies(env)[1])
     for method, path in admin_paths:
         r = getattr(env.client, method)(path)
@@ -294,7 +306,6 @@ def test_admin_only_access(env: Env) -> None:
         r = getattr(env.client, method)(path)
         assert r.status_code == 403, (path, r.status_code)
     assert env.client.get("/health").status_code == 200
-    assert env.client.get(f"/challenge?user_id={uid}").status_code == 200
     assert env.service.db.get_user(uid) is not None
 
 
@@ -309,6 +320,9 @@ def test_csrf_header_required(env: Env) -> None:
                              ("post", f"/admin/users/{uid}/unlock", {}),
                              ("delete", f"/admin/users/{uid}", {}),
                              ("post", "/enroll?name=x", {"content": wav_bytes(220.0)}),
+                             ("get", f"/challenge?user_id={uid}", {}),
+                             ("post", f"/verify?user_id={uid}&nonce=x",
+                              {"content": wav_bytes(220.0)}),
                              ("post", "/auth/logout", {})]:
         r = getattr(env.client, method)(path, **kw)
         assert r.status_code == 403 and r.json()["detail"] == "missing CSRF header", path
@@ -316,6 +330,74 @@ def test_csrf_header_required(env: Env) -> None:
     assert env.client.put("/admin/settings", json={"lock_minutes": 1},
                           headers={header: "1"}).status_code == 200
     assert env.service.db.get_user(uid) is not None
+
+
+def test_operator_endpoints_closed_to_public(env: Env) -> None:
+    """/challenge + /verify (scores) only for an admin; no oracle outside the lockout."""
+    uid = create_user(env)
+    ch = env.challenge(uid)
+    env.client.cookies.delete(_cookies(env)[1])
+    env.say(ch["digits"])
+    r = env.verify(uid, ch["nonce"])
+    assert r.status_code == 401 and "score" not in r.text
+    assert env.client.get(f"/challenge?user_id={uid}").status_code == 401
+    assert env.service.db.count("attempts") == 0
+    r = env.client.post("/admin/login", json={"login": "admin", "password": ADMIN_PASSWORD})
+    assert r.status_code == 200
+    body = env.verify(uid, ch["nonce"], scenario="genuine").json()
+    assert body["accepted"] and body["speaker"]["score"] is not None
+    assert env.service.db.list_attempts(uid)[-1]["source"] == "operator"
+
+
+def test_login_responses_have_no_scores(env: Env) -> None:
+    create_user(env)
+    for ok in (False, True):
+        r = voice_login(env, "spk01", ok=ok)
+        assert not {"score", "threshold", "cm", "asr", "speaker", "replay", "reject_reason"} \
+            & set(r.json()), r.text
+    env.client.post("/auth/logout")
+    for _ in range(3):
+        voice_login(env, "spk01", ok=False)
+    r = env.client.post("/auth/pin", json={"login": "spk01", "pin": PIN})
+    assert r.status_code == 200 and "score" not in r.text
+
+
+def test_my_attempts(env: Env) -> None:
+    uid = create_user(env)
+    create_user(env, "spk02", hz=SPEAKER_B_HZ)
+    assert env.client.get("/auth/me/attempts").status_code == 401
+    voice_login(env, "spk02", ok=False)            # other user's history stays hidden
+    for _ in range(3):
+        voice_login(env, "spk01", ok=False)
+        env.clock.t += 1
+    env.client.post("/auth/pin", json={"login": "spk01", "pin": "000111"})
+    env.clock.t += 1
+    assert env.client.post("/auth/pin", json={"login": "spk01", "pin": PIN}).status_code == 200
+    env.client.cookies.delete(_cookies(env)[1])    # user session only
+    r = env.client.get("/auth/me/attempts")
+    assert r.status_code == 200
+    body = r.json()
+    assert body["total"] == 5
+    got = [(i["method"], i["granted"]) for i in body["items"]]
+    assert got == [("pin", True), ("pin", False)] + [("voice", False)] * 3
+    assert all(set(i) == {"id", "created_at", "method", "granted"} for i in body["items"])
+    page = env.client.get("/auth/me/attempts?limit=2&offset=1").json()
+    assert [i["id"] for i in page["items"]] == [i["id"] for i in body["items"][1:3]]
+    assert env.client.get("/auth/me/attempts?limit=0").status_code == 422
+    ids = [i["id"] for i in body["items"]]
+    owners = {env.service.db.execute("SELECT user_id FROM auth_events WHERE id = ?",
+                                     (i,)).fetchone()[0] for i in ids}
+    assert owners == {uid}
+
+
+def test_pin_change_failure_reports_attempts(env: Env) -> None:
+    create_user(env)
+    voice_login(env, "spk01", ok=True)
+    bodies = [env.client.post("/auth/pin/change",
+                              json={"current_pin": "000111", "new_pin": NEW_PIN}).json()
+              for _ in range(3)]
+    assert [b.get("attempts_remaining") for b in bodies] == [2, 1, 0]
+    assert bodies[2]["next_step"] == "locked"
 
 
 def test_admin_delete_warns_cascade(env: Env) -> None:

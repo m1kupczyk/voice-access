@@ -136,6 +136,11 @@ def build_router(cfg: dict[str, Any], read_body: ReadBody) -> APIRouter:
     async def me(user: UserDep) -> dict[str, Any]:
         return _me(user)
 
+    @r.get("/auth/me/attempts")
+    async def my_attempts(request: Request, user: UserDep, limit: int | None = Query(None),
+                          offset: int = Query(0)) -> dict[str, Any]:
+        return await run_in_threadpool(_auth(request).my_attempts, user, limit, offset)
+
     @r.post("/auth/pin/change", dependencies=csrf)
     async def pin_change(request: Request, body: PinChangeRequest,
                          user: UserDep) -> dict[str, Any]:

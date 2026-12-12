@@ -9,7 +9,9 @@ This layer only counts its outcomes and keeps a server-side account state machin
     voice or PIN success: session created, counters reset, state active
 
 Expired challenges, undecodable uploads and reused nonces are not counted as failures.
-Errors are generic and never reveal whether a login exists.
+Errors are generic and never reveal whether a login exists. A counted failure (or a voice
+refusal to the client holding a login challenge) carries only the next step, the attempts left
+and, when locked, locked_until; never a score.
 """
 
 from __future__ import annotations
@@ -31,6 +33,10 @@ LOGIN = "login"                    # challenges.purpose and attempts.source of t
 FAILED = "authentication failed"
 VOICE_UNAVAILABLE = "voice login not available"
 PIN_EVENTS = ("pin_ok", "pin_fail", "pin_change_ok", "pin_change_fail")
+# auth_events of login attempts -> (method, granted) for GET /auth/me/attempts
+LOGIN_EVENTS = {"voice_ok": ("voice", True), "voice_fail": ("voice", False),
+                "pin_ok": ("pin", True), "pin_fail": ("pin", False)}
+STEP_VOICE, STEP_PIN, STEP_LOCKED = "voice", "pin_required", "locked"
 
 
 class AuthError(ApiError):
@@ -157,13 +163,24 @@ class AuthService:
             return row
         return self.db.get_user(user_id)
 
-    @staticmethod
-    def next_step(row: sqlite3.Row) -> str:
+    def next_step(self, row: sqlite3.Row) -> dict[str, Any]:
+        """Client-facing state after a refusal: next step, attempts left, lock end (no scores).
+
+        pin_required without a stored PIN cannot be completed by the user: reported as locked
+        until an admin acts (locked_until None).
+        """
+        s = self.settings.get_all()
         if row["auth_state"] == ACTIVE:
-            return "voice"
+            return {"next_step": STEP_VOICE,
+                    "attempts_remaining": max(0, s["voice_max_attempts"]
+                                              - int(row["voice_failures"]))}
         if row["auth_state"] == PIN_REQUIRED and row["pin_hash"]:
-            return "pin"
-        return "none"
+            return {"next_step": STEP_PIN,
+                    "attempts_remaining": max(0, s["pin_max_attempts"]
+                                              - int(row["pin_failures"]))}
+        until = row["locked_until"] if row["auth_state"] == LOCKED else None
+        return {"next_step": STEP_LOCKED, "attempts_remaining": 0,
+                "locked_until": None if until is None else float(until)}
 
     def _pin_failure(self, row: sqlite3.Row, event: str) -> None:
         n = int(row["pin_failures"]) + 1
@@ -244,16 +261,16 @@ class AuthService:
             if row is None:
                 raise AuthError(401, FAILED)
             if row["auth_state"] != ACTIVE:
-                raise AuthError(401, FAILED, next_step=self.next_step(row))
+                raise AuthError(401, FAILED, **self.next_step(row))
             try:
                 res = self.svc.verify(uid, nonce, data, scenario, source=LOGIN)
             except ApiError as e:
                 if e.status_code == 410:  # expired: not a failed attempt
                     self.event(uid, "voice_expired")
-                    raise AuthError(410, "challenge expired", next_step="voice") from None
+                    raise AuthError(410, "challenge expired", **self.next_step(row)) from None
                 if e.status_code in (400, 413, 422):  # bad upload or label: not an attempt
                     raise
-                raise AuthError(401, FAILED, next_step="voice") from None
+                raise AuthError(401, FAILED, **self.next_step(row)) from None
             attempt_id = int(res["attempt_id"])
             if res["accepted"]:
                 self.set_state(uid, ACTIVE, 0, 0, None)
@@ -267,7 +284,7 @@ class AuthService:
             if n >= self.settings.get("voice_max_attempts"):
                 self.set_state(uid, PIN_REQUIRED, n, 0, None)
                 self.event(uid, "pin_required")
-            raise AuthError(401, FAILED, next_step=self.next_step(self.db.get_user(uid)))
+            raise AuthError(401, FAILED, **self.next_step(self.db.get_user(uid)))
 
     # PIN
 
@@ -285,7 +302,8 @@ class AuthService:
                 raise AuthError(401, FAILED)
             if not self.hasher.verify(row["pin_hash"], pin):
                 self._pin_failure(row, "pin_fail")
-                raise AuthError(401, FAILED)
+                # counted failure only: the caller already reached pin_required for this login
+                raise AuthError(401, FAILED, **self.next_step(self.db.get_user(uid)))
             if self.hasher.needs_rehash(row["pin_hash"]):
                 self.db.execute("UPDATE users SET pin_hash = ? WHERE id = ?",
                                 (self.hasher.hash(pin), uid))
@@ -308,10 +326,34 @@ class AuthService:
                 raise ApiError(422, problem)
             if not self.hasher.verify(row["pin_hash"], current_pin):
                 self._pin_failure(row, "pin_change_fail")
-                raise AuthError(401, FAILED)
+                after = self.db.get_user(user.id)
+                if after["auth_state"] == LOCKED:
+                    raise AuthError(401, FAILED, **self.next_step(after))
+                left = self.settings.get("pin_max_attempts") - int(after["pin_failures"])
+                raise AuthError(401, FAILED, attempts_remaining=max(0, left))
             self.db.execute("UPDATE users SET pin_hash = ?, pin_failures = 0 WHERE id = ?",
                             (self.hasher.hash(new_pin), user.id))
             self.event(user.id, "pin_change_ok")
+
+    def my_attempts(self, user: Principal, limit: int | None = None,
+                    offset: int = 0) -> dict[str, Any]:
+        """Own login history (time, method, granted); no scores, newest first."""
+        a = self.cfg["auth"]
+        limit = int(a["attempts_page_default"]) if limit is None else limit
+        if not 1 <= limit <= int(a["attempts_page_max"]) or offset < 0:
+            raise ApiError(422, f"limit must be in [1, {a['attempts_page_max']}], offset >= 0")
+        marks = ", ".join("?" for _ in LOGIN_EVENTS)
+        cond = f"WHERE user_id = ? AND event IN ({marks})"
+        params = (user.id, *LOGIN_EVENTS)
+        total = int(self.db.execute(f"SELECT COUNT(*) FROM auth_events {cond}",
+                                    params).fetchone()[0])
+        rows = self.db.execute(f"SELECT id, created_at, event FROM auth_events {cond} "
+                               "ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?",
+                               (*params, limit, offset)).fetchall()
+        items = [{"id": int(r["id"]), "created_at": float(r["created_at"]),
+                  "method": LOGIN_EVENTS[r["event"]][0], "granted": LOGIN_EVENTS[r["event"]][1]}
+                 for r in rows]
+        return {"total": total, "limit": limit, "offset": offset, "items": items}
 
     # admin login
 

@@ -120,17 +120,17 @@ python -m src.api.admin create-admin --name <name>
 ```
 
 Sessions are HttpOnly, SameSite=Strict cookies (`auth.session`); every state-changing `/auth/*`
-and `/admin/*` request (and admin-only `/enroll`, `DELETE /users/{id}`) must send the header
+and `/admin/*` request (and admin-only `/enroll`, `DELETE /users/{id}`, `/challenge`, `/verify`) must send the header
 `X-Voice-Access: 1` (`auth.csrf_header`). Errors are generic; login responses carry no scores.
 
 | Endpoint | Access | Purpose |
 |---|---|---|
 | `GET /health` | public | models, threshold, CM status |
-| `GET /challenge`, `POST /verify` | public | operator / live-test verification (unchanged decision) |
+| `GET /challenge`, `POST /verify` | admin + CSRF | operator console / live tests only (scores; unchanged decision) |
 | `POST /auth/voice/start` `{login}` | public | login challenge if the account is active |
-| `POST /auth/voice/verify?nonce=` (audio body) | public | verify; accept -> session, reject -> counter; `next_step` |
+| `POST /auth/voice/verify?nonce=` (audio body) | public | verify; accept -> session, reject -> counter; `next_step`, `attempts_remaining` (no scores) |
 | `POST /auth/pin` `{login, pin}` | public | PIN fallback, only after `voice_max_attempts` voice rejections |
-| `POST /auth/logout`, `GET /auth/me`, `POST /auth/pin/change` | user session | session, PIN change (needs current PIN) |
+| `POST /auth/logout`, `GET /auth/me`, `GET /auth/me/attempts`, `POST /auth/pin/change` | user session | session, own login history (no scores), PIN change (needs current PIN) |
 | `POST /admin/login`, `/admin/logout`, `GET /admin/me` | admin | admin session |
 | `GET/POST /admin/users` (`{name, pin, audio_base64}`) | admin | list; create + enroll + set PIN |
 | `POST /admin/users/{id}/unlock`, `/reset-pin`; `DELETE /admin/users/{id}` | admin | unlock, new PIN, delete (cascade warning) |

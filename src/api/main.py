@@ -105,13 +105,16 @@ def create_app(
                                      new={"name": out["name"], "n_embeddings": out["n_embeddings"]})
         return out
 
-    @app.get("/challenge", response_model=ChallengeResponse)
-    async def challenge(request: Request, user_id: int = Query(...)) -> dict[str, Any]:
+    # Operator console ("Tryb testowy") only: /verify returns scores, so both need an admin
+    # session and the CSRF header; users log in via /auth/* (lockout, no scores).
+    @app.get("/challenge", response_model=ChallengeResponse, dependencies=admin_write)
+    async def challenge(request: Request, _: AdminDep,
+                        user_id: int = Query(...)) -> dict[str, Any]:
         return await run_in_threadpool(svc(request).challenge, user_id)
 
-    @app.post("/verify", response_model=VerifyResponse)
+    @app.post("/verify", response_model=VerifyResponse, dependencies=admin_write)
     async def verify(
-        request: Request, user_id: int = Query(...), nonce: str = Query(...),
+        request: Request, _: AdminDep, user_id: int = Query(...), nonce: str = Query(...),
         scenario: str | None = Query(None),
     ) -> dict[str, Any]:
         data = await read_audio_body(request, max_bytes)
