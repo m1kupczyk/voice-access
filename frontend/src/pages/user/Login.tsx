@@ -5,6 +5,7 @@ import { ArrowLeft, KeyRound, Loader2, Lock, Mic, RefreshCw, ShieldCheck, Shield
 import { toast } from "sonner";
 import { AudioRecorder } from "@/components/AudioRecorder";
 import { ChallengeDigits } from "@/components/ChallengeDigits";
+import { MicCheck } from "@/components/MicCheck";
 import { PinPad } from "@/components/PinPad";
 import { UserLayout } from "@/components/UserLayout";
 import { Button } from "@/components/ui/button";
@@ -17,6 +18,7 @@ import { api, ApiError } from "@/lib/api";
 import { GRANTED_REDIRECT_MS, LOGIN_PIN_MAX, LOGIN_PIN_MIN } from "@/lib/constants";
 import { errorMessage, loginFailure } from "@/lib/errors";
 import { fmtClock, fmtTime } from "@/lib/format";
+import { attemptsLeft, GLOSOWA, PIN_ATTEMPT } from "@/lib/plural";
 
 type Step =
   | { kind: "login"; notice?: string }
@@ -136,6 +138,7 @@ export function LoginPage() {
                   {step.notice && (
                     <p className="rounded-md border border-warning/40 bg-warning/10 p-3 text-sm" role="status">{step.notice}</p>
                   )}
+                  <MicCheck />
                   <Button type="submit" size="lg" disabled={busy || !login.trim()}>
                     {busy ? <Loader2 className="animate-spin" /> : <Mic />} Dalej
                   </Button>
@@ -171,7 +174,7 @@ export function LoginPage() {
                 <p className="mt-1 text-sm text-muted-foreground">{step.message}</p>
               </div>
               {step.attemptsLeft !== undefined && (
-                <p className="rounded-full bg-muted px-3 py-1 text-sm font-medium">Pozostało prób głosowych: {step.attemptsLeft}</p>
+                <p className="rounded-full bg-muted px-3 py-1 text-sm font-medium">{attemptsLeft(step.attemptsLeft, GLOSOWA)}</p>
               )}
               <div className="flex flex-wrap justify-center gap-2">
                 <Button onClick={startVoice} disabled={busy}>
@@ -192,7 +195,7 @@ export function LoginPage() {
               <div>
                 <h2 className="text-2xl font-semibold">Dostęp przyznany</h2>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  {step.method === "voice" ? "Tożsamość potwierdzona głosem." : "Zalogowano PIN-em."} Przekierowuję do konta…
+                  {step.method === "voice" ? "Zalogowano głosem." : "Zalogowano PIN-em."} Przekierowuję do konta…
                 </p>
               </div>
               <Button onClick={() => navigate("/konto")}>Przejdź do konta</Button>
@@ -209,7 +212,7 @@ export function LoginPage() {
                 {step.notice && <p className="rounded-md border border-warning/40 bg-warning/10 p-3 text-sm" role="status">{step.notice}</p>}
                 {step.error && <p className="text-center text-sm font-medium text-destructive" role="alert">{step.error}</p>}
                 {step.attemptsLeft !== undefined && (
-                  <p className="text-center text-sm text-muted-foreground">Pozostało prób PIN: <span className="font-semibold text-foreground">{step.attemptsLeft}</span></p>
+                  <p className="text-center text-sm font-medium text-muted-foreground">{attemptsLeft(step.attemptsLeft, PIN_ATTEMPT)}</p>
                 )}
                 <PinPad key={pinResetKey} onSubmit={onPin} minLength={LOGIN_PIN_MIN} maxLength={LOGIN_PIN_MAX} disabled={busy} />
                 <Button variant="ghost" onClick={restart} className="self-center">

@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { Navigate, useNavigate } from "react-router";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronLeft, ChevronRight, History, KeyRound, Loader2, LogOut } from "lucide-react";
+import { AlertTriangle, ChevronLeft, ChevronRight, History, KeyRound, Loader2, LogOut, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { EmptyState, ErrorState } from "@/components/States";
 import { UserLayout } from "@/components/UserLayout";
@@ -14,7 +14,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { api, ApiError } from "@/lib/api";
 import { errorMessage, isUnauthorized, loginFailure } from "@/lib/errors";
-import { fmtTime, METHOD_PL } from "@/lib/format";
+import { fmtTime, LOGGED_IN_PL, METHOD_PL } from "@/lib/format";
+import { attemptsLeft, count, failedAttempts, PROBA } from "@/lib/plural";
+import type { Me } from "@/lib/types";
 
 const HISTORY_PAGE = 10;
 
@@ -55,9 +57,10 @@ export function DashboardPage() {
           <div>
             <h1 className="text-2xl font-semibold tracking-tight">Witaj, {me.data.name}</h1>
             <p className="mt-1 text-sm text-muted-foreground">
-              Zalogowano: {METHOD_PL[me.data.method] ?? me.data.method} · sesja ważna do {fmtTime(me.data.expires_at)}
+              {LOGGED_IN_PL[me.data.method] ?? me.data.method} · sesja ważna do {fmtTime(me.data.expires_at)}
             </p>
           </div>
+          <SinceLastLogin me={me.data} />
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] [&>*]:min-w-0">
             <AccessHistory />
             <ChangePin onLocked={() => navigate("/")} />
@@ -65,6 +68,26 @@ export function DashboardPage() {
         </div>
       )}
     </UserLayout>
+  );
+}
+
+/** Failed logins between the previous and this login (count only, no scores or reasons). */
+function SinceLastLogin({ me }: { me: Me }) {
+  const n = me.failed_since_last_login;
+  if (n === null || n === undefined) return null;
+  const prev = me.previous_login_at ? ` Poprzednie logowanie: ${fmtTime(me.previous_login_at)}.` : "";
+  if (n === 0) {
+    return (
+      <p className="flex items-center gap-2 text-sm text-muted-foreground" role="status">
+        <ShieldCheck className="size-4 text-success" aria-hidden="true" /> Od ostatniego logowania nie było nieudanych prób.{prev}
+      </p>
+    );
+  }
+  return (
+    <p className="flex items-start gap-2 rounded-md border border-warning/40 bg-warning/10 p-3 text-sm" role="status">
+      <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-700 dark:text-warning" aria-hidden="true" />
+      <span>Od ostatniego logowania {failedAttempts(n)} logowania.{prev} Jeśli to nie Ty, zmień PIN i powiadom administratora.</span>
+    </p>
   );
 }
 
@@ -112,7 +135,7 @@ function AccessHistory() {
               </TableBody>
             </Table>
             <div className="mt-3 flex items-center justify-between text-sm text-muted-foreground">
-              <span>Strona {page + 1} z {pages} · {q.data.total} prób</span>
+              <span>Strona {page + 1} z {pages} · {count(q.data.total, PROBA)}</span>
               <div className="flex gap-1">
                 <Button variant="outline" size="icon" onClick={() => setPage((p) => p - 1)} disabled={page === 0} aria-label="Poprzednia strona"><ChevronLeft /></Button>
                 <Button variant="outline" size="icon" onClick={() => setPage((p) => p + 1)} disabled={page + 1 >= pages} aria-label="Następna strona"><ChevronRight /></Button>
@@ -149,7 +172,7 @@ function ChangePin({ onLocked }: { onLocked: () => void }) {
         return;
       }
       const left = e instanceof ApiError ? e.body.attempts_remaining : undefined;
-      setError(typeof left === "number" ? `Nieprawidłowy obecny PIN. Pozostało prób: ${left}.` : errorMessage(e));
+      setError(typeof left === "number" ? `Nieprawidłowy obecny PIN. ${attemptsLeft(left)}.` : errorMessage(e));
     },
   });
   const mismatch = repeat.length > 0 && next !== repeat;

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Navigate, NavLink, Outlet, useNavigate } from "react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AudioLines, FlaskConical, LayoutDashboard, ListChecks, LogOut, Menu, ScrollText, Settings, UserPlus, Users } from "lucide-react";
+import { AudioLines, FlaskConical, LayoutDashboard, ListChecks, LogOut, Menu, ScrollText, Settings, Table2, UserPlus, Users } from "lucide-react";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -14,6 +14,7 @@ const NAV = [
   { to: "/panel/uzytkownicy", label: "Użytkownicy", icon: Users, end: true },
   { to: "/panel/uzytkownicy/nowy", label: "Nowy użytkownik", icon: UserPlus, end: true },
   { to: "/panel/proby", label: "Próby", icon: ListChecks, end: true },
+  { to: "/panel/wyniki", label: "Wyniki ewaluacji", icon: Table2, end: true },
   { to: "/panel/ustawienia", label: "Ustawienia", icon: Settings, end: true },
   { to: "/panel/dziennik", label: "Dziennik zmian", icon: ScrollText, end: true },
   { to: "/panel/test", label: "Tryb testowy", icon: FlaskConical, end: true },

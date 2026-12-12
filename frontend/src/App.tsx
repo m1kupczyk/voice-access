@@ -22,6 +22,7 @@ const AttemptsPage = page(() => import("@/pages/admin/Attempts"), "AttemptsPage"
 const SettingsPage = page(() => import("@/pages/admin/Settings"), "SettingsPage");
 const AuditPage = page(() => import("@/pages/admin/Audit"), "AuditPage");
 const TestModePage = page(() => import("@/pages/admin/TestMode"), "TestModePage");
+const EvalResultsPage = page(() => import("@/pages/admin/EvalResults"), "EvalResultsPage");
 
 function Lazy({ C }: { C: LazyExoticComponent<ComponentType> }) {
   return (
@@ -45,6 +46,7 @@ const router = createBrowserRouter([
       { path: "uzytkownicy", element: <Lazy C={UsersPage} /> },
       { path: "uzytkownicy/nowy", element: <Lazy C={NewUserPage} /> },
       { path: "proby", element: <Lazy C={AttemptsPage} /> },
+      { path: "wyniki", element: <Lazy C={EvalResultsPage} /> },
       { path: "ustawienia", element: <Lazy C={SettingsPage} /> },
       { path: "dziennik", element: <Lazy C={AuditPage} /> },
       { path: "test", element: <Lazy C={TestModePage} /> },
