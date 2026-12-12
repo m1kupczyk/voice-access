@@ -106,4 +106,13 @@ describe("api client", () => {
     expect(fetchMock.mock.calls.filter(([u]) => u === "/health")).toHaveLength(1);
     expect(fetchMock.mock.calls[1]![0]).toBe("/admin/attempts?kind=voice&offset=0");
   });
+
+  it("stats without a chosen source leaves the default to the server", async () => {
+    fetchMock.mockResolvedValueOnce(json(200, HEALTH)).mockImplementation(async () => json(200, {}));
+    await api.stats(14, null);
+    await api.stats(14, "operator");
+    const [first, second] = fetchMock.mock.calls.slice(1).map(([u]) => new URL(String(u), "http://x").searchParams);
+    expect(first!.has("daily_source")).toBe(false);
+    expect(second!.get("daily_source")).toBe("operator");
+  });
 });

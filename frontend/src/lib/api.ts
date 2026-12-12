@@ -122,7 +122,8 @@ export const api = {
   resetPin: (id: number, new_pin: string) => request<{ pin_set: boolean }>("POST", `/admin/users/${id}/reset-pin`, { json: { new_pin } }),
   deleteUser: (id: number) => request<DeleteUserResult>("DELETE", `/admin/users/${id}`),
   attempts: (query: Query) => request<Page<AttemptRow>>("GET", "/admin/attempts", { query }),
-  stats: (days: number, daily_source: DailySource) =>
+  /** daily_source null: the server default (first of auth.daily_sources), echoed back as daily_source. */
+  stats: (days: number, daily_source: DailySource | null) =>
     request<AdminStats>("GET", "/admin/stats", { query: { days, daily_source, tz_offset_minutes: new Date().getTimezoneOffset() } }),
   testSeries: (user_id: number, since: number | null) => request<TestSeries>("GET", "/admin/test-series", { query: { user_id, since } }),
   evalTables: () => request<EvalTables>("GET", "/admin/eval-tables"),

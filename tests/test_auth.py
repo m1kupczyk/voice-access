@@ -600,14 +600,22 @@ def test_pre_migration_source_and_daily_switch(env: Env) -> None:
         s = env.client.get(f"/admin/stats{q}").json()
         return {**s["daily"][-1], "src": s["daily_source"]}
 
-    assert today(None) | {"date": None} == {"date": None, "src": "all", "voice_accepted": 3,
-                                            "voice_rejected": 1, "pin_accepted": 0,
-                                            "pin_rejected": 0}
+    assert today("all") | {"date": None} == {"date": None, "src": "all", "voice_accepted": 3,
+                                             "voice_rejected": 1, "pin_accepted": 0,
+                                             "pin_rejected": 0}
     assert (today("login")["voice_accepted"], today("login")["voice_rejected"]) == (1, 1)
     assert (today("operator")["voice_accepted"], today("operator")["voice_rejected"]) == (1, 0)
     assert env.client.get("/admin/stats?daily_source=pin").status_code == 422
     assert env.client.get("/admin/stats").json()["rate_min_n"] == \
         env.service.cfg["auth"]["rate_min_n"]
+
+
+def test_daily_source_default_is_first_configured(env: Env) -> None:
+    sources = env.service.cfg["auth"]["daily_sources"]
+    assert sources[0] == "login"                      # panel default comes from here, not from code
+    s = env.client.get("/admin/stats").json()
+    assert s["daily_source"] == sources[0]
+    assert s["daily"] == env.client.get(f"/admin/stats?daily_source={sources[0]}").json()["daily"]
 
 
 def test_test_series_counts(env: Env) -> None:

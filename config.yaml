@@ -261,7 +261,7 @@ auth:                        # policy layer on top of /verify (roles, PIN fallba
   stats_days_default: 14     # GET /admin/stats daily attempt counts (admin dashboard chart)
   stats_days_max: 90
   rate_min_n: 10             # admin KPI rates with fewer attempts are shown as "k/n (za mało prób)"; display only
-  daily_sources: [all, login, operator]   # GET /admin/stats?daily_source= (chart switch); first = default
+  daily_sources: [login, operator, all]   # GET /admin/stats?daily_source= (chart switch); first = default (API and panel)
   test_series:               # "Tryb testowy" progress counter (operator attempts with a score, per scenario)
     targets: {genuine: 20, wrong_digits: 5, impostor: 0, replay: 15}   # RECORDING_PROTOCOL.md, live test 2 (replay = A 5 + B 10); 0 = no target
   settings:                  # admin-editable (settings table, GET/PUT /admin/settings): default, allowed [min, max]

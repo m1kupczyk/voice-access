@@ -48,7 +48,8 @@ function rateKpi(r: Rate, level: number, minN: number): { value: ReactNode; sub:
 }
 
 export function OverviewPage() {
-  const [source, setSource] = useState<DailySource>("login");
+  // null until the admin picks a source: the API then applies its default (first of auth.daily_sources).
+  const [source, setSource] = useState<DailySource | null>(null);
   const stats = useQuery({
     queryKey: ["admin-stats", DASHBOARD_DAYS, source],
     queryFn: () => api.stats(DASHBOARD_DAYS, source),
@@ -66,7 +67,8 @@ export function OverviewPage() {
   const todayTotal = today ? today.voice_accepted + today.voice_rejected + today.pin_accepted + today.pin_rejected : 0;
   const locked = users.data?.filter((u) => u.auth_state === "locked").length ?? 0;
   const scenarios = health.data?.scenarios ?? [];
-  const src = DAILY_SOURCES.find((d) => d.value === source) ?? DAILY_SOURCES[0];
+  const shown = source ?? s?.daily_source;
+  const src = DAILY_SOURCES.find((d) => d.value === shown);
   const srcLabel = src?.label.toLowerCase() ?? "";
 
   return (
@@ -90,18 +92,18 @@ export function OverviewPage() {
           <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
             <div className="flex flex-col gap-1.5">
               <CardTitle>Próby dziennie według wyniku</CardTitle>
-              <CardDescription>Ostatnie {count(DASHBOARD_DAYS, DZIEN)}: {src?.description}.</CardDescription>
+              <CardDescription>Ostatnie {count(DASHBOARD_DAYS, DZIEN)}{src ? `: ${src.description}` : ""}.</CardDescription>
             </div>
             <div role="group" aria-label="Źródło prób na wykresie" className="inline-flex shrink-0 rounded-md border p-0.5">
               {DAILY_SOURCES.map((d) => (
-                <Button key={d.value} size="sm" variant={d.value === source ? "secondary" : "ghost"} className="h-7" aria-pressed={d.value === source} onClick={() => setSource(d.value)}>
+                <Button key={d.value} size="sm" variant={d.value === shown ? "secondary" : "ghost"} className="h-7" aria-pressed={d.value === shown} onClick={() => { if (d.value !== shown) setSource(d.value); }}>
                   {d.label}
                 </Button>
               ))}
             </div>
           </CardHeader>
           <CardContent className={stats.isPlaceholderData ? "opacity-60" : undefined}>
-            {s ? <DailyChart data={s.daily} showPin={source !== "operator"} /> : <Skeleton className="h-72" />}
+            {s ? <DailyChart data={s.daily} showPin={shown !== "operator"} /> : <Skeleton className="h-72" />}
           </CardContent>
         </Card>
         <Card>
