@@ -335,6 +335,33 @@ class AuthService:
                             (self.hasher.hash(new_pin), user.id))
             self.event(user.id, "pin_change_ok")
 
+    def login_summary(self, user: Principal) -> dict[str, Any]:
+        """Failed login attempts (voice or PIN) between the previous and the current login.
+
+        Current login = the last voice_ok/pin_ok event not later than this session's start;
+        previous login = the success event before it (none: counted from the first event).
+        Counts only, never scores or reasons.
+        """
+        ok = tuple(e for e, (_, granted) in LOGIN_EVENTS.items() if granted)
+        fail = tuple(e for e, (_, granted) in LOGIN_EVENTS.items() if not granted)
+        ok_in = ", ".join("?" for _ in ok)
+        fail_in = ", ".join("?" for _ in fail)
+        cur = self.db.execute(
+            f"SELECT e.id FROM auth_events e JOIN sessions s ON s.id = ? "
+            f"WHERE e.user_id = ? AND e.event IN ({ok_in}) AND e.created_at <= s.created_at "
+            "ORDER BY e.id DESC LIMIT 1", (user.session_id, user.id, *ok)).fetchone()
+        if cur is None:
+            return {"failed_since_last_login": 0, "previous_login_at": None}
+        prev = self.db.execute(
+            f"SELECT id, created_at FROM auth_events WHERE user_id = ? AND event IN ({ok_in}) "
+            "AND id < ? ORDER BY id DESC LIMIT 1", (user.id, *ok, int(cur["id"]))).fetchone()
+        lo = 0 if prev is None else int(prev["id"])
+        n = int(self.db.execute(
+            f"SELECT COUNT(*) FROM auth_events WHERE user_id = ? AND event IN ({fail_in}) "
+            "AND id > ? AND id < ?", (user.id, *fail, lo, int(cur["id"]))).fetchone()[0])
+        return {"failed_since_last_login": n,
+                "previous_login_at": None if prev is None else float(prev["created_at"])}
+
     def my_attempts(self, user: Principal, limit: int | None = None,
                     offset: int = 0) -> dict[str, Any]:
         """Own login history (time, method, granted); no scores, newest first."""

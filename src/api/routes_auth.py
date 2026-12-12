@@ -133,8 +133,9 @@ def build_router(cfg: dict[str, Any], read_body: ReadBody) -> APIRouter:
         return {"logged_out": done}
 
     @r.get("/auth/me", response_model=MeResponse)
-    async def me(user: UserDep) -> dict[str, Any]:
-        return _me(user)
+    async def me(request: Request, user: UserDep) -> dict[str, Any]:
+        summary = await run_in_threadpool(_auth(request).login_summary, user)
+        return {**_me(user), **summary}
 
     @r.get("/auth/me/attempts")
     async def my_attempts(request: Request, user: UserDep, limit: int | None = Query(None),
@@ -224,8 +225,19 @@ def build_router(cfg: dict[str, Any], read_body: ReadBody) -> APIRouter:
 
     @r.get("/admin/stats")
     async def admin_stats(request: Request, _: AdminDep, days: int | None = Query(None),
-                          tz_offset_minutes: int = Query(0)) -> dict[str, Any]:
-        return await run_in_threadpool(_ops(request).stats, days, tz_offset_minutes)
+                          tz_offset_minutes: int = Query(0),
+                          daily_source: str | None = Query(None)) -> dict[str, Any]:
+        return await run_in_threadpool(_ops(request).stats, days, tz_offset_minutes,
+                                       daily_source)
+
+    @r.get("/admin/test-series")
+    async def admin_test_series(request: Request, _: AdminDep, user_id: int = Query(...),
+                                since: float | None = Query(None)) -> dict[str, Any]:
+        return await run_in_threadpool(_ops(request).test_series, user_id, since)
+
+    @r.get("/admin/eval-tables")
+    async def admin_eval_tables(request: Request, _: AdminDep) -> dict[str, Any]:
+        return await run_in_threadpool(_ops(request).eval_tables)
 
     @r.get("/admin/settings")
     async def admin_get_settings(request: Request,

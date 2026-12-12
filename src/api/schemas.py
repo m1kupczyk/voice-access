@@ -160,3 +160,6 @@ class MeResponse(BaseModel):
     name: str
     method: str
     expires_at: float
+    # users only (GET /auth/me): failed logins between the previous and the current login
+    failed_since_last_login: int | None = None
+    previous_login_at: float | None = None

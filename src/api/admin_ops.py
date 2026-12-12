@@ -4,15 +4,23 @@ from __future__ import annotations
 
 import json
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import Any
 
 import numpy as np
 
 from src.api.auth import ACTIVE, LOGIN, PIN_EVENTS, AuthService, Principal
-from src.api.service import ApiError
+from src.api.service import OPERATOR_SOURCE, ApiError
 from src.api.settings import SettingsError
+from src.config import DEFAULT_CONFIG_PATH
 from src.eval.live_stats import UNLABELED, aggregate
 from src.eval.metrics import rate_with_ci
+
+PROJECT_ROOT = DEFAULT_CONFIG_PATH.parent
+# GET /admin/attempts?source= value for voice attempts logged before attempts.source existed
+# (stored as NULL and never backfilled).
+LEGACY_SOURCE = "pre_migration"
+ALL_SOURCES = "all"
 
 DELETE_WARNING = ("All voice attempts, PIN/auth events, sessions, challenges and embeddings of "
                   "this user were deleted by cascade; /stats, /stats.csv and live_stats no longer "
@@ -136,7 +144,11 @@ class AdminOps:
             raise ApiError(422, f"limit must be in [1, {a['attempts_page_max']}], offset >= 0")
         if kind not in (None, "voice", "pin"):
             raise ApiError(422, "kind must be voice or pin")
-        where, params = [], []
+        where: list[str] = []
+        params: list[Any] = []
+        if source == LEGACY_SOURCE:
+            where.append("source IS NULL")
+            source = None
         for col, val in (("kind", kind), ("user_id", user_id), ("scenario", scenario),
                          ("source", source)):
             if val is not None:
@@ -174,9 +186,12 @@ class AdminOps:
         return {"edges": edges.tolist(),
                 "counts": {s: np.histogram(vs, edges)[0].tolist() for s, vs in groups.items()}}
 
-    def daily(self, days: int, tz_offset_minutes: int) -> list[dict[str, Any]]:
-        """Voice attempts (all sources) and PIN logins per local day, oldest first.
+    def daily(self, days: int, tz_offset_minutes: int,
+              source: str = ALL_SOURCES) -> list[dict[str, Any]]:
+        """Attempts per local day, oldest first.
 
+        source: all = voice attempts of every source (pre-migration included) plus PIN logins;
+        login = voice and PIN logins; operator = voice attempts of the operator console.
         tz_offset_minutes is the browser's Date.getTimezoneOffset() (UTC minus local).
         """
         shift = timedelta(minutes=-tz_offset_minutes)
@@ -186,23 +201,30 @@ class AdminOps:
         out = {(first + timedelta(days=i)).isoformat(): {
             "voice_accepted": 0, "voice_rejected": 0, "pin_accepted": 0, "pin_rejected": 0}
             for i in range(days)}
+        cond = {ALL_SOURCES: ("(kind = 'voice' OR source = ?)", (LOGIN,)),
+                LOGIN: ("source = ?", (LOGIN,)),
+                OPERATOR_SOURCE: ("kind = 'voice' AND source = ?", (OPERATOR_SOURCE,))}[source]
         rows = self.db.execute(
             f"SELECT kind, created_at, accepted FROM ({_ATTEMPTS_UNION}) "
-            "WHERE created_at >= ? AND (kind = 'voice' OR source = ?)",
-            (start.timestamp(), LOGIN)).fetchall()
+            f"WHERE created_at >= ? AND {cond[0]}", (start.timestamp(), *cond[1])).fetchall()
         for r in rows:
             day = (datetime.fromtimestamp(float(r["created_at"]), UTC) + shift).date().isoformat()
             if day in out:
                 out[day][f"{r['kind']}_{'accepted' if r['accepted'] else 'rejected'}"] += 1
         return [{"date": d, **c} for d, c in out.items()]
 
-    def stats(self, days: int | None = None, tz_offset_minutes: int = 0) -> dict[str, Any]:
+    def stats(self, days: int | None = None, tz_offset_minutes: int = 0,
+              daily_source: str | None = None) -> dict[str, Any]:
         """Live acceptance per scenario plus login-policy counts (operator data, not a trial list)."""
         a = self.cfg["auth"]
         days = int(a["stats_days_default"]) if days is None else days
+        sources = [str(s) for s in a["daily_sources"]]
+        daily_source = sources[0] if daily_source is None else daily_source
         if not 1 <= days <= int(a["stats_days_max"]) or not -840 <= tz_offset_minutes <= 840:
             raise ApiError(422, f"days must be in [1, {a['stats_days_max']}], "
                                 "tz_offset_minutes in [-840, 840]")
+        if daily_source not in sources:
+            raise ApiError(422, f"daily_source must be one of {sources}")
         level = float(self.cfg["eval"]["rate_ci"]["level"])
 
         def rate(k: int, n: int) -> dict[str, Any]:
@@ -217,6 +239,7 @@ class AdminOps:
         return {
             "note": "operator/live data; FAR/FRR/EER come only from the offline runs",
             "rate_ci_level": level,
+            "rate_min_n": int(a["rate_min_n"]),
             **aggregate(rows, self.cfg["api"]["scenarios"]),
             "voice_login": rate(sum(int(r["accepted"]) for r in login), len(login)),
             "logins": {"voice": voice_ok, "pin": pin_ok,
@@ -229,8 +252,38 @@ class AdminOps:
             "thresholds": {"speaker": self.svc.threshold, "cm": self.svc.replay_threshold},
             "histograms": {"speaker_score": self._histograms(rows, "score"),
                            "cm_score": self._histograms(rows, "cm_score")},
-            "daily": self.daily(days, tz_offset_minutes),
+            "daily_source": daily_source,
+            "daily": self.daily(days, tz_offset_minutes, daily_source),
         }
+
+    def test_series(self, user_id: int, since: float | None = None) -> dict[str, Any]:
+        """Operator attempts with a score per scenario for one user since `since` (test mode).
+
+        Expired or refused challenges (no score) are not counted, as in RECORDING_PROTOCOL.md.
+        """
+        self._user(user_id)
+        cond, params = "user_id = ? AND source = ? AND score IS NOT NULL", [user_id, OPERATOR_SOURCE]
+        if since is not None:
+            cond += " AND created_at >= ?"
+            params.append(since)
+        counts = {str(r["scenario"]): int(r["n"]) for r in self.db.execute(
+            f"SELECT scenario, COUNT(*) AS n FROM attempts WHERE {cond} GROUP BY scenario",
+            tuple(params)).fetchall()}
+        targets = {str(k): int(v) for k, v in self.cfg["auth"]["test_series"]["targets"].items()}
+        scenarios = [str(s) for s in self.cfg["api"]["scenarios"]]
+        return {"user_id": user_id, "since": since, "targets": targets,
+                "counts": {s: counts.get(s, 0) for s in scenarios}}
+
+    # evaluation tables
+
+    def eval_tables(self) -> dict[str, Any]:
+        """Stored thesis tables (api.eval_tables_json), returned as written; nothing computed."""
+        rel = str(self.cfg["api"]["eval_tables_json"])
+        path = Path(rel) if Path(rel).is_absolute() else PROJECT_ROOT / rel
+        if not path.is_file():
+            raise ApiError(404, f"eval tables not found: {rel}")
+        with open(path, encoding="utf-8") as fh:
+            return {"path": rel, "content": json.load(fh)}
 
     # settings
 

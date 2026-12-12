@@ -576,3 +576,99 @@ def test_create_admin_cli(cfg: dict[str, Any], tmp_path: Path, monkeypatch: pyte
     monkeypatch.setattr(getpass, "getpass", lambda prompt="": next(short))
     with pytest.raises(SystemExit):
         admin_cli.main(["create-admin", "--name", "other", "--db", str(db_path)])
+
+
+# panel additions: pre-migration source, daily source switch, min n, test series, login summary,
+# evaluation tables
+
+def test_pre_migration_source_and_daily_switch(env: Env) -> None:
+    uid = create_user(env)
+    voice_login(env, "spk01", ok=False)
+    voice_login(env, "spk01", ok=True)
+    ch = env.challenge(uid)
+    env.say(ch["digits"])
+    env.verify(uid, ch["nonce"])
+    env.service.db.log_attempt(user_id=uid, created_at=env.clock(), accepted=1)  # source NULL
+    a = env.client.get("/admin/attempts?source=pre_migration").json()
+    assert a["total"] == 1 and a["items"][0]["source"] is None
+    assert env.client.get("/admin/attempts?source=operator").json()["total"] == 1
+    assert env.service.db.execute("SELECT COUNT(*) FROM attempts WHERE source IS NULL"
+                                  ).fetchone()[0] == 1          # listed, never backfilled
+
+    def today(src: str | None) -> dict[str, Any]:
+        q = "" if src is None else f"?daily_source={src}"
+        s = env.client.get(f"/admin/stats{q}").json()
+        return {**s["daily"][-1], "src": s["daily_source"]}
+
+    assert today(None) | {"date": None} == {"date": None, "src": "all", "voice_accepted": 3,
+                                            "voice_rejected": 1, "pin_accepted": 0,
+                                            "pin_rejected": 0}
+    assert (today("login")["voice_accepted"], today("login")["voice_rejected"]) == (1, 1)
+    assert (today("operator")["voice_accepted"], today("operator")["voice_rejected"]) == (1, 0)
+    assert env.client.get("/admin/stats?daily_source=pin").status_code == 422
+    assert env.client.get("/admin/stats").json()["rate_min_n"] == \
+        env.service.cfg["auth"]["rate_min_n"]
+
+
+def test_test_series_counts(env: Env) -> None:
+    uid = create_user(env)
+    t0 = env.clock()
+    for scen, ok in (("genuine", True), ("genuine", False), ("replay", True)):
+        ch = env.challenge(uid)
+        env.say(ch["digits"] if ok else ch["digits"][::-1])
+        env.verify(uid, ch["nonce"], scenario=scen)
+        env.clock.t += 1
+    ch = env.challenge(uid)                     # expired: no score, not counted
+    env.clock.t += env.service.cfg["api"]["challenge_ttl_seconds"] + 1
+    assert env.verify(uid, ch["nonce"], scenario="genuine").status_code == 410
+    voice_login(env, "spk01", ok=True)          # login source: not counted
+    s = env.client.get(f"/admin/test-series?user_id={uid}").json()
+    assert s["counts"] == {"genuine": 2, "wrong_digits": 0, "impostor": 0, "replay": 1}
+    assert s["targets"] == env.service.cfg["auth"]["test_series"]["targets"]
+    later = env.client.get(f"/admin/test-series?user_id={uid}&since={t0 + 1.5}").json()
+    assert later["counts"]["genuine"] == 0 and later["counts"]["replay"] == 1
+    assert env.client.get(f"/admin/test-series?user_id={uid + 9}").status_code == 404
+
+
+def test_login_summary_counts_failures_between_logins(env: Env) -> None:
+    create_user(env)
+    for _ in range(2):
+        voice_login(env, "spk01", ok=False)
+        env.clock.t += 1
+    assert voice_login(env, "spk01", ok=True).status_code == 200
+    first_ok = env.clock()
+    me = env.client.get("/auth/me").json()
+    assert (me["failed_since_last_login"], me["previous_login_at"]) == (2, None)
+    env.clock.t += 10
+    drop_user_session(env)
+    voice_login(env, "spk01", ok=False)
+    env.clock.t += 1
+    assert voice_login(env, "spk01", ok=True).status_code == 200
+    me = env.client.get("/auth/me").json()
+    assert me["failed_since_last_login"] == 1
+    assert me["previous_login_at"] == pytest.approx(first_ok)
+    assert "score" not in str(me)
+    assert env.client.get("/admin/me").json()["failed_since_last_login"] is None
+
+
+def test_eval_tables_read_only(env: Env, tmp_path: Path) -> None:
+    import json
+
+    path = tmp_path / "tables.json"
+    env.service.cfg["api"]["eval_tables_json"] = str(path)
+    r = env.client.get("/admin/eval-tables")
+    assert r.status_code == 404 and str(path) in r.json()["detail"]
+    doc = {"default_language": "pl", "tables": {"pl": [{"key": "T1", "rows": [["a", "1,00"]]}]}}
+    path.write_text(json.dumps(doc), encoding="utf-8")
+    r = env.client.get("/admin/eval-tables")
+    assert r.status_code == 200 and r.json() == {"path": str(path), "content": doc}
+    env.client.cookies.delete(_cookies(env)[1])
+    assert env.client.get("/admin/eval-tables").status_code == 401
+
+
+@pytest.mark.parametrize("body", [{"name": "spk09"}, {"name": "spk09", "pin": ""}])
+def test_new_user_requires_pin(env: Env, body: dict[str, str]) -> None:
+    r = env.client.post("/admin/users", json={
+        **body, "audio_base64": base64.b64encode(wav_bytes(220.0)).decode()})
+    assert r.status_code == 422
+    assert env.service.db.get_user_by_name("spk09") is None

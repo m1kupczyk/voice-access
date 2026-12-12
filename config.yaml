@@ -219,6 +219,7 @@ api:
     min_seconds_challenge: 1.5              # digit-challenge recording shorter than this -> "too short"
     min_seconds_enroll: 20.0                # free-speech enrollment shorter than this -> "too short"
   frontend_dist: frontend/dist              # built SPA served at / if present (npm run build in frontend/)
+  eval_tables_json: results/thesis/tables_v3/tables.json   # admin page "Wyniki ewaluacji": shown as stored, never recomputed
   scenarios: [genuine, wrong_digits, impostor, replay]   # /verify labels for live stats only, never used in the decision
   default_scenario: genuine
   replay:                                   # stage 5 countermeasure hook
@@ -259,6 +260,10 @@ auth:                        # policy layer on top of /verify (roles, PIN fallba
   stats_histogram_bins: 20
   stats_days_default: 14     # GET /admin/stats daily attempt counts (admin dashboard chart)
   stats_days_max: 90
+  rate_min_n: 10             # admin KPI rates with fewer attempts are shown as "k/n (za mało prób)"; display only
+  daily_sources: [all, login, operator]   # GET /admin/stats?daily_source= (chart switch); first = default
+  test_series:               # "Tryb testowy" progress counter (operator attempts with a score, per scenario)
+    targets: {genuine: 20, wrong_digits: 5, impostor: 0, replay: 15}   # RECORDING_PROTOCOL.md, live test 2 (replay = A 5 + B 10); 0 = no target
   settings:                  # admin-editable (settings table, GET/PUT /admin/settings): default, allowed [min, max]
     voice_max_attempts: {default: 3, min: 1, max: 10}
     pin_max_attempts: {default: 3, min: 1, max: 10}
