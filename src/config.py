@@ -70,6 +70,6 @@ def load_config(path: str | Path = DEFAULT_CONFIG_PATH) -> dict[str, Any]:
     with open(path, encoding="utf-8") as f:
         cfg = yaml.safe_load(f)
     if not isinstance(cfg, dict):
-        raise ValueError(f"config: {path} is not a mapping")
+        raise ValueError(f"config: {path} is not a mapping")  # noqa: TRY004 - callers expect ValueError
     validate_config(cfg)
     return cfg

@@ -7,7 +7,10 @@ import os
 import pytest
 
 from src.threads import (
-    THREAD_ENV_VARS, apply_num_threads, num_threads_from_config, peek_num_threads,
+    THREAD_ENV_VARS,
+    apply_num_threads,
+    num_threads_from_config,
+    peek_num_threads,
 )
 
 

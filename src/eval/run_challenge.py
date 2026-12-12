@@ -15,8 +15,11 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from src.threads import (  # noqa: E402
-    apply_num_threads, limit_threads, num_threads_from_config, peek_num_threads,
+from src.threads import (
+    apply_num_threads,
+    limit_threads,
+    num_threads_from_config,
+    peek_num_threads,
 )
 
 if __name__ == "__main__":
@@ -24,7 +27,7 @@ if __name__ == "__main__":
 
     apply_num_threads(peek_num_threads(DEFAULT_CONFIG_PATH))
 
-import numpy as np  # noqa: E402
+import numpy as np
 import pandas as pd
 from tqdm import tqdm
 
@@ -36,7 +39,11 @@ from src.config import load_config
 from src.data import common_voice as cv
 from src.data.audio import load_audio
 from src.eval.metrics import (
-    compute_eer, percentile_ci, rate_with_ci, speaker_bootstrap_eer, speaker_disjoint_split,
+    compute_eer,
+    percentile_ci,
+    rate_with_ci,
+    speaker_bootstrap_eer,
+    speaker_disjoint_split,
     transfer_threshold_from_config,
 )
 from src.models.ecapa import EcapaEmbedder
@@ -49,7 +56,7 @@ LIMITATION = ("Synthetic strings are concatenated single-word clips (no coarticu
 
 
 # --------------------------------------------------------------------------- utterances
-def _timed(fn, *args):  # noqa: ANN001
+def _timed(fn, *args):
     t0 = time.perf_counter()
     out = fn(*args)
     return out, time.perf_counter() - t0
@@ -315,7 +322,8 @@ def run_own(
     limit_threads(n_threads)
     seed = int(cfg["seed"])
     set_seed(seed)
-    thr = float(json.load(open(threshold_from, encoding="utf-8"))["threshold_transfer"]["threshold"])
+    with open(threshold_from, encoding="utf-8") as f:
+        thr = float(json.load(f)["threshold_transfer"]["threshold"])
     ci_level = float(cfg["eval"]["rate_ci"]["level"])
     run_dir = make_run_dir(cfg, cfg["challenge_eval"]["results_experiment"], run_id)
     embedder, asr = EcapaEmbedder(cfg), WhisperASR(cfg)

@@ -58,7 +58,7 @@ def _vad_frames(
     # Find runs of speech frames and keep those long enough.
     edges = np.diff(np.concatenate(([0], is_speech.astype(np.int8), [0])))
     starts, ends = np.where(edges == 1)[0], np.where(edges == -1)[0]  # ends exclusive
-    min_frames = max(1, int(round(vad_cfg["min_speech_ms"] / vad_cfg["hop_ms"])))
+    min_frames = max(1, int(round(vad_cfg["min_speech_ms"] / vad_cfg["hop_ms"])))  # noqa: RUF046 - int() kept for numpy scalars
     kept = np.zeros(n_frames, dtype=bool)
     for a, b in zip(starts, ends):
         if b - a >= min_frames:

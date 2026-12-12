@@ -15,8 +15,11 @@ from pathlib import Path
 from typing import Any
 
 # Thread env vars must be set BEFORE numpy/sklearn are imported (reproducibility).
-from src.threads import (  # noqa: E402
-    apply_num_threads, limit_threads, num_threads_from_config, peek_num_threads,
+from src.threads import (
+    apply_num_threads,
+    limit_threads,
+    num_threads_from_config,
+    peek_num_threads,
 )
 
 if __name__ == "__main__":
@@ -24,7 +27,7 @@ if __name__ == "__main__":
 
     apply_num_threads(peek_num_threads(DEFAULT_CONFIG_PATH))
 
-import numpy as np  # noqa: E402
+import numpy as np
 import pandas as pd
 from tqdm import tqdm
 
@@ -34,7 +37,11 @@ from src.eval.metrics import compute_eer
 from src.features.mfcc import extract_mfcc
 from src.models.ecapa import EcapaEmbedder
 from src.models.gmm_ubm import (
-    collect_ubm_frames, list_ubm_files, load_ubm, save_ubm, train_ubm,
+    collect_ubm_frames,
+    list_ubm_files,
+    load_ubm,
+    save_ubm,
+    train_ubm,
 )
 from src.repro import make_run_dir, set_seed
 from src.verification.scoring import mean_loglik

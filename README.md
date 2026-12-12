@@ -147,7 +147,7 @@ Recorded commits, checked against the published `main` history:
 | `system/own_spk01_cm_hp_noc0_seed1234` | `d3d3511` | yes |
 | `live/test2` (all three `stats.json`) | `689d0a6` | yes |
 | `challenge/cv_full_ci_seed1234` | `07da11a` | yes |
-| `thesis/tables_v2` | `368d55f` | no (not pushed yet) |
+| `thesis/tables_v2` | `368d55f` | yes |
 | `gmm/gmm_seed1..5` | `9378e65` | no |
 | `ecapa/full_seed1234` | `e5b71b8` | no |
 | `eval/sv_report` | `49a9fe7` | no |
