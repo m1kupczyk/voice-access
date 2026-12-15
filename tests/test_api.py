@@ -100,6 +100,9 @@ def wav_bytes(hz: float, seconds: float = 2.0, sr: int = 44100, channels: int = 
     return buf.getvalue()
 
 
+SPA_INDEX = "<!doctype html><div id=root></div>"
+
+
 @pytest.fixture
 def cfg(tmp_path: Path) -> dict[str, Any]:
     c = copy.deepcopy(load_config())
@@ -110,6 +113,11 @@ def cfg(tmp_path: Path) -> dict[str, Any]:
     c["api"]["replay"].update(enabled=False, model_path=None)  # tests enable the CM explicitly
     c["auth"]["password_hash"].update(FAST_ARGON2)
     c["api"]["min_enroll_speech_seconds"] = 1.5   # test tones are 2 s of 'speech'
+    # Minimal SPA build, so fallback routes never depend on a local frontend/dist (absent in CI).
+    dist = tmp_path / "dist"
+    dist.mkdir()
+    (dist / "index.html").write_text(SPA_INDEX)
+    c["api"]["frontend_dist"] = str(dist)
     return c
 
 
@@ -247,9 +255,8 @@ def test_frontend_not_built_message(cfg: dict[str, Any], tmp_path: Path) -> None
 
 
 def test_frontend_spa_served(cfg: dict[str, Any], tmp_path: Path) -> None:
-    dist = tmp_path / "dist"
-    (dist / "assets").mkdir(parents=True)
-    (dist / "index.html").write_text("<!doctype html><div id=root></div>")
+    dist = Path(cfg["api"]["frontend_dist"])   # minimal build from the cfg fixture
+    (dist / "assets").mkdir()
     (dist / "assets" / "app.js").write_text("console.log(1)")
     (tmp_path / "secret.txt").write_text("outside dist")
     for client in _spa_client(cfg, dist):
