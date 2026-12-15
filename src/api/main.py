@@ -20,6 +20,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 
 from src.api.admin_ops import AdminOps
 from src.api.auth import AuthError, AuthService
+from src.api.protected_files import ProtectedFiles
 from src.api.routes_auth import AdminDep, build_router, csrf_guard
 from src.api.schemas import (
     ChallengeResponse,
@@ -35,7 +36,7 @@ from src.config import load_config
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 # First path segments owned by the API: never answered with the SPA's index.html.
 API_SEGMENTS = frozenset({"auth", "admin", "health", "challenge", "verify", "stats", "stats.csv",
-                          "users", "enroll", "docs", "redoc", "openapi.json"})
+                          "users", "enroll", "files", "docs", "redoc", "openapi.json"})
 NOT_BUILT_HTML = """<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
 <title>voice-access: frontend not built</title></head><body style="font-family:system-ui;
 max-width:40rem;margin:3rem auto;padding:0 1rem"><h1>Frontend not built</h1>
@@ -77,6 +78,7 @@ def create_app(
         app.state.service = service if service is not None else build_service(cfg)
         app.state.auth = AuthService(cfg, app.state.service)
         app.state.admin_ops = AdminOps(app.state.auth)
+        app.state.files = ProtectedFiles(app.state.auth)
         try:
             yield
         finally:

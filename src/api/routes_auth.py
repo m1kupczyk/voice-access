@@ -14,11 +14,13 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Body, Depends, Query, Request, Response
 from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import FileResponse
 from pydantic import ValidationError
 
 from src.api.admin_ops import AdminOps
 from src.api.auth import AuthService, Principal
 from src.api.enroll_requests import VOICE_METHOD, VOICE_SESSION_REQUIRED
+from src.api.protected_files import ProtectedFiles
 from src.api.schemas import (
     AdminCreateUserRequest,
     AdminLoginRequest,
@@ -44,6 +46,10 @@ def _auth(request: Request) -> AuthService:
 
 def _ops(request: Request) -> AdminOps:
     return request.app.state.admin_ops
+
+
+def _files(request: Request) -> ProtectedFiles:
+    return request.app.state.files
 
 
 def _cookie_names(request: Request) -> tuple[str, str]:
@@ -185,6 +191,17 @@ def build_router(cfg: dict[str, Any], read_body: ReadBody) -> APIRouter:
     @r.post("/auth/me/enroll-requests/reenroll", dependencies=csrf)
     async def my_reenroll_request(request: Request, user: UserDep) -> dict[str, Any]:
         return await run_in_threadpool(_ops(request).requests.request_reenroll, user)
+
+    # protected files (demo "voice opens a resource"; no CSRF header: read-only GETs)
+
+    @r.get("/files")
+    async def my_files(request: Request, user: UserDep) -> dict[str, Any]:
+        return await run_in_threadpool(_files(request).list_files, user)
+
+    @r.get("/files/{file_id}")
+    async def my_file(request: Request, file_id: str, user: UserDep) -> FileResponse:
+        name, path = await run_in_threadpool(_files(request).open_file, user, file_id)
+        return FileResponse(path, filename=name, headers={"Cache-Control": "no-store"})
 
     # admin
 
