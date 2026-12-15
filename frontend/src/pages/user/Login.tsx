@@ -133,7 +133,7 @@ export function LoginPage() {
                 <form onSubmit={onSubmitLogin} className="flex flex-col gap-4">
                   <div className="flex flex-col gap-2">
                     <Label htmlFor="login">Login</Label>
-                    <Input id="login" ref={loginRef} value={login} onChange={(e) => setLogin(e.target.value)} autoComplete="username" autoFocus required maxLength={64} placeholder="np. spk01" />
+                    <Input id="login" ref={loginRef} value={login} onChange={(e) => setLogin(e.target.value)} autoComplete="username" autoFocus required maxLength={64} />
                   </div>
                   {step.notice && (
                     <p className="rounded-md border border-warning/40 bg-warning/10 p-3 text-sm" role="status">{step.notice}</p>
