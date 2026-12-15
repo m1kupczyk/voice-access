@@ -224,7 +224,7 @@ Same account page in the browser window: [`08_account_failed_logins_browser.png`
 |---|---|
 | ![Dashboard](docs/screenshots/11_admin_dashboard.png) Pulpit: KPIs, attempts per day | ![Attempts](docs/screenshots/10_admin_attempts.png) Próby: Mówca / Cyfry / CM checks |
 
-**Wyniki ewaluacji** (read-only `results/thesis/tables_v4/tables.json`; screenshots below show the earlier `tables_v3` layout):
+**Wyniki ewaluacji** (read-only `results/thesis/tables_v5/tables.json`; screenshots below show the earlier `tables_v3` layout):
 [T1](docs/screenshots/12_eval_results_t1.png),
 [T2a](docs/screenshots/13_eval_t2a.png),
 [T2b](docs/screenshots/14_eval_t2b.png),
@@ -256,7 +256,7 @@ Metric values are not repeated here; they are in the files below and quoted with
 | System-level acceptance (genuine / impostor / replay), CM off vs on | `results/system/own_spk01_cm_primary_seed1234`, `results/system/own_spk01_cm_hp_speech_aligned_seed1234`, `results/system/own_spk01_cm_hp_noc0_seed1234` |
 | Live test 1 (API, no CM) | `results/live/test1` |
 | Live test 2 (API, deployable CM), with invalid-attempt exclusion variants | `results/live/test2`, `results/live/test2/excl33`, `results/live/test2/excl41` |
-| Thesis tables T1-T6 generated from the results above: `tables.md`, `tables.tex` (booktabs), `tables.docx` (Word, Polish captions, decimal comma), `tables.json` (admin page "Wyniki ewaluacji": formatted and raw cell values, direction, source per cell, sections, glossary, highlights) | `results/thesis/tables_v4` (md and tex identical to `tables_v3` and `tables_v2`; docx differs from `tables_v3` only in Polish labels; `python -m src.eval.thesis_tables --out results/thesis/<run_id>/`) |
+| Thesis tables T1-T6 generated from the results above: `tables.md`, `tables.tex` (booktabs), `tables.docx` (Word, Polish captions, decimal comma), `tables.json` (admin page "Wyniki ewaluacji": formatted and raw cell values, direction, source per cell, sections, glossary, highlights) | `results/thesis/tables_v5` (md, tex and docx identical to `tables_v4`; `tables.json` differs from `tables_v4` only in highlights; md and tex identical to `tables_v3` and `tables_v2`; `python -m src.eval.thesis_tables --out results/thesis/<run_id>/`) |
 
 ### Reproducibility
 
@@ -278,6 +278,7 @@ Recorded commits, checked against the published `main` history:
 | `thesis/tables_v2` | `368d55f` | yes |
 | `thesis/tables_v3` | `269d8dd` | no (branch `feature/auth-ui`) |
 | `thesis/tables_v4` | `d4929f3` | yes |
+| `thesis/tables_v5` | `5d438d5` | yes |
 | `gmm/gmm_seed1..5` | `9378e65` | no |
 | `ecapa/full_seed1234` | `e5b71b8` | no |
 | `eval/sv_report` | `49a9fe7` | no |

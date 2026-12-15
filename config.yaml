@@ -227,7 +227,7 @@ api:
     min_seconds_challenge: 1.5              # digit-challenge recording shorter than this -> "too short"
     min_seconds_enroll: 20.0                # recommended free-speech length (wizard text only); "too short" uses min_enroll_speech_seconds
   frontend_dist: frontend/dist              # built SPA served at / if present (npm run build in frontend/)
-  eval_tables_json: results/thesis/tables_v4/tables.json   # admin page "Wyniki ewaluacji": shown as stored, never recomputed
+  eval_tables_json: results/thesis/tables_v5/tables.json   # admin page "Wyniki ewaluacji": shown as stored, never recomputed
   scenarios: [genuine, wrong_digits, impostor, replay]   # /verify labels for live stats only, never used in the decision
   default_scenario: genuine
   replay:                                   # stage 5 countermeasure hook
