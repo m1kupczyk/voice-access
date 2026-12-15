@@ -133,6 +133,8 @@ and `/admin/*` request (and admin-only `/enroll`, `DELETE /users/{id}`, `/challe
 | `POST /auth/logout`, `GET /auth/me`, `GET /auth/me/attempts`, `POST /auth/pin/change` | user session | session (with failed logins since the last login), own login history (no scores), PIN change (needs current PIN) |
 | `POST /admin/login`, `/admin/logout`, `GET /admin/me` | admin | admin session |
 | `GET/POST /admin/users` (`{name, pin, audio_base64}`) | admin | list; create + enroll + set PIN |
+| `POST /admin/users/{id}/samples` (`{audio_base64}`) | admin + CSRF | add one enrollment embedding (template = mean); audited |
+| `POST /admin/users/{id}/reenroll` (`{audio_base64}`) | admin + CSRF | replace the user's embeddings of the served model with one new one; audited |
 | `POST /admin/users/{id}/unlock`, `/reset-pin`; `DELETE /admin/users/{id}` | admin | unlock, new PIN, delete (cascade warning) |
 | `GET /admin/attempts`, `/admin/stats`, `/admin/audit` | admin | voice + PIN log (filters, `source=pre_migration`, paging), live stats (`daily_source=login\|operator\|all`), audit |
 | `GET /admin/test-series?user_id=&since=`, `GET /admin/eval-tables` | admin | test-mode series counter (`auth.test_series.targets`); stored thesis tables (`api.eval_tables_json`, read-only) |
@@ -141,7 +143,10 @@ and `/admin/*` request (and admin-only `/enroll`, `DELETE /users/{id}`, `/challe
 
 Lockout: `voice_max_attempts` rejected voice attempts -> PIN required; `pin_max_attempts` wrong
 PINs -> locked for `lock_minutes` (0 = until admin unlock). Expired challenges do not count.
-Defaults and allowed ranges: `auth.settings` in `config.yaml`. Design and security notes
+Defaults and allowed ranges: `auth.settings` in `config.yaml`.
+Enrollment (`/enroll`, `POST /admin/users`, `/samples`, `/reenroll`) needs at least
+`api.min_enroll_speech_seconds` of speech by the energy VAD, else 422. That VAD cannot tell speech
+from steady noise, so enrollment is supervised by the admin at the station (no self-service). Design and security notes
 (the PIN is the weakest factor): `PLAN.md`, section 8.
 
 ## Frontend
@@ -184,7 +189,8 @@ Checks: `npm run typecheck`, `npm run lint`, `npm test` (vitest), `npm run build
 All pages share one recorder: same `getUserMedia` constraints (no echo cancellation, noise
 suppression or AGC, mono), bitrate from `/health`, format fallbacks webm/ogg opus, mp4, webm; live
 level meter, waveform, timer, cancel; client-side hints (too quiet, clipping, too short) with
-thresholds from `api.quality_hints`, never used in decisions. Light/dark theme (system default).
+thresholds from `api.quality_hints`, never used in decisions; for enrollment, "too short" uses
+the server minimum `api.min_enroll_speech_seconds` (`min_seconds_enroll` is only the recommended length shown in the wizard). Light/dark theme (system default).
 
 ## Zrzuty ekranu
 

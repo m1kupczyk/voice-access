@@ -5,7 +5,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useHealth } from "@/hooks/useHealth";
 import { useRecorder, type Recording } from "@/hooks/useRecorder";
 import { fmtClock } from "@/lib/format";
-import { HINT_PL } from "@/lib/quality";
+import { HINT_PL, minRecordingSeconds } from "@/lib/quality";
 import { cn } from "@/lib/utils";
 
 export type RecordingKind = "challenge" | "enroll";
@@ -35,7 +35,7 @@ export function AudioRecorder({ kind, onComplete, disabled, startLabel = "Nagryw
     <RecorderInner
       bitsPerSecond={health.data.audio_bits_per_second}
       thresholds={q}
-      minSeconds={kind === "enroll" ? q.min_seconds_enroll : q.min_seconds_challenge}
+      minSeconds={minRecordingSeconds(kind, health.data)}
       onComplete={onComplete}
       disabled={disabled}
       startLabel={startLabel}
