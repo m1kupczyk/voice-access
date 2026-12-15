@@ -272,6 +272,13 @@ auth:                        # policy layer on top of /verify (roles, PIN fallba
   daily_sources: [login, operator, all]   # GET /admin/stats?daily_source= (chart switch); first = default (API and panel)
   test_series:               # "Tryb testowy" progress counter (operator attempts with a score, per scenario)
     targets: {genuine: 20, wrong_digits: 5, impostor: 0, replay: 15}   # RECORDING_PROTOCOL.md, live test 2 (replay = A 5 + B 10); 0 = no target
+  enroll_requests:           # user requests on /konto: add a voice sample (voice session only) or ask for re-enrollment
+    expire_hours: 72         # a pending request older than this becomes expired (checked on every request read/write)
+    note_max_length: 500     # admin note on approve / reject
+    max_per_day: 3           # requests per user in any 24 h (both kinds); more -> 429. Rejected samples also count as failed voice attempts
+    user_history: 5          # latest own requests shown on the account page
+    page_default: 50         # GET /admin/enroll-requests
+    page_max: 500
   settings:                  # admin-editable (settings table, GET/PUT /admin/settings): default, allowed [min, max]
     voice_max_attempts: {default: 3, min: 1, max: 10}
     pin_max_attempts: {default: 3, min: 1, max: 10}

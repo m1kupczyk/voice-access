@@ -19,6 +19,11 @@ const DETAIL_PL: Record<string, string> = {
   "no PIN set; ask the administrator": "Konto nie ma ustawionego PIN-u. Skontaktuj się z administratorem.",
   "audio_base64 is not valid base64": "Nieprawidłowe dane nagrania.",
   "network error": "Brak połączenia z serwerem.",
+  "voice session required": "Dogranie próbki jest możliwe tylko po zalogowaniu głosem (nie PIN-em).",
+  "too many requests today": "Wykorzystano dzienny limit wniosków. Spróbuj jutro.",
+  "a request is already pending": "Masz już oczekujący wniosek. Poczekaj na decyzję administratora.",
+  "request is not pending": "Wniosek nie oczekuje już na decyzję (rozpatrzony lub wygasły).",
+  "re-enrollment requests are approved by re-enrolling the user at the station": "Wniosek o ponowną rejestrację zatwierdza akcja „Zarejestruj od nowa” przy stanowisku.",
 };
 
 const PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
@@ -28,6 +33,9 @@ const PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
   [/^cannot decode audio/, () => "Nie udało się odczytać nagrania. Spróbuj ponownie."],
   [/^upload larger than/, () => "Nagranie jest za duże."],
   [/^unknown user/, () => "Nie znaleziono użytkownika."],
+  [/^unknown request/, () => "Nie znaleziono wniosku."],
+  [/^note longer than (\d+)/, (m) => `Notatka może mieć najwyżej ${m[1]} znaków.`],
+  [/^request embedding is for/, () => "Próbka we wniosku pochodzi z innego modelu niż obecnie używany."],
   [/^user has no enrollment/, () => "Użytkownik nie ma nagrania wzorcowego."],
   [/^name must be/, () => "Nazwa ma nieprawidłową długość."],
   [/^scenario must be one of/, () => "Nieprawidłowy scenariusz."],
@@ -44,6 +52,7 @@ const STATUS_PL: Record<number, string> = {
   409: "Konflikt danych.",
   410: "Zasób wygasł.",
   413: "Nagranie jest za duże.",
+  429: "Za dużo wniosków. Spróbuj później.",
   422: "Nieprawidłowe dane.",
 };
 

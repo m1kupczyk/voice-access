@@ -10,6 +10,7 @@ from typing import Any
 import numpy as np
 
 from src.api.auth import ACTIVE, LOGIN, PIN_EVENTS, AuthService, Principal
+from src.api.enroll_requests import EnrollRequests
 from src.api.service import OPERATOR_SOURCE, ApiError
 from src.api.settings import SettingsError
 from src.config import DEFAULT_CONFIG_PATH
@@ -46,6 +47,7 @@ FROM auth_events e JOIN users u ON u.id = e.user_id WHERE e.event IN ({_PIN_IN})
 class AdminOps:
     def __init__(self, auth: AuthService) -> None:
         self.auth, self.svc, self.db, self.cfg = auth, auth.svc, auth.db, auth.cfg
+        self.requests = EnrollRequests(auth)
 
     def _user(self, user_id: int) -> Any:
         row = self.db.get_user(user_id)
@@ -108,9 +110,13 @@ class AdminOps:
         return res
 
     def reenroll(self, admin: Principal, user_id: int, audio: bytes) -> dict[str, Any]:
-        """Replace the served model's embeddings of the user with one new embedding."""
+        """Replace the served model's embeddings of the user with one new embedding.
+
+        Also closes the user's pending enrollment request (see EnrollRequests.on_reenroll).
+        """
         self._user(user_id)
         res = self.svc.reenroll(user_id, audio)
+        self.requests.on_reenroll(admin, user_id)
         self.auth.audit(admin, "reenroll", f"user:{user_id}", {"n_embeddings": res["removed"]},
                         {"n_embeddings": res["n_embeddings"], "model_name": res["model_name"],
                          "speech_seconds": round(res["speech_seconds"], 1)})
@@ -144,7 +150,7 @@ class AdminOps:
         row = self._user(user_id)
         extra = {t: int(self.db.execute(f"SELECT COUNT(*) FROM {t} WHERE user_id = ?",
                                         (user_id,)).fetchone()[0])
-                 for t in ("auth_events", "sessions")}
+                 for t in ("auth_events", "sessions", "enroll_requests")}
         res = self.svc.delete_user(user_id)
         deleted = {**res["deleted"], **extra}
         self.auth.audit(admin, "delete_user", f"user:{user_id}",

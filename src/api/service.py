@@ -161,8 +161,8 @@ class VoiceAccessService:
             raise ApiError(404, f"unknown user {user_id}")
         return user
 
-    def _enroll_embedding(self, data: bytes) -> tuple[np.ndarray, dict[str, float]]:
-        """Decode free speech, require api.min_enroll_speech_seconds of VAD speech, embed it."""
+    def _enroll_audio(self, data: bytes) -> tuple[np.ndarray, dict[str, float]]:
+        """Decode free speech and require api.min_enroll_speech_seconds of VAD speech (422)."""
         audio = decode_audio(data, self.cfg)
         a = self.cfg["audio"]
         sr = int(a["sample_rate"])
@@ -170,9 +170,18 @@ class VoiceAccessService:
         min_s = float(self.cfg["api"]["min_enroll_speech_seconds"])
         if speech < min_s:
             raise ApiError(422, f"enrollment speech too short: {speech:.1f} s < {min_s:.1f} s")
+        return audio, {"audio_seconds": audio.size / sr, "speech_seconds": speech}
+
+    def _enroll_embedding(self, data: bytes) -> tuple[np.ndarray, dict[str, float]]:
+        """Decode free speech, require api.min_enroll_speech_seconds of VAD speech, embed it."""
+        audio, info = self._enroll_audio(data)
         with self._infer_lock:
             emb = self.embedder.embed(audio)
-        return emb, {"audio_seconds": audio.size / sr, "speech_seconds": speech}
+        return emb, info
+
+    def _cm_score(self, audio: np.ndarray) -> float | None:
+        """Replay CM score, None when api.replay.enabled is false. Call with _infer_lock held."""
+        return None if self.replay is None else float(self.replay.score(audio))
 
     def _enroll_result(self, user_id: int, name: str, info: dict[str, float]) -> dict[str, Any]:
         return {"user_id": user_id, "name": name, "model_name": self.model_name,
@@ -192,10 +201,38 @@ class VoiceAccessService:
 
     def add_sample(self, user_id: int, data: bytes) -> dict[str, Any]:
         """Add one enrollment embedding to an existing user (template = mean, as before)."""
-        user = self._require_user(user_id)
+        self._require_user(user_id)
         emb, info = self._enroll_embedding(data)
+        return self.store_sample(user_id, emb, info)
+
+    def store_sample(self, user_id: int, emb: np.ndarray,
+                     info: dict[str, float]) -> dict[str, Any]:
+        """Append one served-model embedding (admin add-sample and approved user requests)."""
+        user = self._require_user(user_id)
         self.db.add_embedding(user_id, self.model_name, emb, self.clock())
         return self._enroll_result(user_id, user["name"], info)
+
+    def check_sample(self, user_id: int, data: bytes) -> dict[str, Any]:
+        """Checks of an enrollment-request sample: the checks of verify() except the digits.
+
+        Speech minimum as for enrollment (422), then the replay CM (if enabled) and the ECAPA
+        cosine against the current template (mean of served-model embeddings), decided by the same
+        decide() as verify(); a free-speech sample has no digit challenge, so digits are not
+        checked. Nothing is stored here; 409 if the user has no enrollment.
+        """
+        embs = self.db.get_embeddings(user_id, self.model_name)
+        if not embs:
+            raise ApiError(409, f"user has no enrollment for {self.model_name}")
+        audio, info = self._enroll_audio(data)
+        with self._infer_lock:
+            cm_score = self._cm_score(audio)
+            emb = self.embedder.embed(audio)
+        score = self.verifier.score_embedding(self.verifier.enroll_embeddings(embs), emb)
+        dec = decide("", "", score, self.threshold, cm_score, self.replay_threshold)
+        return {"embedding": emb, **info, "accepted": dec.accepted, "score": dec.score,
+                "threshold": self.threshold, "score_ok": dec.score_ok, "cm_score": dec.cm_score,
+                "cm_threshold": self.replay_threshold, "cm_ok": dec.cm_ok,
+                "reject_reason": rejection_reason(True, dec.score_ok, dec.cm_ok)}
 
     def reenroll(self, user_id: int, data: bytes) -> dict[str, Any]:
         """Replace the user's embeddings of the served model with one new embedding."""
@@ -267,10 +304,8 @@ class VoiceAccessService:
         t0 = time.perf_counter()
         audio = decode_audio(data, self.cfg)
 
-        cm_score: float | None = None
         with self._infer_lock:
-            if self.replay is not None:
-                cm_score = float(self.replay.score(audio))
+            cm_score = self._cm_score(audio)
             text, recognized, t_asr = self.asr.recognize_digits(audio)
             t1 = time.perf_counter()
             score = self.verifier.score(self.verifier.enroll_embeddings(embs), audio)

@@ -1,7 +1,7 @@
 import type {
-  AdminSettings, AdminStats, AdminUser, AttemptRow, AuditEntry, CreateUserResult, DailySource,
+  AdminEnrollRequest, AdminEnrollRequests, AdminSettings, AdminStats, AdminUser, AttemptRow, AuditEntry, CreateUserResult, DailySource,
   DeleteUserResult, EnrollSampleResult, EvalTables, Health, LoginChallenge, LoginResponse, Me,
-  MyAttempt, OperatorChallenge, Page, SettingKey, TestSeries, VerifyResult,
+  EnrollRequest, MyAttempt, MyEnrollRequests, SampleRequestResult, OperatorChallenge, Page, SettingKey, TestSeries, VerifyResult,
 } from "@/lib/types";
 
 /** Error from the API (status 0 = no connection). `body` keeps extra fields such as next_step. */
@@ -110,6 +110,10 @@ export const api = {
   me: () => request<Me>("GET", "/auth/me"),
   myAttempts: (limit: number, offset: number) => request<Page<MyAttempt>>("GET", "/auth/me/attempts", { query: { limit, offset } }),
   changePin: (current_pin: string, new_pin: string) => request<{ changed: boolean }>("POST", "/auth/pin/change", { json: { current_pin, new_pin } }),
+  myEnrollRequests: () => request<MyEnrollRequests>("GET", "/auth/me/enroll-requests"),
+  requestSample: async (audio: Blob) =>
+    request<SampleRequestResult>("POST", "/auth/me/enroll-requests/sample", { json: { audio_base64: await blobToBase64(audio) } }),
+  requestReenroll: () => request<EnrollRequest>("POST", "/auth/me/enroll-requests/reenroll"),
 
   // admin
   adminLogin: (login: string, password: string) => request<{ admin_id: number; login: string; expires_at: number }>("POST", "/admin/login", { json: { login, password } }),
@@ -125,6 +129,10 @@ export const api = {
   unlockUser: (id: number) => request<Record<string, unknown>>("POST", `/admin/users/${id}/unlock`),
   resetPin: (id: number, new_pin: string) => request<{ pin_set: boolean }>("POST", `/admin/users/${id}/reset-pin`, { json: { new_pin } }),
   deleteUser: (id: number) => request<DeleteUserResult>("DELETE", `/admin/users/${id}`),
+  enrollRequests: (query: Query) => request<AdminEnrollRequests>("GET", "/admin/enroll-requests", { query }),
+  approveRequest: (id: number, note: string) =>
+    request<AdminEnrollRequest & { n_embeddings: number }>("POST", `/admin/enroll-requests/${id}/approve`, { json: { note: note || null } }),
+  rejectRequest: (id: number, note: string) => request<EnrollRequest>("POST", `/admin/enroll-requests/${id}/reject`, { json: { note: note || null } }),
   attempts: (query: Query) => request<Page<AttemptRow>>("GET", "/admin/attempts", { query }),
   /** daily_source null: the server default (first of auth.daily_sources), echoed back as daily_source. */
   stats: (days: number, daily_source: DailySource | null) =>

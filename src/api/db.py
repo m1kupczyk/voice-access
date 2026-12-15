@@ -109,6 +109,28 @@ CREATE TABLE IF NOT EXISTS audit_log (
     old_value   TEXT,
     new_value   TEXT
 );
+-- user requests from /konto: one more voice sample (embedding only, never audio) or an
+-- in-person re-enrollment; at most one pending request per user (partial unique index)
+CREATE TABLE IF NOT EXISTS enroll_requests (
+    id             INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id        INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    kind           TEXT NOT NULL CHECK (kind IN ('add_sample', 'reenroll')),
+    status         TEXT NOT NULL CHECK (status IN ('pending', 'approved', 'rejected', 'expired')),
+    model_name     TEXT,
+    dim            INTEGER,
+    embedding      BLOB CHECK (embedding IS NULL OR kind = 'add_sample'),
+    score          REAL,
+    threshold      REAL,
+    speech_seconds REAL,
+    session_method TEXT NOT NULL,
+    created_at     REAL NOT NULL,
+    expires_at     REAL NOT NULL,
+    decided_at     REAL,
+    decided_by     INTEGER REFERENCES admins(id) ON DELETE SET NULL,
+    note           TEXT
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_enroll_requests_pending
+    ON enroll_requests(user_id) WHERE status = 'pending';
 CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id);
 CREATE INDEX IF NOT EXISTS idx_sessions_admin ON sessions(admin_id);
 CREATE INDEX IF NOT EXISTS idx_auth_events_user ON auth_events(user_id, event);
@@ -120,6 +142,8 @@ MIGRATIONS: dict[str, dict[str, str]] = {
     "attempts": {"scenario": "TEXT", "reject_reason": "TEXT",
                  "cm_threshold": "REAL", "git_commit": "TEXT", "source": "TEXT"},
     "challenges": {"purpose": "TEXT"},
+    # sample checks of a user request (cm_* NULL when the CM is disabled); admin view only
+    "enroll_requests": {"cm_score": "REAL", "cm_threshold": "REAL", "reject_reason": "TEXT"},
     "users": {"pin_hash": "TEXT", "auth_state": "TEXT NOT NULL DEFAULT 'active'",
               "voice_failures": "INTEGER NOT NULL DEFAULT 0",
               "pin_failures": "INTEGER NOT NULL DEFAULT 0", "locked_until": "REAL"},
