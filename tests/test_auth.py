@@ -951,3 +951,87 @@ def test_enroll_requests_deleted_with_user(env: Env) -> None:
     r = env.client.delete(f"/admin/users/{uid}")
     assert r.status_code == 200 and r.json()["deleted"]["enroll_requests"] == 1
     assert env.service.db.execute("SELECT COUNT(*) FROM enroll_requests").fetchone()[0] == 0
+
+
+class _FixedCM:
+    """Replay CM stub with a fixed score (the service calls score(audio) as in verify)."""
+
+    def __init__(self, score: float) -> None:
+        self.value = score
+
+    def score(self, audio: Any) -> float:
+        return self.value
+
+
+def _enable_cm(env: Env, score: float, threshold: float = 0.5) -> None:
+    env.service.replay, env.service.replay_threshold = _FixedCM(score), threshold
+
+
+def _hides_reason(text: str) -> bool:
+    return not any(w in text for w in ("score", "threshold", "cm", "replay", "speaker", "reason"))
+
+
+def test_request_sample_rejected_by_cm(env: Env) -> None:
+    uid = create_user(env)
+    voice_login(env, "spk01", ok=True)
+    _enable_cm(env, score=0.1)
+    r = _sample(env)   # speaker A passes ECAPA, the CM rejects
+    assert r.status_code == 200 and r.json()["status"] == "rejected"
+    assert _hides_reason(r.text) and r.json()["note"] == "automatic: sample not accepted"
+    row = _req_row(env, r.json()["id"])
+    assert row["score"] >= row["threshold"] and row["cm_score"] == pytest.approx(0.1)
+    assert (row["cm_threshold"], row["reject_reason"], row["embedding"]) == (0.5, "replay_cm", None)
+    item = _admin_list(env)["items"][0]
+    assert item["reject_reason"] == "replay_cm" and item["cm_score"] == pytest.approx(0.1)
+    assert _hides_reason(env.client.get(REQ).text.replace("can_add_sample", ""))
+    _enable_cm(env, score=0.9)
+    r = _sample(env)
+    assert r.json()["status"] == "pending" and _req_row(env, r.json()["id"])["reject_reason"] is None
+    assert _n_emb(env, uid) == 1
+
+
+def test_rejected_samples_count_as_voice_failures(env: Env) -> None:
+    uid = create_user(env)
+    voice_login(env, "spk01", ok=True)
+    bodies = [_sample(env, SPEAKER_B_HZ).json() for _ in range(2)]
+    assert [b["attempts_remaining"] for b in bodies] == [2, 1]
+    assert {b["next_step"] for b in bodies} == {"voice"}
+    assert user_row(env, uid)["voice_failures"] == 2
+    env.service.cfg["auth"]["enroll_requests"]["max_per_day"] = 10
+    last = _sample(env, SPEAKER_B_HZ)
+    assert last.status_code == 200
+    assert (last.json()["next_step"], last.json()["attempts_remaining"]) == ("pin_required", 3)
+    row = user_row(env, uid)
+    assert (row["auth_state"], row["voice_failures"]) == ("pin_required", 3)
+    assert env.client.get("/auth/me").status_code == 401    # session revoked, as after login fails
+    assert env.client.post("/auth/voice/start", json={"login": "spk01"}).status_code == 403
+    events = [r["event"] for r in env.service.db.execute(
+        "SELECT event FROM auth_events WHERE user_id = ? ORDER BY id", (uid,)).fetchall()]
+    assert events.count("sample_fail") == 3 and events[-1] == "pin_required"
+    assert "voice_fail" not in events   # login statistics are not changed by sample requests
+    assert _audit(env, "enroll_request_create")[0]["new_value"]["voice_failures"] == 3
+
+
+def test_login_failures_and_sample_share_counter(env: Env) -> None:
+    uid = create_user(env)
+    voice_login(env, "spk01", ok=True)
+    env.service.db.execute("UPDATE users SET voice_failures = 2 WHERE id = ?", (uid,))
+    r = _sample(env, SPEAKER_B_HZ)
+    assert r.json()["next_step"] == "pin_required"
+    assert user_row(env, uid)["auth_state"] == "pin_required"
+
+
+def test_request_daily_limit_429(env: Env) -> None:
+    uid = create_user(env)
+    voice_login(env, "spk01", ok=True)
+    env.service.cfg["auth"]["enroll_requests"]["max_per_day"] = 2
+    assert [_sample(env, SPEAKER_B_HZ).json()["status"] for _ in range(2)] == ["rejected"] * 2
+    r = _sample(env, SPEAKER_B_HZ)
+    assert (r.status_code, r.json()["detail"]) == (429, "too many requests today")
+    assert env.client.post(f"{REQ}/reenroll").status_code == 429
+    assert user_row(env, uid)["voice_failures"] == 2   # the refused request is not counted
+    assert _admin_list(env)["total"] == 2
+    env.clock.t += 86400.0
+    assert voice_login(env, "spk01", ok=True).status_code == 200
+    assert _sample(env).json()["status"] == "pending"
+    assert env.client.get(REQ).json()["max_per_day"] == 2

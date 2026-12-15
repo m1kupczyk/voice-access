@@ -20,7 +20,7 @@ import { TONE_BADGE } from "@/lib/colors";
 import { REQUEST_KIND_PL, REQUEST_STATUS_PL, REQUEST_STATUS_TONE, requestNote } from "@/lib/enrollRequests";
 import { errorMessage, isUnauthorized, loginFailure } from "@/lib/errors";
 import { fmtNumber, fmtTime, LOGGED_IN_PL, METHOD_PL } from "@/lib/format";
-import { attemptsLeft, count, failedAttempts, PROBA } from "@/lib/plural";
+import { attemptsLeft, count, failedAttempts, GLOSOWA, PROBA } from "@/lib/plural";
 import type { Me } from "@/lib/types";
 
 const HISTORY_PAGE = 10;
@@ -71,7 +71,7 @@ export function DashboardPage() {
             <AccessHistory />
             <ChangePin onLocked={() => navigate("/")} />
           </div>
-          <VoiceTemplateRequests />
+          <VoiceTemplateRequests onSessionEnded={() => navigate("/")} />
         </div>
       )}
     </UserLayout>
@@ -223,7 +223,7 @@ function ChangePin({ onLocked }: { onLocked: () => void }) {
 }
 
 /** Own enrollment requests: add a voice sample (voice session only) or ask for re-enrollment in person. */
-function VoiceTemplateRequests() {
+function VoiceTemplateRequests({ onSessionEnded }: { onSessionEnded: () => void }) {
   const q = useQuery({ queryKey: ["my-enroll-requests"], queryFn: api.myEnrollRequests });
   const health = useHealth();
   const qc = useQueryClient();
@@ -239,8 +239,20 @@ function VoiceTemplateRequests() {
   const sample = useMutation({
     mutationFn: () => api.requestSample(rec!.blob),
     onSuccess: (r) => {
-      if (r.status === "pending") toast.success("Wniosek wysłany. Administrator zdecyduje o dopisaniu próbki.");
-      else toast.error("Nagranie nie przeszło weryfikacji głosu. Wniosek odrzucono.");
+      if (r.status === "pending") {
+        toast.success("Wniosek wysłany. Administrator zdecyduje o dopisaniu próbki.");
+        done();
+        return;
+      }
+      // Rejected: a failed voice attempt (generic message, no reason), as for a refused login.
+      if (r.next_step && r.next_step !== "voice") {
+        toast.error("Próbka nie została przyjęta. Wykorzystano limit prób głosowych: zaloguj się ponownie PIN-em.");
+        qc.removeQueries({ queryKey: ["me"] });
+        onSessionEnded();
+        return;
+      }
+      const left = typeof r.attempts_remaining === "number" ? ` ${attemptsLeft(r.attempts_remaining, GLOSOWA)}.` : "";
+      toast.error(`Próbka nie została przyjęta.${left}`);
       done();
     },
   });
@@ -286,7 +298,7 @@ function VoiceTemplateRequests() {
                   <p className="text-sm text-muted-foreground">Dostępne tylko po zalogowaniu głosem. Ta sesja została otwarta PIN-em: wyloguj się i zaloguj głosem.</p>
                 ) : !recording ? (
                   <>
-                    <p className="text-sm text-muted-foreground">Nagraj swobodną wypowiedź. Musi przejść weryfikację wobec Twojego obecnego wzorca; inaczej wniosek zostanie od razu odrzucony.{minSpeech}</p>
+                    <p className="text-sm text-muted-foreground">Nagraj swobodną wypowiedź. Musi przejść te same kontrole co logowanie głosem (bez cyfr); inaczej wniosek zostanie od razu odrzucony, a próba liczy się jak nieudane logowanie głosem.{minSpeech} Limit wniosków na dobę: {d!.max_per_day}.</p>
                     <Button variant="outline" className="self-start" onClick={() => setRecording(true)} disabled={blocked}><Mic /> Dograj próbkę</Button>
                   </>
                 ) : rec ? (

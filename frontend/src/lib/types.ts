@@ -290,8 +290,17 @@ export interface MyEnrollRequests {
   /** False in a PIN session: a sample can be added only in a session opened by voice. */
   can_add_sample: boolean;
   expire_hours: number;
+  /** Requests per user in any 24 h (both kinds); more -> 429. */
+  max_per_day: number;
   pending: EnrollRequest | null;
   items: EnrollRequest[];
+}
+
+/** Sample request response: a rejected sample is a failed voice attempt (as a refused login). */
+export interface SampleRequestResult extends EnrollRequest {
+  next_step?: NextStep;
+  attempts_remaining?: number;
+  locked_until?: number | null;
 }
 
 export interface AdminEnrollRequest extends EnrollRequest {
@@ -300,6 +309,11 @@ export interface AdminEnrollRequest extends EnrollRequest {
   model_name: string | null;
   score: number | null;
   threshold: number | null;
+  /** Replay CM of the sample; null when the CM is disabled. */
+  cm_score: number | null;
+  cm_threshold: number | null;
+  /** Failed check of an immediately rejected sample (speaker | replay_cm); admin view only. */
+  reject_reason: string | null;
   speech_seconds: number | null;
   session_method: string;
   decided_by: number | null;

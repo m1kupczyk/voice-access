@@ -15,7 +15,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { api } from "@/lib/api";
 import { TONE_BADGE } from "@/lib/colors";
 import { PAGE_SIZES } from "@/lib/constants";
-import { REQUEST_KIND_PL, REQUEST_STATUS_PL, REQUEST_STATUS_TONE, requestNote } from "@/lib/enrollRequests";
+import { REQUEST_KIND_PL, REQUEST_STATUS_PL, REQUEST_STATUS_TONE, requestNote, SAMPLE_REJECT_PL } from "@/lib/enrollRequests";
 import { errorMessage } from "@/lib/errors";
 import { fmtNumber, fmtTime, METHOD_PL } from "@/lib/format";
 import { count, PROBKA, WNIOSEK } from "@/lib/plural";
@@ -77,7 +77,7 @@ export function RequestsPage() {
                   <TableHead>Użytkownik</TableHead>
                   <TableHead>Rodzaj</TableHead>
                   <TableHead>Sesja</TableHead>
-                  <TableHead className="text-right" title="Cosinus próbki wobec wzorca z chwili złożenia wniosku / próg API">Wynik / próg</TableHead>
+                  <TableHead className="text-right" title="Cosinus próbki wobec wzorca z chwili złożenia wniosku / próg API; poniżej CM / próg CM (gdy włączony)">Wynik / próg</TableHead>
                   <TableHead className="text-right">Mowa</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead>Decyzja</TableHead>
@@ -93,6 +93,7 @@ export function RequestsPage() {
                     <TableCell>{METHOD_PL[r.session_method] ?? r.session_method}</TableCell>
                     <TableCell className="text-right tabular-nums">
                       {r.score === null ? "–" : <>{fmtNumber(r.score)} <span className="text-muted-foreground">/ {fmtNumber(r.threshold)}</span></>}
+                      {r.cm_score !== null && <span className="block text-xs">CM {fmtNumber(r.cm_score)} <span className="text-muted-foreground">/ {fmtNumber(r.cm_threshold)}</span></span>}
                     </TableCell>
                     <TableCell className="text-right tabular-nums">{r.speech_seconds === null ? "–" : `${fmtNumber(r.speech_seconds, 1)} s`}</TableCell>
                     <TableCell>
@@ -107,6 +108,7 @@ export function RequestsPage() {
                           <span className="tabular-nums">{fmtTime(r.decided_at)}</span>
                           {r.decided_by_login && <span className="text-muted-foreground"> · {r.decided_by_login}</span>}
                           {r.note && <span className="block text-muted-foreground">{requestNote(r.note)}</span>}
+                          {r.reject_reason && <span className="block text-destructive">Powód: {SAMPLE_REJECT_PL[r.reject_reason] ?? r.reject_reason}</span>}
                         </>
                       ) : "–"}
                     </TableCell>

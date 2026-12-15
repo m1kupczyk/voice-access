@@ -12,7 +12,14 @@ from __future__ import annotations
 import sqlite3
 from typing import Any
 
-from src.api.auth import AuthService, Principal
+from src.api.auth import (
+    ACTIVE,
+    PIN_REQUIRED,
+    VOICE_UNAVAILABLE,
+    AuthError,
+    AuthService,
+    Principal,
+)
 from src.api.db import blob_to_vector, vector_to_blob
 from src.api.service import ApiError
 
@@ -23,10 +30,13 @@ VOICE_METHOD = "voice"
 
 VOICE_SESSION_REQUIRED = "voice session required"
 ALREADY_PENDING = "a request is already pending"
+TOO_MANY = "too many requests today"
+DAY_SECONDS = 86400.0
+SAMPLE_FAIL_EVENT = "sample_fail"   # auth_events; not a login event, so login statistics keep their meaning
 NOT_PENDING = "request is not pending"
 REENROLL_AT_STATION = "re-enrollment requests are approved by re-enrolling the user at the station"
 # Notes written by the server (the panel and the account page translate them).
-AUTO_REJECT_NOTE = "automatic: sample did not pass verification"
+AUTO_REJECT_NOTE = "automatic: sample not accepted"   # same for every check (no reason for users)
 SUPERSEDED_NOTE = "automatic: superseded by re-enrollment"
 
 _PUBLIC = ("id", "kind", "status", "created_at", "expires_at", "decided_at", "note")
@@ -70,6 +80,13 @@ class EnrollRequests:
             raise ApiError(409, ALREADY_PENDING) from None
         return int(cur.lastrowid)
 
+    def _check_daily_limit(self, user_id: int) -> None:
+        n = int(self.db.execute(
+            "SELECT COUNT(*) FROM enroll_requests WHERE user_id = ? AND created_at > ?",
+            (user_id, self._now() - DAY_SECONDS)).fetchone()[0])
+        if n >= int(self.cfg["max_per_day"]):
+            raise ApiError(429, TOO_MANY)
+
     def _pending_of(self, user_id: int) -> sqlite3.Row | None:
         return self.db.execute("SELECT * FROM enroll_requests WHERE user_id = ? AND status = ?",
                                (user_id, PENDING)).fetchone()
@@ -112,39 +129,71 @@ class EnrollRequests:
         pending = next((r for r in rows if r["status"] == PENDING), None)
         return {"can_add_sample": user.method == VOICE_METHOD,
                 "expire_hours": float(self.cfg["expire_hours"]),
+                "max_per_day": int(self.cfg["max_per_day"]),
                 "pending": None if pending is None else self._public(pending),
                 "items": [self._public(r) for r in rows]}
 
     def request_sample(self, user: Principal, audio: bytes) -> dict[str, Any]:
-        """Voice session only; the sample must meet the enrollment speech minimum (422) and
-        score >= the API threshold against the current template, else it is rejected at once."""
+        """Voice session only. The sample must meet the enrollment speech minimum (422) and pass
+        the checks of verify() except the digits (ECAPA >= threshold AND CM, if enabled), else the
+        request is rejected at once. A rejected sample is a failed voice attempt in the login
+        lockout counter (limit -> pin_required, sessions revoked), so a request is no oracle;
+        at most auth.enroll_requests.max_per_day requests per 24 h (429)."""
         if user.method != VOICE_METHOD:
             raise ApiError(403, VOICE_SESSION_REQUIRED)
         self.expire_due()
+        self._check_daily_limit(user.id)
         if self._pending_of(user.id) is not None:
             raise ApiError(409, ALREADY_PENDING)
-        emb, info = self.svc.sample_embedding(audio)
-        score = self.svc.template_score(user.id, emb)
-        threshold = self.svc.threshold
-        ok = score >= threshold
-        fields: dict[str, Any] = {"model_name": self.svc.model_name, "score": score,
-                                  "threshold": threshold,
-                                  "speech_seconds": info["speech_seconds"]}
-        if ok:
-            fields.update(dim=int(emb.size), embedding=vector_to_blob(emb))
-        else:
-            fields.update(decided_at=self._now(), note=AUTO_REJECT_NOTE)
-        rid = self._insert(user, ADD_SAMPLE, PENDING if ok else REJECTED, **fields)
+        with self.auth.user_lock(user.id):
+            row = self.auth.normalize(user.id)
+            if row is None or row["auth_state"] != ACTIVE:
+                raise AuthError(403, VOICE_UNAVAILABLE,
+                                **({} if row is None else self.auth.next_step(row)))
+            res = self.svc.check_sample(user.id, audio)   # 422 / 409: not counted, as for login
+            ok = bool(res["accepted"])
+            fields: dict[str, Any] = {k: res[k] for k in ("score", "threshold", "cm_score",
+                                                          "cm_threshold", "reject_reason",
+                                                          "speech_seconds")}
+            fields["model_name"] = self.svc.model_name
+            if ok:
+                emb = res["embedding"]
+                fields.update(dim=int(emb.size), embedding=vector_to_blob(emb))
+            else:
+                fields.update(decided_at=self._now(), note=AUTO_REJECT_NOTE)
+            rid = self._insert(user, ADD_SAMPLE, PENDING if ok else REJECTED, **fields)
+            failures = None
+            if not ok:
+                failures = self._count_failure(row)
         self.auth.audit(None, "enroll_request_create", f"user:{user.id}", None,
                         {"request_id": rid, "kind": ADD_SAMPLE, "by": f"user:{user.name}",
                          "session_method": user.method, "status": PENDING if ok else REJECTED,
-                         "score": round(score, 4), "threshold": threshold,
-                         "speech_seconds": round(info["speech_seconds"], 1)})
-        return self._public(self._row(rid))
+                         "score": round(res["score"], 4), "threshold": res["threshold"],
+                         "cm_score": None if res["cm_score"] is None else round(res["cm_score"], 4),
+                         "cm_threshold": res["cm_threshold"],
+                         "reject_reason": res["reject_reason"], "voice_failures": failures,
+                         "speech_seconds": round(res["speech_seconds"], 1)})
+        out = self._public(self._row(rid))
+        if not ok:   # same fields as a refused voice login: next step and attempts left only
+            out.update(self.auth.next_step(self.db.get_user(user.id)))
+        return out
+
+    def _count_failure(self, row: sqlite3.Row) -> int:
+        """One failed voice attempt (same counter and limit as voice login). Call with user_lock."""
+        uid = int(row["id"])
+        n = int(row["voice_failures"]) + 1
+        self.db.execute("UPDATE users SET voice_failures = ? WHERE id = ?", (n, uid))
+        self.auth.event(uid, SAMPLE_FAIL_EVENT)
+        if n >= self.auth.settings.get("voice_max_attempts"):
+            self.auth.set_state(uid, PIN_REQUIRED, n, 0, None)
+            self.auth.event(uid, "pin_required")
+            self.auth.revoke_user_sessions(uid)   # as after a failed login: PIN needed again
+        return n
 
     def request_reenroll(self, user: Principal) -> dict[str, Any]:
         """No recording: the admin re-enrolls the user in person at the station."""
         self.expire_due()
+        self._check_daily_limit(user.id)
         rid = self._insert(user, REENROLL, PENDING)
         self.auth.audit(None, "enroll_request_create", f"user:{user.id}", None,
                         {"request_id": rid, "kind": REENROLL, "by": f"user:{user.name}",
@@ -166,7 +215,8 @@ class EnrollRequests:
                                     params).fetchone()[0])
         rows = self.db.execute(
             "SELECT r.id, r.user_id, u.name AS user_name, r.kind, r.status, r.model_name, r.score, "
-            "r.threshold, r.speech_seconds, r.session_method, r.created_at, r.expires_at, "
+            "r.threshold, r.cm_score, r.cm_threshold, r.reject_reason, r.speech_seconds, "
+            "r.session_method, r.created_at, r.expires_at, "
             "r.decided_at, r.decided_by, a.login AS decided_by_login, r.note "
             "FROM enroll_requests r JOIN users u ON u.id = r.user_id "
             f"LEFT JOIN admins a ON a.id = r.decided_by {cond} "

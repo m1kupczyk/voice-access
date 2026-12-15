@@ -142,6 +142,8 @@ MIGRATIONS: dict[str, dict[str, str]] = {
     "attempts": {"scenario": "TEXT", "reject_reason": "TEXT",
                  "cm_threshold": "REAL", "git_commit": "TEXT", "source": "TEXT"},
     "challenges": {"purpose": "TEXT"},
+    # sample checks of a user request (cm_* NULL when the CM is disabled); admin view only
+    "enroll_requests": {"cm_score": "REAL", "cm_threshold": "REAL", "reject_reason": "TEXT"},
     "users": {"pin_hash": "TEXT", "auth_state": "TEXT NOT NULL DEFAULT 'active'",
               "voice_failures": "INTEGER NOT NULL DEFAULT 0",
               "pin_failures": "INTEGER NOT NULL DEFAULT 0", "locked_until": "REAL"},

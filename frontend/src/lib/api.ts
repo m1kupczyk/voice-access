@@ -1,7 +1,7 @@
 import type {
   AdminEnrollRequest, AdminEnrollRequests, AdminSettings, AdminStats, AdminUser, AttemptRow, AuditEntry, CreateUserResult, DailySource,
   DeleteUserResult, EnrollSampleResult, EvalTables, Health, LoginChallenge, LoginResponse, Me,
-  EnrollRequest, MyAttempt, MyEnrollRequests, OperatorChallenge, Page, SettingKey, TestSeries, VerifyResult,
+  EnrollRequest, MyAttempt, MyEnrollRequests, SampleRequestResult, OperatorChallenge, Page, SettingKey, TestSeries, VerifyResult,
 } from "@/lib/types";
 
 /** Error from the API (status 0 = no connection). `body` keeps extra fields such as next_step. */
@@ -112,7 +112,7 @@ export const api = {
   changePin: (current_pin: string, new_pin: string) => request<{ changed: boolean }>("POST", "/auth/pin/change", { json: { current_pin, new_pin } }),
   myEnrollRequests: () => request<MyEnrollRequests>("GET", "/auth/me/enroll-requests"),
   requestSample: async (audio: Blob) =>
-    request<EnrollRequest>("POST", "/auth/me/enroll-requests/sample", { json: { audio_base64: await blobToBase64(audio) } }),
+    request<SampleRequestResult>("POST", "/auth/me/enroll-requests/sample", { json: { audio_base64: await blobToBase64(audio) } }),
   requestReenroll: () => request<EnrollRequest>("POST", "/auth/me/enroll-requests/reenroll"),
 
   // admin

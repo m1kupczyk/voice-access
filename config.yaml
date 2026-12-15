@@ -275,6 +275,7 @@ auth:                        # policy layer on top of /verify (roles, PIN fallba
   enroll_requests:           # user requests on /konto: add a voice sample (voice session only) or ask for re-enrollment
     expire_hours: 72         # a pending request older than this becomes expired (checked on every request read/write)
     note_max_length: 500     # admin note on approve / reject
+    max_per_day: 3           # requests per user in any 24 h (both kinds); more -> 429. Rejected samples also count as failed voice attempts
     user_history: 5          # latest own requests shown on the account page
     page_default: 50         # GET /admin/enroll-requests
     page_max: 500

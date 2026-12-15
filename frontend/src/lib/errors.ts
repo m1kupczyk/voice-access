@@ -20,6 +20,7 @@ const DETAIL_PL: Record<string, string> = {
   "audio_base64 is not valid base64": "Nieprawidłowe dane nagrania.",
   "network error": "Brak połączenia z serwerem.",
   "voice session required": "Dogranie próbki jest możliwe tylko po zalogowaniu głosem (nie PIN-em).",
+  "too many requests today": "Wykorzystano dzienny limit wniosków. Spróbuj jutro.",
   "a request is already pending": "Masz już oczekujący wniosek. Poczekaj na decyzję administratora.",
   "request is not pending": "Wniosek nie oczekuje już na decyzję (rozpatrzony lub wygasły).",
   "re-enrollment requests are approved by re-enrolling the user at the station": "Wniosek o ponowną rejestrację zatwierdza akcja „Zarejestruj od nowa” przy stanowisku.",
@@ -51,6 +52,7 @@ const STATUS_PL: Record<number, string> = {
   409: "Konflikt danych.",
   410: "Zasób wygasł.",
   413: "Nagranie jest za duże.",
+  429: "Za dużo wniosków. Spróbuj później.",
   422: "Nieprawidłowe dane.",
 };
 

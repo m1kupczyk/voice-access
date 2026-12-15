@@ -23,8 +23,14 @@ export const REQUEST_STATUS_TONE: Record<EnrollRequestStatus, Tone> = {
 
 /** Notes written by the server (src/api/enroll_requests.py); admin notes are shown as typed. */
 const SERVER_NOTES: Record<string, string> = {
-  "automatic: sample did not pass verification": "Odrzucony automatycznie: nagranie nie przeszło weryfikacji głosu.",
+  "automatic: sample not accepted": "Próbka nie została przyjęta.",
   "automatic: superseded by re-enrollment": "Odrzucony automatycznie: głos zarejestrowano ponownie.",
+};
+
+/** Failed check of an automatically rejected sample (admin view only; users never see it). */
+export const SAMPLE_REJECT_PL: Record<string, string> = {
+  speaker: "Mówca poniżej progu",
+  replay_cm: "CM: podejrzenie odtworzenia",
 };
 
 export function requestNote(note: string | null): string | null {

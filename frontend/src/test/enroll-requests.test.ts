@@ -6,7 +6,6 @@ import { count, WNIOSEK } from "@/lib/plural";
 
 describe("enrollment requests", () => {
   it("translates server notes and keeps admin notes", () => {
-    expect(requestNote("automatic: sample did not pass verification")).toMatch(/nie przeszło weryfikacji/);
     expect(requestNote("automatic: superseded by re-enrollment")).toMatch(/ponownie/);
     expect(requestNote("zgłoś się przy stanowisku")).toBe("zgłoś się przy stanowisku");
     expect(requestNote(null)).toBeNull();
@@ -24,5 +23,12 @@ describe("enrollment requests", () => {
     expect(errorMessage(new ApiError(409, "a request is already pending"))).toMatch(/oczekujący wniosek/);
     expect(errorMessage(new ApiError(422, "note longer than 500 characters"))).toBe("Notatka może mieć najwyżej 500 znaków.");
     expect(count(2, WNIOSEK)).toBe("2 wnioski");
+  });
+});
+
+describe("sample rejection", () => {
+  it("shows users one generic message for every check", () => {
+    expect(requestNote("automatic: sample not accepted")).toBe("Próbka nie została przyjęta.");
+    expect(errorMessage(new ApiError(429, "too many requests today"))).toMatch(/limit wniosków/);
   });
 });
