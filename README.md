@@ -186,12 +186,40 @@ suppression or AGC, mono), bitrate from `/health`, format fallbacks webm/ogg opu
 level meter, waveform, timer, cancel; client-side hints (too quiet, clipping, too short) with
 thresholds from `api.quality_hints`, never used in decisions. Light/dark theme (system default).
 
-Screenshots (placeholders, to be added):
+## Zrzuty ekranu
 
-- `docs/screenshots/login.png` - login with challenge digits
-- `docs/screenshots/pin.png` - PIN pad after the voice limit
-- `docs/screenshots/admin_overview.png` - admin overview with charts
-- `docs/screenshots/test_mode.png` - operator test mode result
+Polish UI, account `spk01`, local API at http://127.0.0.1:8000/. No passwords, PINs or e-mail
+addresses are visible.
+
+**User flow**
+
+| | |
+|---|---|
+| ![Login with microphone check](docs/screenshots/01_login_mic_check.png) Login with microphone level check | ![Challenge digits](docs/screenshots/02_challenge_digits.png) Challenge digits with TTL countdown |
+| ![Recording](docs/screenshots/03_challenge_recording.png) Recording: waveform, level meter, timer | ![Verifying](docs/screenshots/04_verifying.png) Verification in progress |
+| ![Account after voice login](docs/screenshots/05_account_voice_login.png) Account: access history, PIN change | ![Access denied](docs/screenshots/06_access_denied.png) Access denied, voice attempts left |
+| ![PIN login](docs/screenshots/07_pin_login.png) PIN pad after the voice limit | ![Failed logins warning](docs/screenshots/09_account_failed_logins.png) Failed logins since the last login |
+
+Same account page in the browser window: [`08_account_failed_logins_browser.png`](docs/screenshots/08_account_failed_logins_browser.png).
+
+**Admin panel**
+
+| | |
+|---|---|
+| ![Dashboard](docs/screenshots/11_admin_dashboard.png) Pulpit: KPIs, attempts per day | ![Attempts](docs/screenshots/10_admin_attempts.png) Próby: Mówca / Cyfry / CM checks |
+
+**Wyniki ewaluacji** (read-only `results/thesis/tables_v3/tables.json`):
+[T1](docs/screenshots/12_eval_results_t1.png),
+[T2a](docs/screenshots/13_eval_t2a.png),
+[T2b](docs/screenshots/14_eval_t2b.png),
+[T2c](docs/screenshots/15_eval_t2c.png),
+[T3a](docs/screenshots/16_eval_t3a.png),
+[T3b](docs/screenshots/17_eval_t3b.png),
+[T4](docs/screenshots/18_eval_t4.png),
+[T5](docs/screenshots/19_eval_t5.png),
+[T6](docs/screenshots/20_eval_t6.png).
+
+![Wyniki ewaluacji, T1](docs/screenshots/12_eval_results_t1.png)
 
 ## Results
 
