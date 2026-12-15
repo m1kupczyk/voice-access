@@ -375,5 +375,5 @@ thesis_tables:               # python -m src.eval.thesis_tables --out results/th
     - {table: T3a, row: genuine, col: accept_combined, label: {en: "Genuine user accepted, own corpus (speaker + digits)", pl: "Akceptacja prawowitego użytkownika, korpus własny (mówca + cyfry)"}}
     - {table: T3a, row: impostor, col: accept_combined, label: {en: "Impostor accepted, own corpus (speaker + digits)", pl: "Akceptacja podszywania się, korpus własny (mówca + cyfry)"}}
     - {table: T5, row: hp_noc0/replay, col: cm_on, label: {en: "Replays accepted by the system, deployed CM on", pl: "Akceptacja odtworzeń przez system, wdrożony CM włączony"}}
-    - {table: T5, row: hp_noc0/genuine, col: cm_on, label: {en: "Genuine user accepted, deployed CM on", pl: "Akceptacja prawowitego użytkownika, wdrożony CM włączony"}}
+    - {table: T6, row: test2/replay_B, col: accepted, label: {en: "Live test 2: replay B accepted by the system", pl: "Test na żywo 2: odtworzenia B zaakceptowane przez system"}}
     - {table: T6, row: test2/genuine, col: accepted, label: {en: "Live test 2: genuine user accepted", pl: "Test na żywo 2: akceptacja prawowitego użytkownika"}}
