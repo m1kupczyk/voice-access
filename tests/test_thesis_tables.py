@@ -5,6 +5,7 @@ from __future__ import annotations
 import copy
 import csv
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -31,11 +32,24 @@ TT = {
     "challenge_cv_run": "results/challenge/cv",
     "challenge_own_run": "results/challenge/own",
     "replay": {"split": "unseen_device", "quoted_run": "results/replay/q",
-               "runs": [{"label": "primary", "run": "results/replay/p", "detectors": ["gmm"]},
-                        {"label": "quoted", "run": "results/replay/q", "detectors": ["gmm"]}]},
-    "system": {"replay_by": "distance", "runs": [{"label": "dep", "run": "results/system/s"}]},
-    "live": [{"label": "t1", "stats": "results/live/t1/stats.json", "blocks": None},
-             {"label": "t2", "stats": "results/live/t2/stats.json", "blocks": ["b1"]}],
+               "runs": [{"label": "primary", "label_pl": "podstawowy", "run": "results/replay/p",
+                         "detectors": ["gmm"]},
+                        {"label": "quoted", "label_pl": "cytowany", "run": "results/replay/q",
+                         "detectors": ["gmm"]},
+                        {"label": "ctrl", "label_pl": "kontrolny", "run": "results/replay/c",
+                         "detectors": ["gmm"]}]},
+    "system": {"replay_by": "distance",
+               "runs": [{"label": "dep", "label_pl": "wdrożony", "run": "results/system/s"}]},
+    "live": [{"label": "t1", "label_pl": "test 1", "stats": "results/live/t1/stats.json",
+              "blocks": None},
+             {"label": "t2", "label_pl": "test 2", "stats": "results/live/t2/stats.json",
+              "blocks": ["wrong_digits", "replay_B"]}],
+    "highlights": [
+        {"table": "T1", "row": "ecapa-tdnn", "col": "eer", "label": {"en": "EER", "pl": "EER"}},
+        {"table": "T3a", "row": "genuine", "col": "accept_combined",
+         "label": {"en": "Genuine accepted", "pl": "Akceptacja prawowitego użytkownika"}},
+        {"table": "T6", "row": "t2/replay_B", "col": "accepted",
+         "label": {"en": "Live replay B accepted", "pl": "Akceptacja odtworzeń B na żywo"}}],
 }
 
 
@@ -118,9 +132,9 @@ def tree(tmp_path: Path) -> tuple[dict[str, Any], Path]:
         "far_frr": {"threshold": 0.46716, "ci_level": 0.95, "ci_method": "clopper_pearson_exact",
                     "definition": "def", "speaker_only": ff, "combined": ff}})
     run_cfg = {"eval": {"rate_ci": {"level": 0.95}}}
-    for run in ("results/replay/p", "results/replay/q", "results/system/s"):
+    for run in ("results/replay/p", "results/replay/q", "results/replay/c", "results/system/s"):
         _write(root, f"{run}/config.yaml", run_cfg)
-    for run in ("results/replay/p", "results/replay/q"):
+    for run in ("results/replay/p", "results/replay/q", "results/replay/c"):
         _write(root, f"{run}/metrics.json", _replay_metrics())
     sc = {k: _rate(1, 4) for k in ("accept_cm_off", "accept_cm_on", "accept_cm_only")}
     _write(root, "results/system/s/metrics.json", {
@@ -132,7 +146,9 @@ def tree(tmp_path: Path) -> tuple[dict[str, Any], Path]:
         {"scenario": "genuine", "n_attempts": 3, "n_accepted": 3},
         {"scenario": "impostor", "n_attempts": 0, "n_accepted": 0}]})
     _write(root, "results/live/t2/stats.json", {"rate_ci_level": 0.95, "blocks": [
-        {"block": "b1", "first_id": 1, "last_id": 5, "excluded_ids": [3], "n_attempts": 4,
+        {"block": "wrong_digits", "first_id": 6, "last_id": 7, "excluded_ids": [], "n_attempts": 2,
+         "accepted": _rate(0, 2), "cm_accepted": _rate(2, 2), "would_pass_without_cm": _rate(0, 2)},
+        {"block": "replay_B", "first_id": 1, "last_id": 5, "excluded_ids": [3], "n_attempts": 4,
          "accepted": _rate(1, 4), "cm_accepted": _rate(2, 4), "would_pass_without_cm": _rate(3, 4)}]})
     cfg = {"thesis_tables": copy.deepcopy(TT), "api": {"replay": {"model_path": "results/replay/p"}}}
     return cfg, root
@@ -168,8 +184,8 @@ def test_tables_values_and_provenance(tree: tuple[dict[str, Any], Path]) -> None
     assert tables["T5"].rows[0][0] == "dep (gmm, deployable)"
     assert tables["T5"].rows[-1][1:3] == ["replay, distance 20", "2"]
     t6 = tables["T6"].rows
-    assert len(t6) == 2 and t6[0][4] == "3/3"
-    assert t6[1][2] == "1-5 excl. 3"
+    assert len(t6) == 3 and t6[0][4] == "3/3"
+    assert t6[2][2] == "1-5 excl. 3"
     md, tex = render_md(tables.values()), render_tex(tables.values())
     assert md.count("Source: ") == 9 and md.count("CI: ") == 9
     assert tex.count(r"\toprule") == 9 and r"\caption{" in tex
@@ -255,3 +271,189 @@ def test_json_matches_md_and_docx(tree: tuple[dict[str, Any], Path], tmp_path: P
     assert en[1]["rows"] == tables[1].rows and en[1]["sources"] == tables[1].sources
     assert pl[1]["header"] == ["Miara", "Wartość"] and pl[1]["rows"][2] == ["Stopa błędów cyfr (%)", "2,56"]
     assert all(t["sources"] and t["ci_method"] for t in pl)
+
+
+# --- tables.json v2: raw values, directions, highlights, Polish labels -----------------------
+
+def _json(tree: tuple[dict[str, Any], Path], tmp_path: Path) -> dict[str, Any]:
+    cfg, root = tree
+    out = tmp_path / "out"
+    write_tables(cfg, root, out)
+    return json.loads((out / "tables.json").read_text(encoding="utf-8"))
+
+
+def _fmt2(x: float, sep: str) -> str:
+    return f"{x:.2f}".replace(".", sep)
+
+
+def test_json_raw_values_match_cells(tree: tuple[dict[str, Any], Path], tmp_path: Path) -> None:
+    doc = _json(tree, tmp_path)
+    assert doc["schema_version"] == 2
+    n_rate = 0
+    for lang, sep, lsep in (("en", ".", ", "), ("pl", ",", "; ")):
+        for t in doc["tables"][lang]:
+            assert [[c["text"] for c in r] for r in t["cells"]] == t["rows"]
+            assert [c["label"] for c in t["columns"]] == t["header"]
+            assert len(t["row_meta"]) == len(t["rows"])
+            for row in t["cells"]:
+                for c in row:
+                    raw = c["raw"]
+                    if c["kind"] == "rate":
+                        n_rate += 1
+                        assert raw["unit"] == "%" and c["unit"] == "%"
+                        assert raw["rate"] == pytest.approx(100 * raw["k"] / raw["n"])
+                        assert c["main"] == _fmt2(raw["rate"], sep)
+                        assert c["sub"] == f"{raw['k']}/{raw['n']}"
+                        assert c["interval"] == (f"[{_fmt2(raw['ci_lo'], sep)}{lsep}"
+                                                 f"{_fmt2(raw['ci_hi'], sep)}]")
+                        assert c["text"] == f"{c['sub']}{lsep}{c['main']} {c['interval']}"
+                    elif c["kind"] == "number" and raw.get("unit") == "%" and "value" in raw:
+                        assert c["main"] == _fmt2(raw["value"], sep)
+                        assert c["text"].startswith(c["main"])
+                    elif c["kind"] == "kn":
+                        assert c["main"] == f"{raw['k']}/{raw['n']}"
+                    if c["kind"] in ("rate", "number", "kn") or c["source"]:
+                        assert c["source"] in t["sources"] and c["key"]
+    assert n_rate > 50
+
+
+def test_json_directions(tree: tuple[dict[str, Any], Path], tmp_path: Path) -> None:
+    doc = _json(tree, tmp_path)
+    for lang in ("en", "pl"):
+        tables = {t["key"]: t for t in doc["tables"][lang]}
+        for t in tables.values():
+            cols = {c["id"]: c for c in t["columns"]}
+            ov = {(o["row"], o["col"]): o["direction"] for o in t["direction_overrides"]}
+            for meta, row in zip(t["row_meta"], t["cells"]):
+                for cid, c in zip(cols, row):
+                    assert c["direction"] in ("higher_better", "lower_better", "neutral")
+                    if c["kind"] in ("text", "count"):
+                        assert c["direction"] == "neutral"
+                    else:
+                        assert c["direction"] == (ov.get((meta["id"], cid)) or meta["direction"]
+                                                  or cols[cid]["direction"] or "neutral")
+
+        def cell(key: str, row: str, col: str, tables: dict[str, Any] = tables) -> dict[str, Any]:
+            t = tables[key]
+            r = [m["id"] for m in t["row_meta"]].index(row)
+            return t["cells"][r][[c["id"] for c in t["columns"]].index(col)]
+
+        assert cell("T1", "ecapa-tdnn", "eer")["direction"] == "lower_better"
+        assert cell("T1", "gmm-ubm", "min_dcf")["direction"] == "lower_better"
+        assert cell("T2b", "eval", "far")["direction"] == "lower_better"
+        assert cell("T2c", "eval/genuine", "accept_combined")["direction"] == "higher_better"
+        assert cell("T3a", "genuine", "accept_combined")["direction"] == "higher_better"
+        assert cell("T3a", "impostor", "accept_combined")["direction"] == "lower_better"
+        assert cell("T3a", "wrong_digits", "accept_digits_only")["direction"] == "lower_better"
+        assert cell("T3a", "replay", "accept_speaker_only")["direction"] == "neutral"
+        assert cell("T3b", "combined", "frr")["direction"] == "lower_better"
+        assert cell("T4", "primary/gmm", "apcer")["direction"] == "lower_better"
+        assert cell("T4", "primary/gmm", "bpcer")["direction"] == "lower_better"
+        assert cell("T5", "dep/genuine", "cm_on")["direction"] == "higher_better"
+        assert cell("T5", "dep/replay", "cm_on")["direction"] == "lower_better"
+        assert cell("T5", "dep/impostor", "cm_only")["direction"] == "higher_better"
+        assert cell("T6", "t2/wrong_digits", "accepted")["direction"] == "lower_better"
+        assert cell("T6", "t2/wrong_digits", "cm_accepted")["direction"] == "higher_better"
+        assert cell("T6", "t1/genuine", "accepted")["direction"] == "higher_better"
+
+
+def test_json_groups_sections_charts(tree: tuple[dict[str, Any], Path], tmp_path: Path) -> None:
+    doc = _json(tree, tmp_path)
+    for lang in ("en", "pl"):
+        tables = {t["key"]: t for t in doc["tables"][lang]}
+        # T4: deployable (api.replay.model_path) and quoted runs are primary, the rest control
+        assert [m["group"] for m in tables["T4"]["row_meta"]] == ["primary", "primary", "control"]
+        secs = doc["sections"][lang]
+        assert [s["id"] for s in secs] == ["sv", "challenge", "replay", "live"]
+        assert [k for s in secs for k in s["tables"]] == list(tables)
+        assert all(s["how_to_read"] and s["title"].endswith("?") for s in secs)
+        assert {g["id"] for g in doc["glossary"][lang]} >= {
+            "eer", "far", "frr", "apcer", "bpcer", "min_dcf", "ci"}
+        for t in tables.values():
+            rows = {m["id"]: i for i, m in enumerate(t["row_meta"])}
+            cols = {c["id"]: j for j, c in enumerate(t["columns"])}
+            for ch in t["charts"]:
+                ids = {s["id"] for s in ch["series"]}
+                for cat in ch["categories"]:
+                    assert set(cat["cells"]) <= ids and cat["cells"]
+                    for ref in cat["cells"].values():
+                        c = t["cells"][rows[ref["row"]]][cols[ref["col"]]]
+                        assert c["kind"] in ("rate", "number") and c["raw"]["unit"] == "%"
+        assert {t["key"] for t in tables.values() if t["charts"]} == {"T1", "T2c", "T3a", "T5",
+                                                                      "T6"}
+        t5 = tables["T5"]["charts"][0]
+        assert [s["id"] for s in t5["series"]] == ["cm_off", "dep:cm_on"]
+
+
+def test_json_highlights_reference_cells(tree: tuple[dict[str, Any], Path],
+                                         tmp_path: Path) -> None:
+    doc = _json(tree, tmp_path)
+    cfg, _ = tree
+    for lang in ("en", "pl"):
+        tables = {t["key"]: t for t in doc["tables"][lang]}
+        gloss = {g["id"] for g in doc["glossary"][lang]}
+        hs = doc["highlights"][lang]
+        assert len(hs) == len(cfg["thesis_tables"]["highlights"])
+        for h, ref in zip(hs, cfg["thesis_tables"]["highlights"]):
+            t = tables[ref["table"]]
+            r = [m["id"] for m in t["row_meta"]].index(ref["row"])
+            c = [c["id"] for c in t["columns"]].index(ref["col"])
+            assert h["cell"] == t["cells"][r][c]
+            assert h["label"] == ref["label"][lang] and h["measure"] in gloss
+            assert h["source"] in t["sources"] and h["key"]
+
+
+def test_highlight_bad_reference_fails(tree: tuple[dict[str, Any], Path], tmp_path: Path) -> None:
+    cfg, root = tree
+    cfg["thesis_tables"]["highlights"].append(
+        {"table": "T3a", "row": "nobody", "col": "accept_combined", "label": {"en": "x", "pl": "x"}})
+    with pytest.raises(ValueError, match="T3a has no cell"):
+        write_tables(cfg, root, tmp_path / "out")
+    cfg["thesis_tables"]["highlights"][-1] = {"table": "T3a", "row": "genuine", "col": "scenario",
+                                              "label": {"en": "x", "pl": "x"}}
+    with pytest.raises(ValueError, match="is not a value"):
+        write_tables(cfg, root, tmp_path / "out2")
+
+
+def test_missing_label_pl_fails(tree: tuple[dict[str, Any], Path]) -> None:
+    cfg, root = tree
+    del cfg["thesis_tables"]["live"][0]["label_pl"]
+    build_tables(cfg, root)  # English output does not need it
+    with pytest.raises(ValueError, match="has no label_pl"):
+        build_tables(cfg, root, "pl")
+
+
+# English words / stored identifiers that must not leak into the Polish texts.
+_EN_WORDS = re.compile(
+    r"\b(genuine|impostor|replay|wrong_digits|speaker_only|combined|excl|deployable|quoted|"
+    r"selected|accepted|bona fide|split_mode|n_speakers|unseen_device|speaker_disjoint|"
+    r"single_speaker|clopper_pearson_exact|exact|distance|primary|control|highpass|"
+    r"speech_aligned|nonspeech|shortcut|Note|Source|Scenario|Decision|Variant|Detector|"
+    r"Flags|test\d|rate_ci_level|far_frr|countermeasure)\b", re.IGNORECASE)
+_PATH_OR_KEY = re.compile(r"\S*/\S*|\b[a-z_]+(?:\.[a-z_0-9]+)+\b")
+_SNAKE = re.compile(r"\b[a-z]+_[a-z0-9_]+\b")
+_SNAKE_OK = {"p_target", "c_miss", "c_fa"}
+
+
+def _pl_texts(doc: dict[str, Any]) -> list[str]:
+    out: list[str] = []
+    for t in doc["tables"]["pl"]:
+        out += [t["caption"], t["ci_method"], *t["header"], *t["notes"]]
+        out += [c for r in t["rows"] for c in r]
+        for ch in t["charts"]:
+            out += [ch["title"], *(s["label"] for s in ch["series"]),
+                    *(c["label"] for c in ch["categories"])]
+    for s in doc["sections"]["pl"]:
+        out += [s["title"], s["intro"], *s["how_to_read"]]
+    out += [f"{g['term']} {g['definition']}" for g in doc["glossary"]["pl"]]
+    out += [h["label"] for h in doc["highlights"]["pl"]]
+    return out
+
+
+def test_json_polish_has_no_english(tree: tuple[dict[str, Any], Path], tmp_path: Path) -> None:
+    doc = _json(tree, tmp_path)
+    for text in _pl_texts(doc):
+        plain = _PATH_OR_KEY.sub(" ", text)
+        assert not _EN_WORDS.search(plain), text
+        assert set(_SNAKE.findall(plain)) <= _SNAKE_OK, text
+    assert "Odtworzenie nagrania B" in [c for t in doc["tables"]["pl"] for r in t["rows"] for c in r]

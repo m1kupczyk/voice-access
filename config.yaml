@@ -351,22 +351,29 @@ thesis_tables:               # python -m src.eval.thesis_tables --out results/th
     quoted_run: results/replay/own_spk01_ctrl_hp_speech_aligned_seed1234   # quoted in PLAN.md
     # deployable run = api.replay.model_path
     runs:                    # rows in this order; detectors that must be present in each run
-      - {label: primary, run: results/replay/own_spk01_primary_seed1234, detectors: [gmm, svm]}
-      - {label: highpass, run: results/replay/own_spk01_ctrl_highpass_seed1234, detectors: [gmm, svm]}
-      - {label: speech_aligned, run: results/replay/own_spk01_ctrl_speech_aligned_seed1234, detectors: [gmm, svm]}
-      - {label: hp_speech_aligned, run: results/replay/own_spk01_ctrl_hp_speech_aligned_seed1234, detectors: [gmm, svm, shortcut]}
-      - {label: hp_noc0, run: results/replay/own_spk01_ctrl_hp_noc0_seed1234, detectors: [gmm, svm]}
-      - {label: hp_speech_aligned_noc0, run: results/replay/own_spk01_ctrl_hp_speech_aligned_noc0_seed1234, detectors: [gmm, svm]}
-      - {label: shortcut, run: results/replay/own_spk01_ctrl_shortcut_seed1234, detectors: [shortcut]}
-      - {label: nonspeech, run: results/replay/own_spk01_ctrl_nonspeech_seed1234, detectors: [gmm, svm, shortcut]}
+      - {label: primary, label_pl: podstawowy, run: results/replay/own_spk01_primary_seed1234, detectors: [gmm, svm]}
+      - {label: highpass, label_pl: górnoprzepustowy, run: results/replay/own_spk01_ctrl_highpass_seed1234, detectors: [gmm, svm]}
+      - {label: speech_aligned, label_pl: tylko mowa (wyrównany wycinek), run: results/replay/own_spk01_ctrl_speech_aligned_seed1234, detectors: [gmm, svm]}
+      - {label: hp_speech_aligned, label_pl: górnoprzepustowy + tylko mowa, run: results/replay/own_spk01_ctrl_hp_speech_aligned_seed1234, detectors: [gmm, svm, shortcut]}
+      - {label: hp_noc0, label_pl: górnoprzepustowy bez c0, run: results/replay/own_spk01_ctrl_hp_noc0_seed1234, detectors: [gmm, svm]}
+      - {label: hp_speech_aligned_noc0, label_pl: górnoprzepustowy + tylko mowa bez c0, run: results/replay/own_spk01_ctrl_hp_speech_aligned_noc0_seed1234, detectors: [gmm, svm]}
+      - {label: shortcut, label_pl: pełne nagrania (kontrola trywialna), run: results/replay/own_spk01_ctrl_shortcut_seed1234, detectors: [shortcut]}
+      - {label: nonspeech, label_pl: tylko poza mową, run: results/replay/own_spk01_ctrl_nonspeech_seed1234, detectors: [gmm, svm, shortcut]}
   system:
     replay_by: distance
     runs:
-      - {label: primary, run: results/system/own_spk01_cm_primary_seed1234}
-      - {label: hp_speech_aligned, run: results/system/own_spk01_cm_hp_speech_aligned_seed1234}
-      - {label: hp_noc0, run: results/system/own_spk01_cm_hp_noc0_seed1234}
+      - {label: primary, label_pl: podstawowy, run: results/system/own_spk01_cm_primary_seed1234}
+      - {label: hp_speech_aligned, label_pl: górnoprzepustowy + tylko mowa, run: results/system/own_spk01_cm_hp_speech_aligned_seed1234}
+      - {label: hp_noc0, label_pl: górnoprzepustowy bez c0, run: results/system/own_spk01_cm_hp_noc0_seed1234}
   live:                      # blocks: null = per-scenario rows (no blocks stored); else these blocks
-    - {label: test1, stats: results/live/test1/stats.json, blocks: null}
-    - {label: test2, stats: results/live/test2/stats.json, blocks: [genuine, wrong_digits, replay_A, replay_B]}
-    - {label: test2 excl33, stats: results/live/test2/excl33/stats.json, blocks: [replay_B]}
-    - {label: test2 excl41, stats: results/live/test2/excl41/stats.json, blocks: [replay_B]}
+    - {label: test1, label_pl: test 1, stats: results/live/test1/stats.json, blocks: null}
+    - {label: test2, label_pl: test 2, stats: results/live/test2/stats.json, blocks: [genuine, wrong_digits, replay_A, replay_B]}
+    - {label: test2 excl33, label_pl: test 2 bez 33, stats: results/live/test2/excl33/stats.json, blocks: [replay_B]}
+    - {label: test2 excl41, label_pl: test 2 bez 41, stats: results/live/test2/excl41/stats.json, blocks: [replay_B]}
+  highlights:                # admin page cards: references (table, row id, column id), never numbers
+    - {table: T1, row: ecapa-tdnn, col: eer, label: {en: "ECAPA-TDNN EER, VoxCeleb1-O", pl: "EER ECAPA-TDNN, VoxCeleb1-O"}}
+    - {table: T3a, row: genuine, col: accept_combined, label: {en: "Genuine user accepted, own corpus (speaker + digits)", pl: "Akceptacja prawowitego użytkownika, korpus własny (mówca + cyfry)"}}
+    - {table: T3a, row: impostor, col: accept_combined, label: {en: "Impostor accepted, own corpus (speaker + digits)", pl: "Akceptacja podszywania się, korpus własny (mówca + cyfry)"}}
+    - {table: T5, row: hp_noc0/replay, col: cm_on, label: {en: "Replays accepted by the system, deployed CM on", pl: "Akceptacja odtworzeń przez system, wdrożony CM włączony"}}
+    - {table: T5, row: hp_noc0/genuine, col: cm_on, label: {en: "Genuine user accepted, deployed CM on", pl: "Akceptacja prawowitego użytkownika, wdrożony CM włączony"}}
+    - {table: T6, row: test2/genuine, col: accepted, label: {en: "Live test 2: genuine user accepted", pl: "Test na żywo 2: akceptacja prawowitego użytkownika"}}
