@@ -8,7 +8,8 @@ Voice-biometric access control prototype, built for an engineering thesis.
   matched against the challenge.
 - **Replay countermeasure:** LFCC features with a GMM pair and an SVM, evaluated on an own
   replay corpus with confound controls.
-- **Prototype:** FastAPI + SQLite service (enroll, challenge, verify) with a browser UI.
+- **Prototype:** FastAPI + SQLite service (enroll, challenge, verify) with a browser UI; voice
+  login with PIN fallback, lockout and an admin API.
 - **Evaluation:** FAR/FRR/EER, minDCF, DET/ROC curves, dev-to-eval threshold transfer and
   confidence intervals.
 
@@ -109,6 +110,117 @@ The exact settings of every run are in its `config.yaml` copy (see below). The o
 the results table use the same `--set` keys (`highpass_hz`, `align_crop`, `features.lfcc.drop_c0`).
 Tests: `pytest -q`; lint: `ruff check src tests`.
 
+## API
+
+`python -m src.api.main` serves http://127.0.0.1:8000/. Audio is the raw request body, decoded in
+memory. Create the first admin once (password via `getpass`):
+
+```bash
+python -m src.api.admin create-admin --name <name>
+```
+
+Sessions are HttpOnly, SameSite=Strict cookies (`auth.session`); every state-changing `/auth/*`
+and `/admin/*` request (and admin-only `/enroll`, `DELETE /users/{id}`, `/challenge`, `/verify`) must send the header
+`X-Voice-Access: 1` (`auth.csrf_header`). Errors are generic; login responses carry no scores.
+
+| Endpoint | Access | Purpose |
+|---|---|---|
+| `GET /health` | public | models, threshold, CM status |
+| `GET /challenge`, `POST /verify` | admin + CSRF | operator console / live tests only (scores; unchanged decision) |
+| `POST /auth/voice/start` `{login}` | public | login challenge if the account is active |
+| `POST /auth/voice/verify?nonce=` (audio body) | public | verify; accept -> session, reject -> counter; `next_step`, `attempts_remaining` (no scores) |
+| `POST /auth/pin` `{login, pin}` | public | PIN fallback, only after `voice_max_attempts` voice rejections |
+| `POST /auth/logout`, `GET /auth/me`, `GET /auth/me/attempts`, `POST /auth/pin/change` | user session | session (with failed logins since the last login), own login history (no scores), PIN change (needs current PIN) |
+| `POST /admin/login`, `/admin/logout`, `GET /admin/me` | admin | admin session |
+| `GET/POST /admin/users` (`{name, pin, audio_base64}`) | admin | list; create + enroll + set PIN |
+| `POST /admin/users/{id}/unlock`, `/reset-pin`; `DELETE /admin/users/{id}` | admin | unlock, new PIN, delete (cascade warning) |
+| `GET /admin/attempts`, `/admin/stats`, `/admin/audit` | admin | voice + PIN log (filters, `source=pre_migration`, paging), live stats (`daily_source=login\|operator\|all`), audit |
+| `GET /admin/test-series?user_id=&since=`, `GET /admin/eval-tables` | admin | test-mode series counter (`auth.test_series.targets`); stored thesis tables (`api.eval_tables_json`, read-only) |
+| `GET/PUT /admin/settings` | admin | lockout / session / PIN-length policy; thresholds read-only |
+| `POST /enroll`, `DELETE /users/{id}`, `GET /stats`, `/stats.csv` | admin | legacy enrollment, deletion, live statistics |
+
+Lockout: `voice_max_attempts` rejected voice attempts -> PIN required; `pin_max_attempts` wrong
+PINs -> locked for `lock_minutes` (0 = until admin unlock). Expired challenges do not count.
+Defaults and allowed ranges: `auth.settings` in `config.yaml`. Design and security notes
+(the PIN is the weakest factor): `PLAN.md`, section 8.
+
+## Frontend
+
+`frontend/` is a React + Vite + TypeScript (strict) single-page app: Tailwind CSS, shadcn/ui
+components (copied into `src/components/ui`), lucide-react, Recharts, TanStack Query, React Router.
+No CDN or remote fonts, so it works offline. Requires Node.js and npm.
+
+```bash
+cd frontend
+npm ci              # exact versions from package-lock.json
+npm run build       # -> frontend/dist (gitignored)
+```
+
+`python -m src.api.main` then serves the app at http://127.0.0.1:8000/ (`api.frontend_dist`;
+client-side routes fall back to `index.html`, API routes are unchanged). Without a build, `/` shows
+how to build it. Dev mode with hot reload (Vite proxies the API to 127.0.0.1:8000):
+
+```bash
+cd frontend
+npm run dev         # http://localhost:5173/
+```
+
+Checks: `npm run typecheck`, `npm run lint`, `npm test` (vitest), `npm run build`.
+
+| Page | Path | Purpose |
+|---|---|---|
+| Login | `/` | microphone check; login -> challenge digits with TTL countdown -> recording -> "Dostęp przyznany / odmówiony" with attempts left; PIN pad after the voice limit; lock screen with countdown or "skontaktuj się z administratorem" |
+| Account | `/konto` | failed logins since the last login, own access history (no scores), PIN change, logout |
+| Admin login | `/panel/login` | admin login + password |
+| Pulpit | `/panel` | KPIs (`k/n (za mało prób)` below `auth.rate_min_n`), attempts per day by outcome (source switch), speaker and CM score histograms with thresholds |
+| Użytkownicy | `/panel/uzytkownicy` | status, missing-PIN warning, unlock, reset / set PIN, delete (cascade warning) |
+| Nowy użytkownik | `/panel/uzytkownicy/nowy` | enrollment wizard: name, free speech, PIN, confirm |
+| Próby | `/panel/proby` | voice + PIN attempts, checks Mówca / Cyfry / CM, source incl. "Sprzed migracji", filters, paging, CSV export |
+| Wyniki ewaluacji | `/panel/wyniki` | thesis tables from `api.eval_tables_json` (`tables.json`), with sources; read-only |
+| Ustawienia | `/panel/ustawienia` | lockout / session / PIN-length limits; biometric thresholds read-only |
+| Dziennik zmian | `/panel/dziennik` | audit log (values as `key: value`) |
+| Tryb testowy | `/panel/test` | operator console (`/challenge` + `/verify`, scenario label, the three checks with scores, series counter vs `auth.test_series.targets`); live tests run here |
+
+All pages share one recorder: same `getUserMedia` constraints (no echo cancellation, noise
+suppression or AGC, mono), bitrate from `/health`, format fallbacks webm/ogg opus, mp4, webm; live
+level meter, waveform, timer, cancel; client-side hints (too quiet, clipping, too short) with
+thresholds from `api.quality_hints`, never used in decisions. Light/dark theme (system default).
+
+## Zrzuty ekranu
+
+Polish UI, account `spk01`, local API at http://127.0.0.1:8000/. No passwords, PINs or e-mail
+addresses are visible.
+
+**User flow**
+
+| | |
+|---|---|
+| ![Login with microphone check](docs/screenshots/01_login_mic_check.png) Login with microphone level check | ![Challenge digits](docs/screenshots/02_challenge_digits.png) Challenge digits with TTL countdown |
+| ![Recording](docs/screenshots/03_challenge_recording.png) Recording: waveform, level meter, timer | ![Verifying](docs/screenshots/04_verifying.png) Verification in progress |
+| ![Account after voice login](docs/screenshots/05_account_voice_login.png) Account: access history, PIN change | ![Access denied](docs/screenshots/06_access_denied.png) Access denied, voice attempts left |
+| ![PIN login](docs/screenshots/07_pin_login.png) PIN pad after the voice limit | ![Failed logins warning](docs/screenshots/09_account_failed_logins.png) Failed logins since the last login |
+
+Same account page in the browser window: [`08_account_failed_logins_browser.png`](docs/screenshots/08_account_failed_logins_browser.png).
+
+**Admin panel**
+
+| | |
+|---|---|
+| ![Dashboard](docs/screenshots/11_admin_dashboard.png) Pulpit: KPIs, attempts per day | ![Attempts](docs/screenshots/10_admin_attempts.png) Próby: Mówca / Cyfry / CM checks |
+
+**Wyniki ewaluacji** (read-only `results/thesis/tables_v3/tables.json`):
+[T1](docs/screenshots/12_eval_results_t1.png),
+[T2a](docs/screenshots/13_eval_t2a.png),
+[T2b](docs/screenshots/14_eval_t2b.png),
+[T2c](docs/screenshots/15_eval_t2c.png),
+[T3a](docs/screenshots/16_eval_t3a.png),
+[T3b](docs/screenshots/17_eval_t3b.png),
+[T4](docs/screenshots/18_eval_t4.png),
+[T5](docs/screenshots/19_eval_t5.png),
+[T6](docs/screenshots/20_eval_t6.png).
+
+![Wyniki ewaluacji, T1](docs/screenshots/12_eval_results_t1.png)
+
 ## Results
 
 Metric values are not repeated here; they are in the files below and quoted with their paths in
@@ -128,7 +240,7 @@ Metric values are not repeated here; they are in the files below and quoted with
 | System-level acceptance (genuine / impostor / replay), CM off vs on | `results/system/own_spk01_cm_primary_seed1234`, `results/system/own_spk01_cm_hp_speech_aligned_seed1234`, `results/system/own_spk01_cm_hp_noc0_seed1234` |
 | Live test 1 (API, no CM) | `results/live/test1` |
 | Live test 2 (API, deployable CM), with invalid-attempt exclusion variants | `results/live/test2`, `results/live/test2/excl33`, `results/live/test2/excl41` |
-| Thesis tables T1-T6 generated from the results above: `tables.md`, `tables.tex` (booktabs), `tables.docx` (Word, Polish captions, decimal comma) | `results/thesis/tables_v2` (`python -m src.eval.thesis_tables --out results/thesis/<run_id>/`) |
+| Thesis tables T1-T6 generated from the results above: `tables.md`, `tables.tex` (booktabs), `tables.docx` (Word, Polish captions, decimal comma), `tables.json` (admin page "Wyniki ewaluacji") | `results/thesis/tables_v3` (md and tex identical to `tables_v2`; `python -m src.eval.thesis_tables --out results/thesis/<run_id>/`) |
 
 ### Reproducibility
 
@@ -148,6 +260,7 @@ Recorded commits, checked against the published `main` history:
 | `live/test2` (all three `stats.json`) | `689d0a6` | yes |
 | `challenge/cv_full_ci_seed1234` | `07da11a` | yes |
 | `thesis/tables_v2` | `368d55f` | yes |
+| `thesis/tables_v3` | `269d8dd` | no (branch `feature/auth-ui`) |
 | `gmm/gmm_seed1..5` | `9378e65` | no |
 | `ecapa/full_seed1234` | `e5b71b8` | no |
 | `eval/sv_report` | `49a9fe7` | no |
@@ -163,6 +276,8 @@ not available on GitHub. For those runs the saved `config.yaml` copy is the refe
 - The API stores **embeddings only**: SQLite (`api.db_path`, `data/api/voice_access.db`) holds users,
   embedding vectors, challenges and attempt scores/decisions. Uploaded audio is decoded in memory and
   never written to disk (tested in `tests/test_api.py`).
+- PINs and admin passwords are stored only as argon2id hashes and session tokens only as SHA-256
+  digests; none of them is logged (tested in `tests/test_auth.py`).
 - Raw audio is never committed. `.gitignore` excludes `*.wav`, `*.flac`, `*.m4a`, `*.mp3`, `/data/`,
   `*.db`, `pretrained_models/` and `.venv/`.
 - Own speakers are pseudonymized (`spkNN`); the name-to-ID key sheet and consent forms are kept offline.

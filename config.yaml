@@ -212,6 +212,14 @@ api:
   ffmpeg_bin: ffmpeg                        # decodes browser formats (webm/opus, mp4) via pipes
   ffmpeg_timeout_seconds: 30
   audio_bits_per_second: 128000            # browser MediaRecorder bitrate (served via /health)
+  quality_hints:                            # browser-side recording hints (served via /health); never used in any decision
+    min_rms_dbfs: -45.0                     # RMS level below this -> "too quiet"
+    clip_level: 0.99                        # |sample| at or above this counts as clipped
+    max_clip_fraction: 0.001                # more clipped samples than this fraction -> "clipping"
+    min_seconds_challenge: 1.5              # digit-challenge recording shorter than this -> "too short"
+    min_seconds_enroll: 20.0                # free-speech enrollment shorter than this -> "too short"
+  frontend_dist: frontend/dist              # built SPA served at / if present (npm run build in frontend/)
+  eval_tables_json: results/thesis/tables_v3/tables.json   # admin page "Wyniki ewaluacji": shown as stored, never recomputed
   scenarios: [genuine, wrong_digits, impostor, replay]   # /verify labels for live stats only, never used in the decision
   default_scenario: genuine
   replay:                                   # stage 5 countermeasure hook
@@ -220,6 +228,49 @@ api:
     split: unseen_device                    # unseen_device | speaker_disjoint: dev-fold model served
     detector: gmm                           # gmm | svm
     threshold: null                         # null = dev threshold from metrics.json; CM score >= threshold -> bona fide
+
+auth:                        # policy layer on top of /verify (roles, PIN fallback, lockout, admin API)
+  password_hash:             # argon2id via argon2-cffi PasswordHasher; used for PINs and admin passwords
+    time_cost: 3
+    memory_cost_kib: 65536
+    parallelism: 4
+    hash_len: 32
+    salt_len: 16
+  pin:                       # checked when a PIN is set or changed; lengths are admin settings below
+    reject_repeated: true    # one digit repeated (0000, 111111)
+    reject_sequential: true  # ascending or descending run (1234, 98765)
+    rejected: ["1212", "1122", "1313", "1004", "2000", "2001", "2580", "0852", "6969", "4545",
+               "5683", "1379", "123123", "121212", "112233", "520520"]
+  admin:
+    password_min_length: 12
+    max_attempts: 5          # failed admin logins before a temporary lock
+    lock_minutes: 15
+  session:
+    token_bytes: 32          # secrets.token_urlsafe entropy; only the SHA-256 of the token is stored
+    user_cookie: va_session
+    admin_cookie: va_admin_session
+    cookie_secure: false     # true behind HTTPS; false on http://127.0.0.1
+    cookie_path: /
+  csrf_header: X-Voice-Access   # must be present (non-empty) on state-changing auth/admin requests
+  admin_create_max_body_bytes: 14680064   # JSON body of POST /admin/users (base64 audio, 4/3 of api.max_upload_bytes + margin)
+  attempts_page_default: 50
+  attempts_page_max: 500
+  audit_page_default: 50
+  audit_page_max: 500
+  stats_histogram_bins: 20
+  stats_days_default: 14     # GET /admin/stats daily attempt counts (admin dashboard chart)
+  stats_days_max: 90
+  rate_min_n: 10             # admin KPI rates with fewer attempts are shown as "k/n (za mało prób)"; display only
+  daily_sources: [login, operator, all]   # GET /admin/stats?daily_source= (chart switch); first = default (API and panel)
+  test_series:               # "Tryb testowy" progress counter (operator attempts with a score, per scenario)
+    targets: {genuine: 20, wrong_digits: 5, impostor: 0, replay: 15}   # RECORDING_PROTOCOL.md, live test 2 (replay = A 5 + B 10); 0 = no target
+  settings:                  # admin-editable (settings table, GET/PUT /admin/settings): default, allowed [min, max]
+    voice_max_attempts: {default: 3, min: 1, max: 10}
+    pin_max_attempts: {default: 3, min: 1, max: 10}
+    lock_minutes: {default: 15, min: 0, max: 10080}   # 0 = locked until admin unlock
+    session_ttl_minutes: {default: 30, min: 1, max: 1440}
+    pin_length_min: {default: 4, min: 4, max: 12}
+    pin_length_max: {default: 8, min: 4, max: 12}
 
 eval:
   min_dcf:                   # detection cost function; reported value is normalized

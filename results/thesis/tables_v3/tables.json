@@ -1,0 +1,1494 @@
+{
+  "experiment": "thesis_tables",
+  "git_commit": "269d8dd0d9ea4690b5993ad611c1fd5d67e2e470",
+  "git_dirty": false,
+  "default_language": "pl",
+  "tables": {
+    "en": [
+      {
+        "key": "T1",
+        "caption": "Speaker verification on VoxCeleb1-O (cleaned): GMM-UBM (mean ± sd over seeds) vs ECAPA-TDNN (single run). EER in %, normalized minDCF (p_target=0.01, c_miss=1.0, c_fa=1.0).",
+        "header": [
+          "System",
+          "Runs",
+          "EER (%)",
+          "95% CI of EER (%)",
+          "minDCF",
+          "Trials"
+        ],
+        "rows": [
+          [
+            "GMM-UBM",
+            "5",
+            "14.81 ± 0.15",
+            "[12.89, 16.48]",
+            "0.9373 ± 0.0041",
+            "37611"
+          ],
+          [
+            "ECAPA-TDNN",
+            "1",
+            "0.90",
+            "[0.65, 1.14]",
+            "0.1104",
+            "37611"
+          ]
+        ],
+        "align": "lrrrrr",
+        "sources": [
+          "results/eval/sv_report/sv_runs.csv",
+          "results/eval/sv_report/sv_summary.csv",
+          "results/eval/sv_report/report.json",
+          "results/gmm/gmm_seed1/metrics.json",
+          "results/gmm/gmm_seed2/metrics.json",
+          "results/gmm/gmm_seed3/metrics.json",
+          "results/gmm/gmm_seed4/metrics.json",
+          "results/gmm/gmm_seed5/metrics.json",
+          "results/ecapa/full_seed1234/metrics.json"
+        ],
+        "ci_method": "speaker-level percentile bootstrap, 1000 resamples of enrollment speakers, seed 1234; for GMM-UBM the CI of the run-mean EER under shared resamples. sd: sample std (ddof=1) over seeds.",
+        "notes": []
+      },
+      {
+        "key": "T2a",
+        "caption": "Common Voice SW digit challenge: ASR and short-utterance ECAPA EER (split_mode=speaker_disjoint, 62 speakers (47 excluded, too few digits), Whisper small (pl), digit strings of length 4).",
+        "header": [
+          "Metric",
+          "Value"
+        ],
+        "rows": [
+          [
+            "ASR utterances",
+            "310"
+          ],
+          [
+            "Digit-string accuracy (%)",
+            "96.13"
+          ],
+          [
+            "Digit error rate (%)",
+            "1.29"
+          ],
+          [
+            "ASR latency mean / median / p95 (s)",
+            "1.52 / 1.50 / 1.94"
+          ],
+          [
+            "ECAPA latency mean (s)",
+            "0.08"
+          ],
+          [
+            "Mean test audio (s)",
+            "4.34"
+          ],
+          [
+            "ECAPA EER, all speakers (%)",
+            "1.34 [0.72, 2.38]"
+          ],
+          [
+            "Target / non-target trials",
+            "310 / 18910"
+          ]
+        ],
+        "align": "lr",
+        "sources": [
+          "results/challenge/cv_full_ci_seed1234/metrics.json"
+        ],
+        "ci_method": "EER: 95% speaker-level bootstrap (enrollment speakers as clusters).",
+        "notes": []
+      },
+      {
+        "key": "T2b",
+        "caption": "Common Voice SW: speaker threshold selected on dev (method eer, threshold 0.467) and applied on the speaker-disjoint eval split; speaker check only, FAR and FRR as k/n, rate (%) and CI (%).",
+        "header": [
+          "Split",
+          "Trials",
+          "FAR",
+          "FRR",
+          "EER (%)"
+        ],
+        "rows": [
+          [
+            "dev",
+            "4805",
+            "70/4650, 1.51 [1.18, 1.90]",
+            "2/155, 1.29 [0.16, 4.58]",
+            "1.40"
+          ],
+          [
+            "eval",
+            "4805",
+            "50/4650, 1.08 [0.80, 1.42]",
+            "2/155, 1.29 [0.16, 4.58]",
+            "1.29"
+          ]
+        ],
+        "align": "lrllr",
+        "sources": [
+          "results/challenge/cv_full_ci_seed1234/metrics.json"
+        ],
+        "ci_method": "FAR/FRR: clopper_pearson_exact, 95% (far_frr_<split>.speaker_only); EER: no CI per split.",
+        "notes": []
+      },
+      {
+        "key": "T2c",
+        "caption": "Common Voice SW attack scenarios: acceptance by speaker check only, digit check only and the combined decision, at the dev-selected threshold; k/n, rate (%) and CI (%).",
+        "header": [
+          "Scenario",
+          "Split",
+          "n",
+          "Speaker only",
+          "Digits only",
+          "Combined"
+        ],
+        "rows": [
+          [
+            "genuine",
+            "dev",
+            "155",
+            "153/155, 98.71 [95.42, 99.84]",
+            "151/155, 97.42 [93.52, 99.29]",
+            "149/155, 96.13 [91.77, 98.57]"
+          ],
+          [
+            "impostor",
+            "dev",
+            "4650",
+            "70/4650, 1.51 [1.18, 1.90]",
+            "4530/4650, 97.42 [96.92, 97.86]",
+            "68/4650, 1.46 [1.14, 1.85]"
+          ],
+          [
+            "wrong_digits",
+            "dev",
+            "155",
+            "153/155, 98.71 [95.42, 99.84]",
+            "0/155, 0.00 [0.00, 2.35]",
+            "0/155, 0.00 [0.00, 2.35]"
+          ],
+          [
+            "replay",
+            "dev",
+            "155",
+            "153/155, 98.71 [95.42, 99.84]",
+            "0/155, 0.00 [0.00, 2.35]",
+            "0/155, 0.00 [0.00, 2.35]"
+          ],
+          [
+            "genuine",
+            "eval",
+            "155",
+            "153/155, 98.71 [95.42, 99.84]",
+            "147/155, 94.84 [90.08, 97.75]",
+            "147/155, 94.84 [90.08, 97.75]"
+          ],
+          [
+            "impostor",
+            "eval",
+            "4650",
+            "50/4650, 1.08 [0.80, 1.42]",
+            "4410/4650, 94.84 [94.16, 95.46]",
+            "49/4650, 1.05 [0.78, 1.39]"
+          ],
+          [
+            "wrong_digits",
+            "eval",
+            "155",
+            "153/155, 98.71 [95.42, 99.84]",
+            "0/155, 0.00 [0.00, 2.35]",
+            "0/155, 0.00 [0.00, 2.35]"
+          ],
+          [
+            "replay",
+            "eval",
+            "155",
+            "153/155, 98.71 [95.42, 99.84]",
+            "0/155, 0.00 [0.00, 2.35]",
+            "0/155, 0.00 [0.00, 2.35]"
+          ]
+        ],
+        "align": "llrlll",
+        "sources": [
+          "results/challenge/cv_full_ci_seed1234/metrics.json"
+        ],
+        "ci_method": "clopper_pearson_exact, 95%.",
+        "notes": []
+      },
+      {
+        "key": "T3a",
+        "caption": "Own corpus (spk01), digit challenge, scenarios: accepted k/n, rate (%) and CI (%) (split_mode=single_speaker, n_speakers=1, 20 Common Voice impostor speakers, speaker threshold 0.467 transferred from results/challenge/cv_full_seed1234/metrics.json). ASR digit-string accuracy 96.67%, ECAPA EER 0.00% (30 target / 100 non-target).",
+        "header": [
+          "Scenario",
+          "n",
+          "Speaker only",
+          "Digits only",
+          "Combined"
+        ],
+        "rows": [
+          [
+            "genuine",
+            "30",
+            "30/30, 100.00 [88.43, 100.00]",
+            "29/30, 96.67 [82.78, 99.92]",
+            "29/30, 96.67 [82.78, 99.92]"
+          ],
+          [
+            "impostor",
+            "100",
+            "0/100, 0.00 [0.00, 3.62]",
+            "96/100, 96.00 [90.07, 98.90]",
+            "0/100, 0.00 [0.00, 3.62]"
+          ],
+          [
+            "wrong_digits",
+            "30",
+            "30/30, 100.00 [88.43, 100.00]",
+            "0/30, 0.00 [0.00, 11.57]",
+            "0/30, 0.00 [0.00, 11.57]"
+          ],
+          [
+            "replay",
+            "30",
+            "30/30, 100.00 [88.43, 100.00]",
+            "0/30, 0.00 [0.00, 11.57]",
+            "0/30, 0.00 [0.00, 11.57]"
+          ]
+        ],
+        "align": "lrlll",
+        "sources": [
+          "results/challenge/own_spk01_seed1234/metrics.json"
+        ],
+        "ci_method": "clopper_pearson_exact, 95%.",
+        "notes": [
+          "One speaker: no population-level claim; the speaker-bootstrap EER CI is degenerate (single cluster) and not shown."
+        ]
+      },
+      {
+        "key": "T3b",
+        "caption": "Own corpus (spk01): FAR and FRR at the transferred threshold 0.467 (far: impostor scenario accepted; frr: genuine rejected); k/n, rate (%) and CI (%).",
+        "header": [
+          "Decision",
+          "FAR",
+          "FRR"
+        ],
+        "rows": [
+          [
+            "speaker_only",
+            "0/100, 0.00 [0.00, 3.62]",
+            "0/30, 0.00 [0.00, 11.57]"
+          ],
+          [
+            "combined",
+            "0/100, 0.00 [0.00, 3.62]",
+            "1/30, 3.33 [0.08, 17.22]"
+          ]
+        ],
+        "align": "lll",
+        "sources": [
+          "results/challenge/own_spk01_seed1234/metrics.json"
+        ],
+        "ci_method": "clopper_pearson_exact, 95%.",
+        "notes": []
+      },
+      {
+        "key": "T4",
+        "caption": "Replay countermeasure on the own corpus (spk01), unseen_device split: eval EER (%), APCER and BPCER at the dev EER threshold (k/n, rate % and CI %), and eval EER over the rotation of (dev session, dev device set) assignments: mean [min, max] (%).",
+        "header": [
+          "Variant",
+          "Detector",
+          "Eval EER (%)",
+          "APCER",
+          "BPCER",
+          "Rotation EER (%)",
+          "Flags"
+        ],
+        "rows": [
+          [
+            "primary",
+            "gmm",
+            "0.00",
+            "0/62, 0.00 [0.00, 5.78]",
+            "4/31, 12.90 [3.63, 29.83]",
+            "1.08 [0.00, 6.45] (n=6)",
+            "selected on dev"
+          ],
+          [
+            "primary",
+            "svm",
+            "0.00",
+            "0/62, 0.00 [0.00, 5.78]",
+            "0/31, 0.00 [0.00, 11.22]",
+            "0.54 [0.00, 3.23] (n=6)",
+            "—"
+          ],
+          [
+            "highpass",
+            "gmm",
+            "0.00",
+            "0/62, 0.00 [0.00, 5.78]",
+            "4/31, 12.90 [3.63, 29.83]",
+            "1.21 [0.00, 7.26] (n=6)",
+            "selected on dev"
+          ],
+          [
+            "highpass",
+            "svm",
+            "0.00",
+            "0/62, 0.00 [0.00, 5.78]",
+            "0/31, 0.00 [0.00, 11.22]",
+            "0.54 [0.00, 3.23] (n=6)",
+            "—"
+          ],
+          [
+            "speech_aligned",
+            "gmm",
+            "0.00",
+            "0/62, 0.00 [0.00, 5.78]",
+            "3/31, 9.68 [2.04, 25.75]",
+            "1.08 [0.00, 6.45] (n=6)",
+            "selected on dev"
+          ],
+          [
+            "speech_aligned",
+            "svm",
+            "0.00",
+            "0/62, 0.00 [0.00, 5.78]",
+            "0/31, 0.00 [0.00, 11.22]",
+            "0.00 [0.00, 0.00] (n=6)",
+            "—"
+          ],
+          [
+            "hp_speech_aligned",
+            "gmm",
+            "0.00",
+            "0/62, 0.00 [0.00, 5.78]",
+            "5/31, 16.13 [5.45, 33.73]",
+            "0.54 [0.00, 3.23] (n=6)",
+            "quoted in PLAN, selected on dev"
+          ],
+          [
+            "hp_speech_aligned",
+            "svm",
+            "0.00",
+            "0/62, 0.00 [0.00, 5.78]",
+            "0/31, 0.00 [0.00, 11.22]",
+            "0.40 [0.00, 2.42] (n=6)",
+            "quoted in PLAN"
+          ],
+          [
+            "hp_speech_aligned",
+            "shortcut",
+            "9.68",
+            "35/62, 56.45 [43.26, 69.01]",
+            "0/31, 0.00 [0.00, 11.22]",
+            "16.80 [4.03, 32.26] (n=6)",
+            "quoted in PLAN"
+          ],
+          [
+            "hp_noc0",
+            "gmm",
+            "0.00",
+            "0/62, 0.00 [0.00, 5.78]",
+            "0/31, 0.00 [0.00, 11.22]",
+            "0.54 [0.00, 3.23] (n=6)",
+            "deployable (API), selected on dev"
+          ],
+          [
+            "hp_noc0",
+            "svm",
+            "0.00",
+            "1/62, 1.61 [0.04, 8.66]",
+            "0/31, 0.00 [0.00, 11.22]",
+            "2.69 [0.00, 9.68] (n=6)",
+            "deployable (API)"
+          ],
+          [
+            "hp_speech_aligned_noc0",
+            "gmm",
+            "0.00",
+            "0/62, 0.00 [0.00, 5.78]",
+            "0/31, 0.00 [0.00, 11.22]",
+            "0.00 [0.00, 0.00] (n=6)",
+            "selected on dev"
+          ],
+          [
+            "hp_speech_aligned_noc0",
+            "svm",
+            "0.00",
+            "2/62, 3.23 [0.39, 11.17]",
+            "0/31, 0.00 [0.00, 11.22]",
+            "1.08 [0.00, 6.45] (n=6)",
+            "—"
+          ],
+          [
+            "shortcut",
+            "shortcut",
+            "0.00",
+            "0/62, 0.00 [0.00, 5.78]",
+            "1/31, 3.23 [0.08, 16.70]",
+            "4.17 [0.00, 19.35] (n=6)",
+            "—"
+          ],
+          [
+            "nonspeech",
+            "gmm",
+            "0.00",
+            "0/62, 0.00 [0.00, 5.78]",
+            "0/31, 0.00 [0.00, 11.22]",
+            "1.34 [0.00, 7.26] (n=6)",
+            "selected on dev"
+          ],
+          [
+            "nonspeech",
+            "svm",
+            "6.45",
+            "5/62, 8.06 [2.67, 17.83]",
+            "0/31, 0.00 [0.00, 11.22]",
+            "7.33 [4.03, 9.84] (n=6)",
+            "—"
+          ],
+          [
+            "nonspeech",
+            "shortcut",
+            "0.00",
+            "0/62, 0.00 [0.00, 5.78]",
+            "0/31, 0.00 [0.00, 11.22]",
+            "2.18 [0.00, 3.28] (n=6)",
+            "—"
+          ]
+        ],
+        "align": "llrllll",
+        "sources": [
+          "results/replay/own_spk01_primary_seed1234/metrics.json",
+          "results/replay/own_spk01_ctrl_highpass_seed1234/metrics.json",
+          "results/replay/own_spk01_ctrl_speech_aligned_seed1234/metrics.json",
+          "results/replay/own_spk01_ctrl_hp_speech_aligned_seed1234/metrics.json",
+          "results/replay/own_spk01_ctrl_hp_noc0_seed1234/metrics.json",
+          "results/replay/own_spk01_ctrl_hp_speech_aligned_noc0_seed1234/metrics.json",
+          "results/replay/own_spk01_ctrl_shortcut_seed1234/metrics.json",
+          "results/replay/own_spk01_ctrl_nonspeech_seed1234/metrics.json",
+          "results/replay/own_spk01_primary_seed1234/config.yaml",
+          "results/replay/own_spk01_ctrl_highpass_seed1234/config.yaml",
+          "results/replay/own_spk01_ctrl_speech_aligned_seed1234/config.yaml",
+          "results/replay/own_spk01_ctrl_hp_speech_aligned_seed1234/config.yaml",
+          "results/replay/own_spk01_ctrl_hp_noc0_seed1234/config.yaml",
+          "results/replay/own_spk01_ctrl_hp_speech_aligned_noc0_seed1234/config.yaml",
+          "results/replay/own_spk01_ctrl_shortcut_seed1234/config.yaml",
+          "results/replay/own_spk01_ctrl_nonspeech_seed1234/config.yaml"
+        ],
+        "ci_method": "APCER/BPCER: exact 95% Clopper-Pearson; eval EER and rotation: no CI stored.",
+        "notes": [
+          "ISO/IEC 30107-3: APCER = replay presentations accepted as bona fide, BPCER = bona fide presentations rejected; CIs exact Clopper-Pearson",
+          "Variants with an aligned crop need the source clip and are offline only."
+        ]
+      },
+      {
+        "key": "T5",
+        "caption": "System-level acceptance on the own corpus (spk01, eval fold): genuine, Common Voice zero-effort impostor and replay (challenge = source digits), CM off → on, and accepted by the CM alone; replay also by distance. k/n, rate (%) and CI (%).",
+        "header": [
+          "CM",
+          "Scenario",
+          "n",
+          "CM off",
+          "CM on",
+          "CM only"
+        ],
+        "rows": [
+          [
+            "primary (gmm)",
+            "genuine",
+            "30",
+            "29/30, 96.67 [82.78, 99.92]",
+            "27/30, 90.00 [73.47, 97.89]",
+            "27/30, 90.00 [73.47, 97.89]"
+          ],
+          [
+            "primary (gmm)",
+            "impostor",
+            "100",
+            "0/100, 0.00 [0.00, 3.62]",
+            "0/100, 0.00 [0.00, 3.62]",
+            "38/100, 38.00 [28.48, 48.25]"
+          ],
+          [
+            "primary (gmm)",
+            "replay",
+            "60",
+            "8/60, 13.33 [5.94, 24.59]",
+            "0/60, 0.00 [0.00, 5.96]",
+            "0/60, 0.00 [0.00, 5.96]"
+          ],
+          [
+            "primary (gmm)",
+            "replay, distance 20",
+            "30",
+            "7/30, 23.33 [9.93, 42.28]",
+            "0/30, 0.00 [0.00, 11.57]",
+            "—"
+          ],
+          [
+            "primary (gmm)",
+            "replay, distance 100",
+            "30",
+            "1/30, 3.33 [0.08, 17.22]",
+            "0/30, 0.00 [0.00, 11.57]",
+            "—"
+          ],
+          [
+            "hp_speech_aligned (gmm, quoted)",
+            "genuine",
+            "30",
+            "29/30, 96.67 [82.78, 99.92]",
+            "26/30, 86.67 [69.28, 96.24]",
+            "26/30, 86.67 [69.28, 96.24]"
+          ],
+          [
+            "hp_speech_aligned (gmm, quoted)",
+            "impostor",
+            "100",
+            "0/100, 0.00 [0.00, 3.62]",
+            "0/100, 0.00 [0.00, 3.62]",
+            "6/100, 6.00 [2.23, 12.60]"
+          ],
+          [
+            "hp_speech_aligned (gmm, quoted)",
+            "replay",
+            "60",
+            "8/60, 13.33 [5.94, 24.59]",
+            "0/60, 0.00 [0.00, 5.96]",
+            "0/60, 0.00 [0.00, 5.96]"
+          ],
+          [
+            "hp_speech_aligned (gmm, quoted)",
+            "replay, distance 20",
+            "30",
+            "7/30, 23.33 [9.93, 42.28]",
+            "0/30, 0.00 [0.00, 11.57]",
+            "—"
+          ],
+          [
+            "hp_speech_aligned (gmm, quoted)",
+            "replay, distance 100",
+            "30",
+            "1/30, 3.33 [0.08, 17.22]",
+            "0/30, 0.00 [0.00, 11.57]",
+            "—"
+          ],
+          [
+            "hp_noc0 (gmm, deployable)",
+            "genuine",
+            "30",
+            "29/30, 96.67 [82.78, 99.92]",
+            "29/30, 96.67 [82.78, 99.92]",
+            "30/30, 100.00 [88.43, 100.00]"
+          ],
+          [
+            "hp_noc0 (gmm, deployable)",
+            "impostor",
+            "100",
+            "0/100, 0.00 [0.00, 3.62]",
+            "0/100, 0.00 [0.00, 3.62]",
+            "33/100, 33.00 [23.92, 43.12]"
+          ],
+          [
+            "hp_noc0 (gmm, deployable)",
+            "replay",
+            "60",
+            "8/60, 13.33 [5.94, 24.59]",
+            "0/60, 0.00 [0.00, 5.96]",
+            "0/60, 0.00 [0.00, 5.96]"
+          ],
+          [
+            "hp_noc0 (gmm, deployable)",
+            "replay, distance 20",
+            "30",
+            "7/30, 23.33 [9.93, 42.28]",
+            "0/30, 0.00 [0.00, 11.57]",
+            "—"
+          ],
+          [
+            "hp_noc0 (gmm, deployable)",
+            "replay, distance 100",
+            "30",
+            "1/30, 3.33 [0.08, 17.22]",
+            "0/30, 0.00 [0.00, 11.57]",
+            "—"
+          ]
+        ],
+        "align": "llrlll",
+        "sources": [
+          "results/system/own_spk01_cm_primary_seed1234/metrics.json",
+          "results/system/own_spk01_cm_hp_speech_aligned_seed1234/metrics.json",
+          "results/system/own_spk01_cm_hp_noc0_seed1234/metrics.json",
+          "results/system/own_spk01_cm_primary_seed1234/config.yaml",
+          "results/system/own_spk01_cm_hp_speech_aligned_seed1234/config.yaml",
+          "results/system/own_spk01_cm_hp_noc0_seed1234/config.yaml"
+        ],
+        "ci_method": "exact Clopper-Pearson, 95%.",
+        "notes": [
+          "'CM only' on impostor rows = Common Voice bona fide strings accepted by the CM.",
+          "deployable = CM served by the API (api.replay.model_path); quoted = CM variant quoted in PLAN.md."
+        ]
+      },
+      {
+        "key": "T6",
+        "caption": "Live acceptance tests of the API prototype (spk01, operator-labelled): accepted, accepted by the CM and would pass without the CM (digits and speaker OK). Test 1 ran with the CM disabled (per-scenario counts only); test 2 per operator-logged attempt-id block, the excl variants leave out one invalid replay B attempt.",
+        "header": [
+          "Test",
+          "Scenario / block",
+          "Attempt ids",
+          "n",
+          "Accepted",
+          "CM accepted",
+          "Would pass w/o CM"
+        ],
+        "rows": [
+          [
+            "test1",
+            "genuine",
+            "—",
+            "11",
+            "11/11",
+            "CM off",
+            "11/11"
+          ],
+          [
+            "test1",
+            "wrong_digits",
+            "—",
+            "5",
+            "0/5",
+            "CM off",
+            "0/5"
+          ],
+          [
+            "test1",
+            "impostor",
+            "—",
+            "6",
+            "0/6",
+            "CM off",
+            "0/6"
+          ],
+          [
+            "test1",
+            "replay",
+            "—",
+            "5",
+            "0/5",
+            "CM off",
+            "0/5"
+          ],
+          [
+            "test2",
+            "genuine",
+            "1-21",
+            "21",
+            "20/21, 95.24 [76.18, 99.88]",
+            "21/21, 100.00 [83.89, 100.00]",
+            "20/21, 95.24 [76.18, 99.88]"
+          ],
+          [
+            "test2",
+            "wrong_digits",
+            "22-26",
+            "5",
+            "0/5, 0.00 [0.00, 52.18]",
+            "5/5, 100.00 [47.82, 100.00]",
+            "0/5, 0.00 [0.00, 52.18]"
+          ],
+          [
+            "test2",
+            "replay_A",
+            "27-31",
+            "5",
+            "0/5, 0.00 [0.00, 52.18]",
+            "0/5, 0.00 [0.00, 52.18]",
+            "0/5, 0.00 [0.00, 52.18]"
+          ],
+          [
+            "test2",
+            "replay_B",
+            "32-52",
+            "21",
+            "1/21, 4.76 [0.12, 23.82]",
+            "2/21, 9.52 [1.17, 30.38]",
+            "9/21, 42.86 [21.82, 65.98]"
+          ],
+          [
+            "test2 excl33",
+            "replay_B",
+            "32-52 excl. 33",
+            "20",
+            "1/20, 5.00 [0.13, 24.87]",
+            "2/20, 10.00 [1.23, 31.70]",
+            "9/20, 45.00 [23.06, 68.47]"
+          ],
+          [
+            "test2 excl41",
+            "replay_B",
+            "32-52 excl. 41",
+            "20",
+            "1/20, 5.00 [0.13, 24.87]",
+            "2/20, 10.00 [1.23, 31.70]",
+            "9/20, 45.00 [23.06, 68.47]"
+          ]
+        ],
+        "align": "lllrlll",
+        "sources": [
+          "results/live/test1/stats.json",
+          "results/live/test2/stats.json",
+          "results/live/test2/excl33/stats.json",
+          "results/live/test2/excl41/stats.json"
+        ],
+        "ci_method": "test 2: exact 95% Clopper-Pearson (stats.json rate_ci_level); test 1: counts only, no CI stored.",
+        "notes": [
+          "Acceptance test, not a replacement for the offline evaluation."
+        ]
+      }
+    ],
+    "pl": [
+      {
+        "key": "T1",
+        "caption": "Weryfikacja mówcy na VoxCeleb1-O (wersja oczyszczona): GMM-UBM (średnia ± odchylenie standardowe po ziarnach losowania) i ECAPA-TDNN (pojedynczy przebieg). EER w %, znormalizowany minDCF (p_target=0,01; c_miss=1,0; c_fa=1,0).",
+        "header": [
+          "System",
+          "Przebiegi",
+          "EER (%)",
+          "PU 95% dla EER (%)",
+          "minDCF",
+          "Próby"
+        ],
+        "rows": [
+          [
+            "GMM-UBM",
+            "5",
+            "14,81 ± 0,15",
+            "[12,89; 16,48]",
+            "0,9373 ± 0,0041",
+            "37611"
+          ],
+          [
+            "ECAPA-TDNN",
+            "1",
+            "0,90",
+            "[0,65; 1,14]",
+            "0,1104",
+            "37611"
+          ]
+        ],
+        "align": "lrrrrr",
+        "sources": [
+          "results/eval/sv_report/sv_runs.csv",
+          "results/eval/sv_report/sv_summary.csv",
+          "results/eval/sv_report/report.json",
+          "results/gmm/gmm_seed1/metrics.json",
+          "results/gmm/gmm_seed2/metrics.json",
+          "results/gmm/gmm_seed3/metrics.json",
+          "results/gmm/gmm_seed4/metrics.json",
+          "results/gmm/gmm_seed5/metrics.json",
+          "results/ecapa/full_seed1234/metrics.json"
+        ],
+        "ci_method": "percentylowy bootstrap na poziomie mówców, 1000 losowań mówców rejestracji, ziarno 1234; dla GMM-UBM PU średniego EER z przebiegów przy wspólnych losowaniach. Odchylenie: próbkowe (ddof=1) po ziarnach.",
+        "notes": []
+      },
+      {
+        "key": "T2a",
+        "caption": "Wyzwanie cyfrowe na Common Voice SW: ASR i EER ECAPA dla krótkich wypowiedzi (split_mode=speaker_disjoint, 62 mówców (47 wykluczonych, za mało cyfr), Whisper small (pl), ciągi 4 cyfr).",
+        "header": [
+          "Miara",
+          "Wartość"
+        ],
+        "rows": [
+          [
+            "Wypowiedzi (ASR)",
+            "310"
+          ],
+          [
+            "Poprawność ciągu cyfr (%)",
+            "96,13"
+          ],
+          [
+            "Stopa błędów cyfr (%)",
+            "1,29"
+          ],
+          [
+            "Opóźnienie ASR: średnia / mediana / p95 (s)",
+            "1,52 / 1,50 / 1,94"
+          ],
+          [
+            "Opóźnienie ECAPA: średnia (s)",
+            "0,08"
+          ],
+          [
+            "Średnia długość nagrania testowego (s)",
+            "4,34"
+          ],
+          [
+            "EER ECAPA, wszyscy mówcy (%)",
+            "1,34 [0,72; 2,38]"
+          ],
+          [
+            "Próby docelowe / niedocelowe",
+            "310 / 18910"
+          ]
+        ],
+        "align": "lr",
+        "sources": [
+          "results/challenge/cv_full_ci_seed1234/metrics.json"
+        ],
+        "ci_method": "EER: bootstrap 95% na poziomie mówców (mówcy rejestracji jako klastry).",
+        "notes": []
+      },
+      {
+        "key": "T2b",
+        "caption": "Common Voice SW: próg weryfikacji mówcy wybrany na zbiorze dev (metoda eer, próg 0,467) i zastosowany na rozłącznym względem mówców zbiorze eval; tylko weryfikacja mówcy, FAR i FRR jako k/n, odsetek (%) i PU (%).",
+        "header": [
+          "Zbiór",
+          "Próby",
+          "FAR",
+          "FRR",
+          "EER (%)"
+        ],
+        "rows": [
+          [
+            "dev",
+            "4805",
+            "70/4650; 1,51 [1,18; 1,90]",
+            "2/155; 1,29 [0,16; 4,58]",
+            "1,40"
+          ],
+          [
+            "eval",
+            "4805",
+            "50/4650; 1,08 [0,80; 1,42]",
+            "2/155; 1,29 [0,16; 4,58]",
+            "1,29"
+          ]
+        ],
+        "align": "lrllr",
+        "sources": [
+          "results/challenge/cv_full_ci_seed1234/metrics.json"
+        ],
+        "ci_method": "FAR/FRR: clopper_pearson_exact, 95% (far_frr_<split>.speaker_only); EER: bez PU dla pojedynczego zbioru.",
+        "notes": []
+      },
+      {
+        "key": "T2c",
+        "caption": "Common Voice SW, scenariusze ataku: akceptacja przez samą weryfikację mówcy, samą kontrolę cyfr i decyzję łączną, przy progu wybranym na zbiorze dev; k/n, odsetek (%) i PU (%).",
+        "header": [
+          "Scenariusz",
+          "Zbiór",
+          "n",
+          "Tylko mówca",
+          "Tylko cyfry",
+          "Łącznie"
+        ],
+        "rows": [
+          [
+            "genuine",
+            "dev",
+            "155",
+            "153/155; 98,71 [95,42; 99,84]",
+            "151/155; 97,42 [93,52; 99,29]",
+            "149/155; 96,13 [91,77; 98,57]"
+          ],
+          [
+            "impostor",
+            "dev",
+            "4650",
+            "70/4650; 1,51 [1,18; 1,90]",
+            "4530/4650; 97,42 [96,92; 97,86]",
+            "68/4650; 1,46 [1,14; 1,85]"
+          ],
+          [
+            "wrong_digits",
+            "dev",
+            "155",
+            "153/155; 98,71 [95,42; 99,84]",
+            "0/155; 0,00 [0,00; 2,35]",
+            "0/155; 0,00 [0,00; 2,35]"
+          ],
+          [
+            "replay",
+            "dev",
+            "155",
+            "153/155; 98,71 [95,42; 99,84]",
+            "0/155; 0,00 [0,00; 2,35]",
+            "0/155; 0,00 [0,00; 2,35]"
+          ],
+          [
+            "genuine",
+            "eval",
+            "155",
+            "153/155; 98,71 [95,42; 99,84]",
+            "147/155; 94,84 [90,08; 97,75]",
+            "147/155; 94,84 [90,08; 97,75]"
+          ],
+          [
+            "impostor",
+            "eval",
+            "4650",
+            "50/4650; 1,08 [0,80; 1,42]",
+            "4410/4650; 94,84 [94,16; 95,46]",
+            "49/4650; 1,05 [0,78; 1,39]"
+          ],
+          [
+            "wrong_digits",
+            "eval",
+            "155",
+            "153/155; 98,71 [95,42; 99,84]",
+            "0/155; 0,00 [0,00; 2,35]",
+            "0/155; 0,00 [0,00; 2,35]"
+          ],
+          [
+            "replay",
+            "eval",
+            "155",
+            "153/155; 98,71 [95,42; 99,84]",
+            "0/155; 0,00 [0,00; 2,35]",
+            "0/155; 0,00 [0,00; 2,35]"
+          ]
+        ],
+        "align": "llrlll",
+        "sources": [
+          "results/challenge/cv_full_ci_seed1234/metrics.json"
+        ],
+        "ci_method": "clopper_pearson_exact, 95%.",
+        "notes": []
+      },
+      {
+        "key": "T3a",
+        "caption": "Korpus własny (spk01), wyzwanie cyfrowe, scenariusze: zaakceptowane k/n, odsetek (%) i PU (%) (split_mode=single_speaker, n_speakers=1, 20 mówców-oszustów z Common Voice, próg weryfikacji mówcy 0,467 przeniesiony z results/challenge/cv_full_seed1234/metrics.json). Poprawność ciągu cyfr (ASR) 96,67%, EER ECAPA 0,00% (30 prób docelowych / 100 niedocelowych).",
+        "header": [
+          "Scenariusz",
+          "n",
+          "Tylko mówca",
+          "Tylko cyfry",
+          "Łącznie"
+        ],
+        "rows": [
+          [
+            "genuine",
+            "30",
+            "30/30; 100,00 [88,43; 100,00]",
+            "29/30; 96,67 [82,78; 99,92]",
+            "29/30; 96,67 [82,78; 99,92]"
+          ],
+          [
+            "impostor",
+            "100",
+            "0/100; 0,00 [0,00; 3,62]",
+            "96/100; 96,00 [90,07; 98,90]",
+            "0/100; 0,00 [0,00; 3,62]"
+          ],
+          [
+            "wrong_digits",
+            "30",
+            "30/30; 100,00 [88,43; 100,00]",
+            "0/30; 0,00 [0,00; 11,57]",
+            "0/30; 0,00 [0,00; 11,57]"
+          ],
+          [
+            "replay",
+            "30",
+            "30/30; 100,00 [88,43; 100,00]",
+            "0/30; 0,00 [0,00; 11,57]",
+            "0/30; 0,00 [0,00; 11,57]"
+          ]
+        ],
+        "align": "lrlll",
+        "sources": [
+          "results/challenge/own_spk01_seed1234/metrics.json"
+        ],
+        "ci_method": "clopper_pearson_exact, 95%.",
+        "notes": [
+          "Jeden mówca: brak wniosków na poziomie populacji; PU EER z bootstrapu po mówcach jest zdegenerowany (jeden klaster) i nie jest podany."
+        ]
+      },
+      {
+        "key": "T3b",
+        "caption": "Korpus własny (spk01): FAR i FRR przy przeniesionym progu 0,467 (FAR: zaakceptowane próby scenariusza impostor; FRR: odrzucone próby genuine); k/n, odsetek (%) i PU (%).",
+        "header": [
+          "Decyzja",
+          "FAR",
+          "FRR"
+        ],
+        "rows": [
+          [
+            "speaker_only",
+            "0/100; 0,00 [0,00; 3,62]",
+            "0/30; 0,00 [0,00; 11,57]"
+          ],
+          [
+            "combined",
+            "0/100; 0,00 [0,00; 3,62]",
+            "1/30; 3,33 [0,08; 17,22]"
+          ]
+        ],
+        "align": "lll",
+        "sources": [
+          "results/challenge/own_spk01_seed1234/metrics.json"
+        ],
+        "ci_method": "clopper_pearson_exact, 95%.",
+        "notes": []
+      },
+      {
+        "key": "T4",
+        "caption": "Detektor odtwarzania (replay) na korpusie własnym (spk01), podział unseen_device: EER na eval (%), APCER i BPCER przy progu EER z dev (k/n, odsetek % i PU %) oraz EER na eval w rotacji przypisań (sesja dev, zestaw urządzeń dev): średnia [min; max] (%).",
+        "header": [
+          "Wariant",
+          "Detektor",
+          "EER eval (%)",
+          "APCER",
+          "BPCER",
+          "EER w rotacji (%)",
+          "Oznaczenia"
+        ],
+        "rows": [
+          [
+            "primary",
+            "gmm",
+            "0,00",
+            "0/62; 0,00 [0,00; 5,78]",
+            "4/31; 12,90 [3,63; 29,83]",
+            "1,08 [0,00; 6,45] (n=6)",
+            "wybrany na dev"
+          ],
+          [
+            "primary",
+            "svm",
+            "0,00",
+            "0/62; 0,00 [0,00; 5,78]",
+            "0/31; 0,00 [0,00; 11,22]",
+            "0,54 [0,00; 3,23] (n=6)",
+            "—"
+          ],
+          [
+            "highpass",
+            "gmm",
+            "0,00",
+            "0/62; 0,00 [0,00; 5,78]",
+            "4/31; 12,90 [3,63; 29,83]",
+            "1,21 [0,00; 7,26] (n=6)",
+            "wybrany na dev"
+          ],
+          [
+            "highpass",
+            "svm",
+            "0,00",
+            "0/62; 0,00 [0,00; 5,78]",
+            "0/31; 0,00 [0,00; 11,22]",
+            "0,54 [0,00; 3,23] (n=6)",
+            "—"
+          ],
+          [
+            "speech_aligned",
+            "gmm",
+            "0,00",
+            "0/62; 0,00 [0,00; 5,78]",
+            "3/31; 9,68 [2,04; 25,75]",
+            "1,08 [0,00; 6,45] (n=6)",
+            "wybrany na dev"
+          ],
+          [
+            "speech_aligned",
+            "svm",
+            "0,00",
+            "0/62; 0,00 [0,00; 5,78]",
+            "0/31; 0,00 [0,00; 11,22]",
+            "0,00 [0,00; 0,00] (n=6)",
+            "—"
+          ],
+          [
+            "hp_speech_aligned",
+            "gmm",
+            "0,00",
+            "0/62; 0,00 [0,00; 5,78]",
+            "5/31; 16,13 [5,45; 33,73]",
+            "0,54 [0,00; 3,23] (n=6)",
+            "cytowany w PLAN, wybrany na dev"
+          ],
+          [
+            "hp_speech_aligned",
+            "svm",
+            "0,00",
+            "0/62; 0,00 [0,00; 5,78]",
+            "0/31; 0,00 [0,00; 11,22]",
+            "0,40 [0,00; 2,42] (n=6)",
+            "cytowany w PLAN"
+          ],
+          [
+            "hp_speech_aligned",
+            "shortcut",
+            "9,68",
+            "35/62; 56,45 [43,26; 69,01]",
+            "0/31; 0,00 [0,00; 11,22]",
+            "16,80 [4,03; 32,26] (n=6)",
+            "cytowany w PLAN"
+          ],
+          [
+            "hp_noc0",
+            "gmm",
+            "0,00",
+            "0/62; 0,00 [0,00; 5,78]",
+            "0/31; 0,00 [0,00; 11,22]",
+            "0,54 [0,00; 3,23] (n=6)",
+            "wdrożony (API), wybrany na dev"
+          ],
+          [
+            "hp_noc0",
+            "svm",
+            "0,00",
+            "1/62; 1,61 [0,04; 8,66]",
+            "0/31; 0,00 [0,00; 11,22]",
+            "2,69 [0,00; 9,68] (n=6)",
+            "wdrożony (API)"
+          ],
+          [
+            "hp_speech_aligned_noc0",
+            "gmm",
+            "0,00",
+            "0/62; 0,00 [0,00; 5,78]",
+            "0/31; 0,00 [0,00; 11,22]",
+            "0,00 [0,00; 0,00] (n=6)",
+            "wybrany na dev"
+          ],
+          [
+            "hp_speech_aligned_noc0",
+            "svm",
+            "0,00",
+            "2/62; 3,23 [0,39; 11,17]",
+            "0/31; 0,00 [0,00; 11,22]",
+            "1,08 [0,00; 6,45] (n=6)",
+            "—"
+          ],
+          [
+            "shortcut",
+            "shortcut",
+            "0,00",
+            "0/62; 0,00 [0,00; 5,78]",
+            "1/31; 3,23 [0,08; 16,70]",
+            "4,17 [0,00; 19,35] (n=6)",
+            "—"
+          ],
+          [
+            "nonspeech",
+            "gmm",
+            "0,00",
+            "0/62; 0,00 [0,00; 5,78]",
+            "0/31; 0,00 [0,00; 11,22]",
+            "1,34 [0,00; 7,26] (n=6)",
+            "wybrany na dev"
+          ],
+          [
+            "nonspeech",
+            "svm",
+            "6,45",
+            "5/62; 8,06 [2,67; 17,83]",
+            "0/31; 0,00 [0,00; 11,22]",
+            "7,33 [4,03; 9,84] (n=6)",
+            "—"
+          ],
+          [
+            "nonspeech",
+            "shortcut",
+            "0,00",
+            "0/62; 0,00 [0,00; 5,78]",
+            "0/31; 0,00 [0,00; 11,22]",
+            "2,18 [0,00; 3,28] (n=6)",
+            "—"
+          ]
+        ],
+        "align": "llrllll",
+        "sources": [
+          "results/replay/own_spk01_primary_seed1234/metrics.json",
+          "results/replay/own_spk01_ctrl_highpass_seed1234/metrics.json",
+          "results/replay/own_spk01_ctrl_speech_aligned_seed1234/metrics.json",
+          "results/replay/own_spk01_ctrl_hp_speech_aligned_seed1234/metrics.json",
+          "results/replay/own_spk01_ctrl_hp_noc0_seed1234/metrics.json",
+          "results/replay/own_spk01_ctrl_hp_speech_aligned_noc0_seed1234/metrics.json",
+          "results/replay/own_spk01_ctrl_shortcut_seed1234/metrics.json",
+          "results/replay/own_spk01_ctrl_nonspeech_seed1234/metrics.json",
+          "results/replay/own_spk01_primary_seed1234/config.yaml",
+          "results/replay/own_spk01_ctrl_highpass_seed1234/config.yaml",
+          "results/replay/own_spk01_ctrl_speech_aligned_seed1234/config.yaml",
+          "results/replay/own_spk01_ctrl_hp_speech_aligned_seed1234/config.yaml",
+          "results/replay/own_spk01_ctrl_hp_noc0_seed1234/config.yaml",
+          "results/replay/own_spk01_ctrl_hp_speech_aligned_noc0_seed1234/config.yaml",
+          "results/replay/own_spk01_ctrl_shortcut_seed1234/config.yaml",
+          "results/replay/own_spk01_ctrl_nonspeech_seed1234/config.yaml"
+        ],
+        "ci_method": "APCER/BPCER: dokładny przedział Cloppera-Pearsona 95%; EER eval i rotacja: bez PU.",
+        "notes": [
+          "ISO/IEC 30107-3: APCER = replay presentations accepted as bona fide, BPCER = bona fide presentations rejected; CIs exact Clopper-Pearson",
+          "Warianty z wyrównanym wycinkiem wymagają nagrania źródłowego i działają tylko offline."
+        ]
+      },
+      {
+        "key": "T5",
+        "caption": "Akceptacja na poziomie systemu, korpus własny (spk01, część eval): genuine, oszust bez wysiłku z Common Voice (impostor) i odtworzenie (replay; wyzwanie = cyfry nagrania źródłowego), CM wył. → wł. oraz akceptacja przez sam CM; replay także wg distance. k/n, odsetek (%) i PU (%).",
+        "header": [
+          "CM",
+          "Scenariusz",
+          "n",
+          "CM wył.",
+          "CM wł.",
+          "Tylko CM"
+        ],
+        "rows": [
+          [
+            "primary (gmm)",
+            "genuine",
+            "30",
+            "29/30; 96,67 [82,78; 99,92]",
+            "27/30; 90,00 [73,47; 97,89]",
+            "27/30; 90,00 [73,47; 97,89]"
+          ],
+          [
+            "primary (gmm)",
+            "impostor",
+            "100",
+            "0/100; 0,00 [0,00; 3,62]",
+            "0/100; 0,00 [0,00; 3,62]",
+            "38/100; 38,00 [28,48; 48,25]"
+          ],
+          [
+            "primary (gmm)",
+            "replay",
+            "60",
+            "8/60; 13,33 [5,94; 24,59]",
+            "0/60; 0,00 [0,00; 5,96]",
+            "0/60; 0,00 [0,00; 5,96]"
+          ],
+          [
+            "primary (gmm)",
+            "replay, distance 20",
+            "30",
+            "7/30; 23,33 [9,93; 42,28]",
+            "0/30; 0,00 [0,00; 11,57]",
+            "—"
+          ],
+          [
+            "primary (gmm)",
+            "replay, distance 100",
+            "30",
+            "1/30; 3,33 [0,08; 17,22]",
+            "0/30; 0,00 [0,00; 11,57]",
+            "—"
+          ],
+          [
+            "hp_speech_aligned (gmm, cytowany)",
+            "genuine",
+            "30",
+            "29/30; 96,67 [82,78; 99,92]",
+            "26/30; 86,67 [69,28; 96,24]",
+            "26/30; 86,67 [69,28; 96,24]"
+          ],
+          [
+            "hp_speech_aligned (gmm, cytowany)",
+            "impostor",
+            "100",
+            "0/100; 0,00 [0,00; 3,62]",
+            "0/100; 0,00 [0,00; 3,62]",
+            "6/100; 6,00 [2,23; 12,60]"
+          ],
+          [
+            "hp_speech_aligned (gmm, cytowany)",
+            "replay",
+            "60",
+            "8/60; 13,33 [5,94; 24,59]",
+            "0/60; 0,00 [0,00; 5,96]",
+            "0/60; 0,00 [0,00; 5,96]"
+          ],
+          [
+            "hp_speech_aligned (gmm, cytowany)",
+            "replay, distance 20",
+            "30",
+            "7/30; 23,33 [9,93; 42,28]",
+            "0/30; 0,00 [0,00; 11,57]",
+            "—"
+          ],
+          [
+            "hp_speech_aligned (gmm, cytowany)",
+            "replay, distance 100",
+            "30",
+            "1/30; 3,33 [0,08; 17,22]",
+            "0/30; 0,00 [0,00; 11,57]",
+            "—"
+          ],
+          [
+            "hp_noc0 (gmm, wdrożony)",
+            "genuine",
+            "30",
+            "29/30; 96,67 [82,78; 99,92]",
+            "29/30; 96,67 [82,78; 99,92]",
+            "30/30; 100,00 [88,43; 100,00]"
+          ],
+          [
+            "hp_noc0 (gmm, wdrożony)",
+            "impostor",
+            "100",
+            "0/100; 0,00 [0,00; 3,62]",
+            "0/100; 0,00 [0,00; 3,62]",
+            "33/100; 33,00 [23,92; 43,12]"
+          ],
+          [
+            "hp_noc0 (gmm, wdrożony)",
+            "replay",
+            "60",
+            "8/60; 13,33 [5,94; 24,59]",
+            "0/60; 0,00 [0,00; 5,96]",
+            "0/60; 0,00 [0,00; 5,96]"
+          ],
+          [
+            "hp_noc0 (gmm, wdrożony)",
+            "replay, distance 20",
+            "30",
+            "7/30; 23,33 [9,93; 42,28]",
+            "0/30; 0,00 [0,00; 11,57]",
+            "—"
+          ],
+          [
+            "hp_noc0 (gmm, wdrożony)",
+            "replay, distance 100",
+            "30",
+            "1/30; 3,33 [0,08; 17,22]",
+            "0/30; 0,00 [0,00; 11,57]",
+            "—"
+          ]
+        ],
+        "align": "llrlll",
+        "sources": [
+          "results/system/own_spk01_cm_primary_seed1234/metrics.json",
+          "results/system/own_spk01_cm_hp_speech_aligned_seed1234/metrics.json",
+          "results/system/own_spk01_cm_hp_noc0_seed1234/metrics.json",
+          "results/system/own_spk01_cm_primary_seed1234/config.yaml",
+          "results/system/own_spk01_cm_hp_speech_aligned_seed1234/config.yaml",
+          "results/system/own_spk01_cm_hp_noc0_seed1234/config.yaml"
+        ],
+        "ci_method": "exact Clopper-Pearson, 95%.",
+        "notes": [
+          "'Tylko CM' w wierszach impostor = autentyczne nagrania Common Voice zaakceptowane przez CM.",
+          "wdrożony = CM używany przez API (api.replay.model_path); cytowany = wariant CM cytowany w PLAN.md."
+        ]
+      },
+      {
+        "key": "T6",
+        "caption": "Testy akceptacyjne prototypu API na żywo (spk01, etykiety operatora): zaakceptowane, zaakceptowane przez CM oraz przechodzące bez CM (cyfry i mówca poprawne). Test 1 z wyłączonym CM (tylko liczności na scenariusz); test 2 wg bloków identyfikatorów prób z dziennika operatora, warianty excl pomijają jedną nieważną próbę replay B.",
+        "header": [
+          "Test",
+          "Scenariusz / blok",
+          "Id prób",
+          "n",
+          "Zaakceptowane",
+          "Zaakceptowane przez CM",
+          "Przeszłyby bez CM"
+        ],
+        "rows": [
+          [
+            "test1",
+            "genuine",
+            "—",
+            "11",
+            "11/11",
+            "CM wył.",
+            "11/11"
+          ],
+          [
+            "test1",
+            "wrong_digits",
+            "—",
+            "5",
+            "0/5",
+            "CM wył.",
+            "0/5"
+          ],
+          [
+            "test1",
+            "impostor",
+            "—",
+            "6",
+            "0/6",
+            "CM wył.",
+            "0/6"
+          ],
+          [
+            "test1",
+            "replay",
+            "—",
+            "5",
+            "0/5",
+            "CM wył.",
+            "0/5"
+          ],
+          [
+            "test2",
+            "genuine",
+            "1-21",
+            "21",
+            "20/21; 95,24 [76,18; 99,88]",
+            "21/21; 100,00 [83,89; 100,00]",
+            "20/21; 95,24 [76,18; 99,88]"
+          ],
+          [
+            "test2",
+            "wrong_digits",
+            "22-26",
+            "5",
+            "0/5; 0,00 [0,00; 52,18]",
+            "5/5; 100,00 [47,82; 100,00]",
+            "0/5; 0,00 [0,00; 52,18]"
+          ],
+          [
+            "test2",
+            "replay_A",
+            "27-31",
+            "5",
+            "0/5; 0,00 [0,00; 52,18]",
+            "0/5; 0,00 [0,00; 52,18]",
+            "0/5; 0,00 [0,00; 52,18]"
+          ],
+          [
+            "test2",
+            "replay_B",
+            "32-52",
+            "21",
+            "1/21; 4,76 [0,12; 23,82]",
+            "2/21; 9,52 [1,17; 30,38]",
+            "9/21; 42,86 [21,82; 65,98]"
+          ],
+          [
+            "test2 excl33",
+            "replay_B",
+            "32-52 bez 33",
+            "20",
+            "1/20; 5,00 [0,13; 24,87]",
+            "2/20; 10,00 [1,23; 31,70]",
+            "9/20; 45,00 [23,06; 68,47]"
+          ],
+          [
+            "test2 excl41",
+            "replay_B",
+            "32-52 bez 41",
+            "20",
+            "1/20; 5,00 [0,13; 24,87]",
+            "2/20; 10,00 [1,23; 31,70]",
+            "9/20; 45,00 [23,06; 68,47]"
+          ]
+        ],
+        "align": "lllrlll",
+        "sources": [
+          "results/live/test1/stats.json",
+          "results/live/test2/stats.json",
+          "results/live/test2/excl33/stats.json",
+          "results/live/test2/excl41/stats.json"
+        ],
+        "ci_method": "test 2: dokładny przedział Cloppera-Pearsona 95% (stats.json rate_ci_level); test 1: tylko liczności, bez PU.",
+        "notes": [
+          "Test akceptacyjny, nie zastępuje ewaluacji offline."
+        ]
+      }
+    ]
+  }
+}

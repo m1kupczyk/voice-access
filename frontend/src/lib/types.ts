@@ -1,0 +1,259 @@
+// Response shapes of the FastAPI backend (src/api). Scores appear only in admin/operator types.
+
+export interface QualityHintThresholds {
+  min_rms_dbfs: number;
+  clip_level: number;
+  max_clip_fraction: number;
+  min_seconds_challenge: number;
+  min_seconds_enroll: number;
+}
+
+export interface Health {
+  status: string;
+  speaker_model: string;
+  threshold: number;
+  threshold_source: string;
+  asr_model: string;
+  replay_enabled: boolean;
+  audio_bits_per_second: number;
+  quality_hints: QualityHintThresholds;
+  scenarios: string[];
+  csrf_header: string;
+}
+
+export interface LoginChallenge {
+  nonce: string;
+  digits: string;
+  expires_at: number;
+  ttl_seconds: number;
+}
+
+export interface LoginResponse {
+  authenticated: boolean;
+  user_id: number;
+  name: string;
+  method: "voice" | "pin";
+  expires_at: number;
+}
+
+export type NextStep = "voice" | "pin_required" | "locked";
+
+/** Body of a refused login (no scores): generic reason plus what the client may do next. */
+export interface LoginFailure {
+  detail: string;
+  next_step?: NextStep;
+  attempts_remaining?: number;
+  locked_until?: number | null;
+}
+
+export interface Me {
+  kind: "user" | "admin";
+  id: number;
+  name: string;
+  method: string;
+  expires_at: number;
+  /** Users only: failed logins (voice or PIN) between the previous and the current login. */
+  failed_since_last_login?: number | null;
+  previous_login_at?: number | null;
+}
+
+export interface Page<T> {
+  total: number;
+  limit: number;
+  offset: number;
+  items: T[];
+}
+
+export interface MyAttempt {
+  id: number;
+  created_at: number;
+  method: "voice" | "pin";
+  granted: boolean;
+}
+
+export type AuthState = "active" | "pin_required" | "locked";
+
+export interface AdminUser {
+  id: number;
+  name: string;
+  created_at: number;
+  auth_state: AuthState;
+  voice_failures: number;
+  pin_failures: number;
+  locked_until: number | null;
+  has_pin: boolean;
+  n_embeddings: number;
+  last_attempt_at: number | null;
+  last_attempt_kind: "voice" | "pin" | null;
+}
+
+export interface AttemptRow {
+  kind: "voice" | "pin";
+  id: number;
+  user_id: number;
+  user_name: string;
+  created_at: number;
+  accepted: number;
+  scenario: string | null;
+  source: string | null;
+  reject_reason: string | null;
+  expected: string | null;
+  recognized: string | null;
+  digits_ok: number | null;
+  score: number | null;
+  threshold: number | null;
+  score_ok: number | null;
+  cm_score: number | null;
+  cm_threshold: number | null;
+  cm_ok: number | null;
+  latency_s: number | null;
+  git_commit: string | null;
+  event: string | null;
+}
+
+export interface Rate {
+  k: number;
+  n: number;
+  rate: number | null;
+  ci: [number, number] | null;
+}
+
+export interface Histogram {
+  edges: number[];
+  counts: Record<string, number[]>;
+}
+
+export interface DailyCount {
+  date: string;
+  voice_accepted: number;
+  voice_rejected: number;
+  pin_accepted: number;
+  pin_rejected: number;
+}
+
+export type DailySource = "all" | "login" | "operator";
+
+export interface AdminStats {
+  note: string;
+  rate_ci_level: number;
+  /** Rates with fewer attempts are shown as "k/n (za mało prób)" (auth.rate_min_n). */
+  rate_min_n: number;
+  daily_source: DailySource;
+  n_attempts: number;
+  voice_login: Rate;
+  logins: { voice: number; pin: number; pin_fallback_rate: Rate };
+  pin_attempts: { ok: number; failed: number };
+  pin_required: number;
+  lockouts: number;
+  cm_rejections: Rate;
+  thresholds: { speaker: number; cm: number | null };
+  histograms: { speaker_score: Histogram; cm_score: Histogram };
+  daily: DailyCount[];
+}
+
+export interface SettingsRange {
+  min: number;
+  max: number;
+}
+
+export type SettingKey =
+  | "voice_max_attempts"
+  | "pin_max_attempts"
+  | "lock_minutes"
+  | "session_ttl_minutes"
+  | "pin_length_min"
+  | "pin_length_max";
+
+export interface AdminSettings {
+  values: Record<SettingKey, number>;
+  defaults: Record<SettingKey, number>;
+  ranges: Record<SettingKey, SettingsRange>;
+  biometric: {
+    speaker_model: string;
+    speaker_threshold: number;
+    threshold_source: string;
+    asr_model: string;
+    replay_enabled: boolean;
+    cm_threshold: number | null;
+    cm_model_path: string | null;
+    challenge_ttl_seconds: number;
+    digit_string_length: number;
+  };
+  changed?: SettingKey[];
+}
+
+export interface AuditEntry {
+  id: number;
+  created_at: number;
+  admin_id: number | null;
+  admin_login: string | null;
+  action: string;
+  target: string | null;
+  old_value: unknown;
+  new_value: unknown;
+}
+
+export interface OperatorChallenge {
+  user_id: number;
+  nonce: string;
+  digits: string;
+  expires_at: number;
+  ttl_seconds: number;
+}
+
+export interface VerifyResult {
+  user_id: number;
+  accepted: boolean;
+  decision: string;
+  scenario: string;
+  reject_reason: string | null;
+  asr: { text: string; recognized: string; expected: string; digits_ok: boolean; latency_s: number };
+  speaker: { model_name: string; score: number; threshold: number; score_ok: boolean; latency_s: number };
+  replay: { enabled: boolean; score: number | null; threshold: number | null; cm_ok: boolean };
+  attempt_id: number;
+}
+
+export interface TestSeries {
+  user_id: number;
+  since: number | null;
+  targets: Record<string, number>;
+  counts: Record<string, number>;
+}
+
+/** One stored thesis table (results/thesis/<run>/tables.json); cells are already formatted. */
+export interface EvalTable {
+  key: string;
+  caption: string;
+  header: string[];
+  rows: string[][];
+  align: string;
+  sources: string[];
+  ci_method: string;
+  notes: string[];
+}
+
+export interface EvalTables {
+  path: string;
+  content: {
+    experiment: string;
+    git_commit: string | null;
+    git_dirty: boolean;
+    default_language: string;
+    tables: Record<string, EvalTable[]>;
+  };
+}
+
+export interface CreateUserResult {
+  user_id: number;
+  name: string;
+  model_name: string;
+  n_embeddings: number;
+  audio_seconds: number;
+  pin_set: boolean;
+}
+
+export interface DeleteUserResult {
+  user_id: number;
+  deleted: Record<string, number>;
+  warning: string;
+}

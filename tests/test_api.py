@@ -19,6 +19,7 @@ import pytest
 import soundfile as sf
 from fastapi.testclient import TestClient
 
+from src.api.auth import create_admin
 from src.api.db import Database
 from src.api.main import create_app
 from src.api.service import (
@@ -34,6 +35,16 @@ ROOT = Path(__file__).resolve().parents[1]
 PL_WORDS = ["zero", "jeden", "dwa", "trzy", "cztery", "pięć", "sześć", "siedem", "osiem", "dziewięć"]
 THRESHOLD = 0.5
 SPEAKER_A_HZ, SPEAKER_B_HZ = 220.0, 440.0
+ADMIN_LOGIN, ADMIN_PASSWORD = "admin", "Adm1n-Test-Passw0rd"
+FAST_ARGON2 = {"time_cost": 1, "memory_cost_kib": 1024, "parallelism": 1}   # tests only
+
+
+def login_admin(client: TestClient, service: VoiceAccessService, cfg: dict[str, Any]) -> None:
+    """Create the test admin, send the CSRF header by default and open an admin session."""
+    create_admin(service.db, cfg, ADMIN_LOGIN, ADMIN_PASSWORD, service.clock())
+    client.headers[cfg["auth"]["csrf_header"]] = "1"
+    r = client.post("/admin/login", json={"login": ADMIN_LOGIN, "password": ADMIN_PASSWORD})
+    assert r.status_code == 200, r.text
 
 
 class FakeEmbedder:
@@ -97,6 +108,7 @@ def cfg(tmp_path: Path) -> dict[str, Any]:
     c["api"].update(db_path=str(tmp_path / "api.db"), threshold_file=str(metrics))
     c["paths"]["embeddings_dir"] = str(tmp_path / "emb")
     c["api"]["replay"].update(enabled=False, model_path=None)  # tests enable the CM explicitly
+    c["auth"]["password_hash"].update(FAST_ARGON2)
     return c
 
 
@@ -108,8 +120,9 @@ def env(cfg: dict[str, Any]) -> Iterator[Env]:
     asr = WhisperASR(cfg, transcriber=lambda audio: reply["text"])
     thr, src = load_threshold(cfg)
     service = VoiceAccessService(cfg, Database(cfg["api"]["db_path"]), FakeEmbedder(), asr, thr,
-                                 src, clock=clock)
+                                 src, clock=clock, git_commit="test")
     with TestClient(create_app(cfg, service)) as client:
+        login_admin(client, service, cfg)
         yield Env(client, service, clock, reply)
 
 
@@ -212,10 +225,53 @@ def test_rejects_bad_uploads(env: Env) -> None:
     assert env.service.db.count("users") == 0
 
 
-def test_index_page(env: Env) -> None:
-    r = env.client.get("/")
-    assert r.status_code == 200 and "Rejestracja" in r.text and "Weryfikacja" in r.text
-    assert "Statystyki" in r.text and 'id="verify-scenario"' in r.text
+def _spa_client(cfg: dict[str, Any], dist: Path) -> Iterator[TestClient]:
+    from src.api.service import load_threshold
+
+    cfg["api"]["frontend_dist"] = str(dist)
+    asr = WhisperASR(cfg, transcriber=lambda audio: "")
+    thr, src = load_threshold(cfg)
+    svc = VoiceAccessService(cfg, Database(cfg["api"]["db_path"]), FakeEmbedder(), asr, thr, src,
+                             clock=Clock(), git_commit="test")
+    with TestClient(create_app(cfg, svc)) as client:
+        yield client
+
+
+def test_frontend_not_built_message(cfg: dict[str, Any], tmp_path: Path) -> None:
+    for client in _spa_client(cfg, tmp_path / "missing"):
+        r = client.get("/")
+        assert r.status_code == 503 and "npm run build" in r.text and "npm ci" in r.text
+        assert client.get("/panel/uzytkownicy").status_code == 503
+        assert client.get("/health").status_code == 200
+
+
+def test_frontend_spa_served(cfg: dict[str, Any], tmp_path: Path) -> None:
+    dist = tmp_path / "dist"
+    (dist / "assets").mkdir(parents=True)
+    (dist / "index.html").write_text("<!doctype html><div id=root></div>")
+    (dist / "assets" / "app.js").write_text("console.log(1)")
+    (tmp_path / "secret.txt").write_text("outside dist")
+    for client in _spa_client(cfg, dist):
+        for path in ("/", "/konto", "/panel", "/panel/uzytkownicy/nowy"):
+            r = client.get(path)
+            assert r.status_code == 200 and "id=root" in r.text, path
+        assert client.get("/assets/app.js").text == "console.log(1)"
+        assert client.get("/assets/missing.js").status_code == 404
+        assert "outside" not in client.get("/../secret.txt").text
+        assert "outside" not in client.get("/assets/%2e%2e/%2e%2e/secret.txt").text
+        for path in ("/admin/nope", "/auth/nope", "/openapi.json/x"):
+            r = client.get(path)
+            assert r.status_code == 404 and r.json() == {"detail": "Not Found"}, path
+        assert client.get("/admin/users").status_code == 401   # API route wins
+        assert client.get("/health").json()["status"] == "ok"
+
+
+def test_health_quality_hints(env: Env) -> None:
+    h = env.client.get("/health").json()
+    q = env.service.cfg["api"]["quality_hints"]
+    assert h["quality_hints"] == {k: float(v) for k, v in q.items()}
+    assert h["scenarios"] == list(env.service.cfg["api"]["scenarios"])
+    assert h["csrf_header"] == env.service.cfg["auth"]["csrf_header"]
 
 
 def _snapshot(dirs: list[Path]) -> set[Path]:
@@ -348,6 +404,7 @@ def test_api_with_replay_detector_enabled(cfg: dict[str, Any], tmp_path: Path,
     svc = VoiceAccessService(cfg, Database(cfg["api"]["db_path"]), FakeEmbedder(), asr, thr, src,
                              replay=det, replay_threshold=cm_thr, clock=clock)
     with TestClient(create_app(cfg, svc)) as client:
+        login_admin(client, svc, cfg)
         env = Env(client, svc, clock, reply)
         assert client.get("/health").json()["replay_enabled"] is True
         uid = env.enroll("spk01")

@@ -3,7 +3,8 @@
 Reads only existing results (metrics.json, stats.json and the stage 3 report CSVs) at the paths
 listed in config.yaml (thesis_tables.*). No new computation except formatting and mean/sd across
 seeds. Writes tables.md and tables.tex (booktabs, English, `decimal_separator`), tables.docx
-(Word, text and decimal separator from `language`), a config snapshot and run_info.json.
+(Word, text and decimal separator from `language`), tables.json (the same cells in English and
+in `language`, for the read-only admin page), a config snapshot and run_info.json.
 Every table carries a caption, the exact results/ paths it read and its CI method.
 A missing file or key raises an error naming the file and the dotted key.
 
@@ -17,7 +18,7 @@ import argparse
 import csv
 import json
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -787,6 +788,15 @@ def render_docx(tables: Sequence[Table], path: Path, f: Fmt, tcfg: Mapping[str, 
     doc.save(str(path))
 
 
+def render_json(tables_en: Sequence[Table], tables_lang: Sequence[Table], lang: str,
+                info: Mapping[str, Any]) -> str:
+    """Already formatted cells, captions, sources, CI methods and notes; no number recomputed."""
+    doc = {**info, "default_language": lang,
+           "tables": {"en": [asdict(t) for t in tables_en],
+                      lang: [asdict(t) for t in tables_lang]}}
+    return json.dumps(doc, ensure_ascii=False, indent=2)
+
+
 def build_tables(cfg: Mapping[str, Any], root: Path, lang: str | None = None) -> list[Table]:
     """All thesis tables, in order; raises on any missing file or key.
 
@@ -800,7 +810,7 @@ def build_tables(cfg: Mapping[str, Any], root: Path, lang: str | None = None) ->
 
 
 def write_tables(cfg: dict[str, Any], root: Path, out: Path) -> list[Table]:
-    """Build the tables (fails before creating `out`); write md, tex, docx, config, run info."""
+    """Build the tables (fails before creating `out`); write md, tex, docx, json, config, info."""
     from src.repro import git_commit_hash, git_dirty_files
 
     tcfg = cfg["thesis_tables"]
@@ -819,6 +829,10 @@ def write_tables(cfg: dict[str, Any], root: Path, out: Path) -> list[Table]:
             "sources": sorted({s for t in tables for s in t.sources})}
     with open(out / "run_info.json", "w", encoding="utf-8") as fh:
         json.dump(info, fh, indent=2)
+    (out / "tables.json").write_text(
+        render_json(tables, doc_tables, lang,
+                    {k: info[k] for k in ("experiment", "git_commit", "git_dirty")}),
+        encoding="utf-8")
     return tables
 
 

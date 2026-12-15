@@ -240,3 +240,18 @@ def test_docx_polish(tree: tuple[dict[str, Any], Path], tmp_path: Path) -> None:
     assert any(p.text.startswith("Źródło (T2a): results/challenge/cv/metrics.json")
                for p in doc.paragraphs)
     assert "2.56" in (out / "tables.md").read_text()  # md stays English with a decimal point
+
+
+def test_json_matches_md_and_docx(tree: tuple[dict[str, Any], Path], tmp_path: Path) -> None:
+    cfg, root = tree
+    out = tmp_path / "out"
+    tables = write_tables(cfg, root, out)
+    doc = json.loads((out / "tables.json").read_text(encoding="utf-8"))
+    info = json.loads((out / "run_info.json").read_text())
+    assert doc["experiment"] == "thesis_tables" and doc["git_commit"] == info["git_commit"]
+    assert doc["default_language"] == "pl" and set(doc["tables"]) == {"en", "pl"}
+    en, pl = doc["tables"]["en"], doc["tables"]["pl"]
+    assert [t["key"] for t in en] == [t["key"] for t in pl] == [t.key for t in tables]
+    assert en[1]["rows"] == tables[1].rows and en[1]["sources"] == tables[1].sources
+    assert pl[1]["header"] == ["Miara", "Wartość"] and pl[1]["rows"][2] == ["Stopa błędów cyfr (%)", "2,56"]
+    assert all(t["sources"] and t["ci_method"] for t in pl)

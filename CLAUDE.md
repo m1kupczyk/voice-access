@@ -21,7 +21,7 @@ covers own-corpus recording and consent.
 - Own-corpus runs done for stages 3-5 (`spk01` only, `split_mode: single_speaker`); more speakers
   would enable speaker-disjoint splits.
 - Thesis tables (T1-T6) are generated, never typed: `python -m src.eval.thesis_tables --out results/thesis/<run_id>/`
-  (reads stored results only; config `thesis_tables.*`; current run `results/thesis/tables_v2/`: md, tex, docx).
+  (reads stored results only; config `thesis_tables.*`; current run `results/thesis/tables_v3/`: md, tex, docx, json; the admin page "Wyniki ewaluacji" shows its `tables.json`).
 - README done.
 - Pending: thesis text.
 
@@ -31,7 +31,7 @@ covers own-corpus recording and consent.
 
 ## Code rules
 - Change only what I ask. Never rewrite whole files.
-- Layout: `src/{data,features,models,verification,antispoof,challenge,eval,api}`, `tests/`, `data/`, `results/`, `notebooks/`.
+- Layout: `src/{data,features,models,verification,antispoof,challenge,eval,api}`, `tests/`, `data/`, `results/`, `notebooks/`, `frontend/` (React + Vite + TS SPA; `npm run typecheck|lint|test|build`, built `frontend/dist` served by the API).
 - Type hints, English docstrings and comments.
 - All config in `config.yaml`, no magic numbers.
 - Experiments must be reproducible: seed, results in `results/<experiment>/<run_id>/`
