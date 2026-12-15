@@ -33,3 +33,17 @@ const SCENARIO_COLOR: Record<string, string> = {
 export function scenarioColor(s: string): string {
   return SCENARIO_COLOR[s] ?? "var(--series-3)";
 }
+
+/** Eval tables: fixed good/bad colours; the interval-bar track runs from the worse to the better end. */
+export const DIRECTION_COLOR = { good: TONE_COLOR.ok, bad: TONE_COLOR.fail } as const;
+
+/** CSS background of an interval-bar track by direction; neutral = plain muted track (no colour). */
+export function directionTrack(d: "higher_better" | "lower_better" | "neutral"): string {
+  if (d === "neutral") return "var(--muted)";
+  const tint = (c: string) => `color-mix(in oklch, ${c} 60%, var(--muted))`;
+  const [left, right] = d === "higher_better" ? [DIRECTION_COLOR.bad, DIRECTION_COLOR.good] : [DIRECTION_COLOR.good, DIRECTION_COLOR.bad];
+  return `linear-gradient(to right, ${tint(left)}, ${tint(right)})`;
+}
+
+/** Eval charts: series colour by position in the chart's stored series list (fixed order, never cycled). */
+export const EVAL_SERIES_COLOR = ["var(--series-1)", "var(--series-2)", "var(--series-3)", "var(--series-4)", "var(--series-5)"] as const;

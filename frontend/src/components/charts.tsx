@@ -4,35 +4,31 @@ import { Table as TableIcon } from "lucide-react";
 import { EmptyState } from "@/components/States";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { AXIS, GRID, LEGEND, TOOLTIP } from "@/lib/chartStyle";
 import { DAILY_COLOR, scenarioColor } from "@/lib/colors";
 import { fmtDay, fmtNumber, SCENARIO_PL } from "@/lib/format";
 import type { DailyCount, Histogram } from "@/lib/types";
 
-const AXIS = { stroke: "var(--color-muted-foreground)", fontSize: 12, tickLine: false, axisLine: false } as const;
-const GRID = { stroke: "var(--color-border)", strokeDasharray: "3 3", vertical: false } as const;
-const TOOLTIP = {
-  contentStyle: { background: "var(--color-popover)", border: "1px solid var(--color-border)", borderRadius: 8, color: "var(--color-popover-foreground)", fontSize: 12 },
-  labelStyle: { color: "var(--color-popover-foreground)", fontWeight: 600 },
-  itemStyle: { color: "var(--color-popover-foreground)" },
-  cursor: { fill: "var(--color-muted)", opacity: 0.6 },
-  itemSorter: () => 0, // keep series order (stable sort), not alphabetical
-} as const;
-const LEGEND = { wrapperStyle: { fontSize: 12, color: "var(--color-muted-foreground)" }, iconType: "square" as const, iconSize: 10, itemSorter: null };
-
 /** Chart with a "table view" toggle (identity and values never by colour alone). */
-function ChartFrame({ chart, table, label }: { chart: ReactNode; table: ReactNode; label: string }) {
+export function ChartFrame({ chart, table, label, title, heightPx, toggleLabels = { chart: "Wykres", table: "Tabela" } }: {
+  chart: ReactNode; table: ReactNode; label: string; title?: ReactNode; heightPx?: number; toggleLabels?: { chart: string; table: string };
+}) {
   const [showTable, setShowTable] = useState(false);
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex justify-end">
+      <div className={title ? "flex items-center justify-between gap-2" : "flex justify-end"}>
+        {title}
         <Button variant="ghost" size="sm" onClick={() => setShowTable((v) => !v)} aria-pressed={showTable}>
-          <TableIcon /> {showTable ? "Wykres" : "Tabela"}
+          <TableIcon /> {showTable ? toggleLabels.chart : toggleLabels.table}
         </Button>
       </div>
-      {showTable ? <div className="max-h-72 overflow-auto">{table}</div> : <div className="h-72" role="img" aria-label={label}>{chart}</div>}
+      {showTable
+        ? <div className="max-h-96 overflow-auto">{table}</div>
+        : <div className={heightPx ? undefined : "h-72"} style={heightPx ? { height: heightPx } : undefined} role="img" aria-label={label}>{chart}</div>}
     </div>
   );
 }
+
 
 const DAILY_SERIES: { key: keyof Omit<DailyCount, "date">; label: string }[] = [
   { key: "voice_accepted", label: "Głos: przyznany" },

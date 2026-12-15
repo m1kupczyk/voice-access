@@ -233,6 +233,40 @@ export interface TestSeries {
   counts: Record<string, number>;
 }
 
+export type Direction = "higher_better" | "lower_better" | "neutral";
+
+/**
+ * One cell of a stored thesis table (tables.json schema 2). `text` is the cell as in md/tex/docx;
+ * `main`, `sub` and `interval` are pieces of it, already formatted by src.eval.thesis_tables.
+ * `raw` holds stored values in display units (percent for rates and CIs); used only to place
+ * marks (interval bars, chart bars), never shown re-formatted.
+ */
+export interface EvalCell {
+  text: string;
+  kind: "text" | "count" | "number" | "rate" | "kn";
+  main: string;
+  unit: string;
+  sub: string | null;
+  interval: string | null;
+  interval_kind: "ci" | "range" | null;
+  raw: Record<string, number | string> | null;
+  direction: Direction;
+  measure: string | null;
+  source: string | null;
+  key: string | null;
+}
+
+export interface EvalColumn { id: string; label: string; direction: Direction | null; measure: string | null; merged_into: string | null }
+export interface EvalRowMeta { id: string; direction: Direction | null; measure: string | null; group: "primary" | "control" | null }
+export interface EvalCellRef { row: string; col: string }
+export interface EvalChart {
+  id: string;
+  title: string;
+  unit: string;
+  series: { id: string; label: string }[];
+  categories: { label: string; cells: Record<string, EvalCellRef> }[];
+}
+
 /** One stored thesis table (results/thesis/<run>/tables.json); cells are already formatted. */
 export interface EvalTable {
   key: string;
@@ -243,6 +277,25 @@ export interface EvalTable {
   sources: string[];
   ci_method: string;
   notes: string[];
+  section?: string;
+  columns?: EvalColumn[];
+  row_meta?: EvalRowMeta[];
+  cells?: EvalCell[][];
+  charts?: EvalChart[];
+}
+
+export interface EvalSection { id: string; title: string; intro: string; tables: string[]; measures: string[]; how_to_read: string[] }
+export interface EvalGlossaryItem { id: string; term: string; definition: string }
+export interface EvalHighlight {
+  id: string;
+  label: string;
+  table: string;
+  row: string;
+  col: string;
+  measure: string | null;
+  cell: EvalCell;
+  source: string | null;
+  key: string | null;
 }
 
 export interface EvalTables {
@@ -251,8 +304,12 @@ export interface EvalTables {
     experiment: string;
     git_commit: string | null;
     git_dirty: boolean;
+    schema_version?: number;
     default_language: string;
     tables: Record<string, EvalTable[]>;
+    sections?: Record<string, EvalSection[]>;
+    glossary?: Record<string, EvalGlossaryItem[]>;
+    highlights?: Record<string, EvalHighlight[]>;
   };
 }
 
