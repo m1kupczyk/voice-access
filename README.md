@@ -148,6 +148,8 @@ and `/admin/*` request (and admin-only `/enroll`, `DELETE /users/{id}`, `/challe
 
 Lockout: `voice_max_attempts` rejected voice attempts -> PIN required; `pin_max_attempts` wrong
 PINs -> locked for `lock_minutes` (0 = until admin unlock). Expired challenges do not count.
+The PIN policy (`auth.pin`: repeated digits, sequences, common PINs) is configurable and off in the
+demo config (any PIN of an allowed length is accepted); the lockout after the PIN limit still applies.
 Defaults and allowed ranges: `auth.settings` in `config.yaml`.
 Enrollment (`/enroll`, `POST /admin/users`, `/samples`, `/reenroll`) needs at least
 `api.min_enroll_speech_seconds` of speech by the energy VAD, else 422. That VAD cannot tell speech

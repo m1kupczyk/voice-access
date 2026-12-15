@@ -245,10 +245,11 @@ auth:                        # policy layer on top of /verify (roles, PIN fallba
     hash_len: 32
     salt_len: 16
   pin:                       # checked when a PIN is set or changed; lengths are admin settings below
-    reject_repeated: true    # one digit repeated (0000, 111111)
-    reject_sequential: true  # ascending or descending run (1234, 98765)
-    rejected: ["1212", "1122", "1313", "1004", "2000", "2001", "2580", "0852", "6969", "4545",
-               "5683", "1379", "123123", "121212", "112233", "520520"]
+    # Disabled in the demo configuration; enabling them is recommended in production
+    # (reject_repeated/reject_sequential: true and a list of common PINs, e.g. 1212, 2580).
+    reject_repeated: false   # one digit repeated (0000, 111111)
+    reject_sequential: false # ascending or descending run (1234, 98765)
+    rejected: []             # common PINs to refuse; /health only says whether the list is non-empty
   admin:
     password_min_length: 12
     max_attempts: 5          # failed admin logins before a temporary lock

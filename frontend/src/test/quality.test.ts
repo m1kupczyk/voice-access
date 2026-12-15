@@ -1,11 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { accumulate, emptyStats, meterLevel, minRecordingSeconds, qualityHints, rmsDbfs } from "@/lib/quality";
 import { pickMime, MIME_FALLBACKS, AUDIO_CONSTRAINTS } from "@/hooks/useRecorder";
-import { isSequential, pinChecks } from "@/lib/pinRules";
+import { isSequential, pinChecks, pinHint } from "@/lib/pinRules";
 import { toCsv } from "@/lib/csv";
-import type { QualityHintThresholds } from "@/lib/types";
+import type { PinPolicy, QualityHintThresholds } from "@/lib/types";
 
 const T: QualityHintThresholds = { min_rms_dbfs: -45, clip_level: 0.99, max_clip_fraction: 0.001, min_seconds_challenge: 1.5, min_seconds_enroll: 20 };
+
+const STRICT: PinPolicy = { min_length: 4, max_length: 8, reject_repeated: true, reject_sequential: true, reject_common: true };
+const OPEN: PinPolicy = { ...STRICT, reject_repeated: false, reject_sequential: false, reject_common: false };
 
 function sine(amp: number, n = 4800): Float32Array {
   return Float32Array.from({ length: n }, (_, i) => amp * Math.sin((2 * Math.PI * 220 * i) / 48000));
@@ -83,10 +86,23 @@ describe("PIN rule preview and CSV", () => {
     expect(isSequential("1234")).toBe(true);
     expect(isSequential("98765")).toBe(true);
     expect(isSequential("1357")).toBe(false);
-    const bad = pinChecks("1111", 4, 8);
+    const bad = pinChecks("1111", STRICT);
     expect(bad.find((c) => c.id === "repeated")?.ok).toBe(false);
-    expect(pinChecks("582947", 4, 8).every((c) => c.ok)).toBe(true);
-    expect(pinChecks("123", 4, 8).find((c) => c.id === "length")?.ok).toBe(false);
+    expect(pinChecks("1234", STRICT).find((c) => c.id === "sequential")?.ok).toBe(false);
+    expect(pinChecks("582947", STRICT).every((c) => c.ok)).toBe(true);
+    expect(pinChecks("123", STRICT).find((c) => c.id === "length")?.ok).toBe(false);
+    expect(pinHint(STRICT)).toBe("Unikaj powtórzeń (1111), sekwencji (1234) i popularnych PIN-ów.");
+  });
+
+  it("shows and checks only the rules enabled on the server", () => {
+    for (const pin of ["1111", "1234", "2580"]) {
+      const checks = pinChecks(pin, OPEN);
+      expect(checks.map((c) => c.id)).toEqual(["digits", "length"]);
+      expect(checks.every((c) => c.ok)).toBe(true);
+    }
+    expect(pinChecks("123", OPEN).find((c) => c.id === "length")?.ok).toBe(false);
+    expect(pinHint(OPEN)).toBeNull();
+    expect(pinHint({ ...OPEN, reject_common: true })).toBe("Unikaj popularnych PIN-ów.");
   });
 
   it("quotes CSV cells when needed", () => {

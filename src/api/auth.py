@@ -126,6 +126,14 @@ class AuthService:
         s = self.settings.get_all()
         return pin_problem(pin, s["pin_length_min"], s["pin_length_max"], self.cfg["auth"]["pin"])
 
+    def pin_policy(self) -> dict[str, Any]:
+        """Active PIN rules for the client preview; the rejected list itself is not exposed."""
+        s, rules = self.settings.get_all(), self.cfg["auth"]["pin"]
+        return {"min_length": int(s["pin_length_min"]), "max_length": int(s["pin_length_max"]),
+                "reject_repeated": bool(rules["reject_repeated"]),
+                "reject_sequential": bool(rules["reject_sequential"]),
+                "reject_common": len(rules["rejected"]) > 0}
+
     def set_state(self, user_id: int, state: str, voice_failures: int, pin_failures: int,
                   locked_until: float | None) -> None:
         self.db.execute("UPDATE users SET auth_state = ?, voice_failures = ?, pin_failures = ?, "

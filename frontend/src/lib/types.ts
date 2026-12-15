@@ -8,6 +8,16 @@ export interface QualityHintThresholds {
   min_seconds_enroll: number;
 }
 
+/** Active PIN rules served by /health; the list of rejected PINs is never sent. */
+export interface PinPolicy {
+  min_length: number;
+  max_length: number;
+  reject_repeated: boolean;
+  reject_sequential: boolean;
+  /** auth.pin.rejected is non-empty. */
+  reject_common: boolean;
+}
+
 export interface Health {
   status: string;
   speaker_model: string;
@@ -21,6 +31,7 @@ export interface Health {
   min_enroll_speech_seconds: number;
   scenarios: string[];
   csrf_header: string;
+  pin_policy: PinPolicy;
 }
 
 export interface LoginChallenge {

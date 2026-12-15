@@ -108,7 +108,7 @@ def create_app(
 
     @app.get("/health", response_model=HealthResponse)
     async def health(request: Request) -> dict[str, Any]:
-        return svc(request).health()
+        return {**svc(request).health(), "pin_policy": request.app.state.auth.pin_policy()}
 
     @app.post("/enroll", response_model=EnrollResponse, dependencies=admin_write)
     async def enroll(request: Request, admin: AdminDep,

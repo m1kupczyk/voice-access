@@ -56,8 +56,9 @@ export function NewUserPage() {
   if (settings.isError) return <ErrorState error={settings.error} onRetry={() => settings.refetch()} />;
   const minLen = settings.data?.values.pin_length_min ?? 0;
   const maxLen = settings.data?.values.pin_length_max ?? 0;
-  const checks = pinChecks(pin, minLen, maxLen);
-  const pinOk = checks.every((c) => c.ok) && pin === repeat;
+  const policy = health.data?.pin_policy;
+  const checks = policy ? pinChecks(pin, { ...policy, min_length: minLen, max_length: maxLen }) : [];
+  const pinOk = checks.length > 0 && checks.every((c) => c.ok) && pin === repeat;
 
   if (done) {
     return (
@@ -156,7 +157,7 @@ export function NewUserPage() {
               </div>
               <div id="pin-rules" className="rounded-lg bg-muted/50 p-4 text-sm">
                 <p className="mb-2 font-medium">Zasady PIN-u</p>
-                {settings.isPending ? <Skeleton className="h-20" /> : (
+                {settings.isPending || !policy ? <Skeleton className="h-20" /> : (
                   <ul className="flex flex-col gap-1.5">
                     {checks.map((c) => (
                       <li key={c.id} className={cn("flex items-center gap-2", c.ok ? "text-success" : "text-muted-foreground")}>
@@ -167,7 +168,7 @@ export function NewUserPage() {
                     ))}
                   </ul>
                 )}
-                <p className="mt-2 text-xs text-muted-foreground">Serwer odrzuca też popularne PIN-y (np. 2580) i sprawdza wszystkie zasady ponownie.</p>
+                {policy?.reject_common && <p className="mt-2 text-xs text-muted-foreground">Serwer odrzuca też popularne PIN-y i sprawdza wszystkie zasady ponownie.</p>}
               </div>
             </CardContent>
             <CardFooter className="justify-between">

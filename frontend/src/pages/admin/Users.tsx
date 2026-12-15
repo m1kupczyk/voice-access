@@ -21,6 +21,7 @@ import { api } from "@/lib/api";
 import { errorMessage } from "@/lib/errors";
 import { TONE_BADGE } from "@/lib/colors";
 import { fmtNumber, fmtTime, METHOD_PL } from "@/lib/format";
+import { pinHint } from "@/lib/pinRules";
 import { count, PROBKA, REKORD } from "@/lib/plural";
 import type { AdminUser } from "@/lib/types";
 
@@ -139,6 +140,8 @@ export function UsersPage() {
 function ResetPinDialog({ user, onClose, onDone }: { user: AdminUser | null; onClose: () => void; onDone: () => void }) {
   const [pin, setPin] = useState("");
   const [repeat, setRepeat] = useState("");
+  const health = useHealth();
+  const hint = health.data ? pinHint(health.data.pin_policy) : null;
   const m = useMutation({
     mutationFn: () => api.resetPin(user?.id ?? 0, pin),
     onSuccess: () => {
@@ -176,7 +179,7 @@ function ResetPinDialog({ user, onClose, onDone }: { user: AdminUser | null; onC
           <div className="flex flex-col gap-2">
             <Label htmlFor="reset-pin2">Powtórz PIN</Label>
             <Input id="reset-pin2" type="password" inputMode="numeric" autoComplete="new-password" value={repeat} onChange={(e) => setRepeat(e.target.value.replace(/\D/g, ""))} aria-invalid={mismatch} required />
-            {mismatch && <p className="text-xs text-destructive">PIN-y nie są takie same.</p>}
+            {mismatch ? <p className="text-xs text-destructive">PIN-y nie są takie same.</p> : hint && <p className="text-xs text-muted-foreground">{hint}</p>}
           </div>
           {m.isError && <p className="text-sm text-destructive" role="alert">{errorMessage(m.error)}</p>}
           <DialogFooter>

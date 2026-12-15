@@ -89,6 +89,15 @@ class QualityHints(BaseModel):
     min_seconds_enroll: float
 
 
+class PinPolicy(BaseModel):
+    """Active PIN rules (auth.pin + admin length settings); never the list of rejected PINs."""
+    min_length: int
+    max_length: int
+    reject_repeated: bool
+    reject_sequential: bool
+    reject_common: bool     # auth.pin.rejected is non-empty
+
+
 class HealthResponse(BaseModel):
     status: str
     speaker_model: str
@@ -101,6 +110,7 @@ class HealthResponse(BaseModel):
     min_enroll_speech_seconds: float   # server-enforced enrollment minimum (VAD speech)
     scenarios: list[str]
     csrf_header: str        # name only: the server checks presence, a cross-site page cannot set it
+    pin_policy: PinPolicy
 
 
 # Auth / admin request bodies. Secrets are SecretStr: hidden in repr, logs and tracebacks.

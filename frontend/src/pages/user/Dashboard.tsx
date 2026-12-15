@@ -20,6 +20,7 @@ import { TONE_BADGE } from "@/lib/colors";
 import { REQUEST_KIND_PL, REQUEST_STATUS_PL, REQUEST_STATUS_TONE, requestNote } from "@/lib/enrollRequests";
 import { errorMessage, isUnauthorized, loginFailure } from "@/lib/errors";
 import { fmtNumber, fmtTime, LOGGED_IN_PL, METHOD_PL } from "@/lib/format";
+import { pinHint } from "@/lib/pinRules";
 import { attemptsLeft, count, failedAttempts, GLOSOWA, PROBA } from "@/lib/plural";
 import type { Me } from "@/lib/types";
 
@@ -161,6 +162,8 @@ function ChangePin({ onLocked }: { onLocked: () => void }) {
   const [repeat, setRepeat] = useState("");
   const [error, setError] = useState<string | null>(null);
   const qc = useQueryClient();
+  const health = useHealth();
+  const hint = health.data ? pinHint(health.data.pin_policy) : null;
   const m = useMutation({
     mutationFn: () => api.changePin(current, next),
     onSuccess: () => {
@@ -209,9 +212,11 @@ function ChangePin({ onLocked }: { onLocked: () => void }) {
             <Label htmlFor="rep-pin">Powtórz nowy PIN</Label>
             <Input id="rep-pin" type="password" inputMode="numeric" autoComplete="new-password" value={repeat} onChange={(e) => setRepeat(digitsOnly(e.target.value))} aria-invalid={mismatch} aria-describedby="pin-help" required />
           </div>
-          <p id="pin-help" className="text-xs text-muted-foreground">
-            {mismatch ? <span className="text-destructive">PIN-y nie są takie same.</span> : "Unikaj powtórzeń (1111), sekwencji (1234) i popularnych PIN-ów."}
-          </p>
+          {(mismatch || hint) && (
+            <p id="pin-help" className="text-xs text-muted-foreground">
+              {mismatch ? <span className="text-destructive">PIN-y nie są takie same.</span> : hint}
+            </p>
+          )}
           {error && <p className="text-sm text-destructive" role="alert">{error}</p>}
           <Button type="submit" disabled={m.isPending || !current || !next || mismatch}>
             {m.isPending && <Loader2 className="animate-spin" />} Zmień PIN

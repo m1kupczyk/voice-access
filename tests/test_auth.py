@@ -235,7 +235,14 @@ def test_session_expiry_and_logout(env: Env) -> None:
     assert all(len(h) == 64 for h in stored)  # SHA-256 hex, never the token
 
 
+def strict_pin_rules(env: Env) -> None:
+    """Enable the production PIN policy (off in the demo config.yaml); read live by AuthService."""
+    env.service.cfg["auth"]["pin"].update(reject_repeated=True, reject_sequential=True,
+                                          rejected=["2580", "1212"])
+
+
 def test_pin_change(env: Env) -> None:
+    strict_pin_rules(env)
     uid = create_user(env)
     voice_login(env, "spk01", ok=True)
     weak = env.client.post("/auth/pin/change", json={"current_pin": PIN, "new_pin": "1234"})
@@ -252,10 +259,47 @@ def test_pin_change(env: Env) -> None:
 @pytest.mark.parametrize("pin", ["123", "123456789", "12a456", "0000", "111111", "123456",
                                  "987654", "2580", "１２３４５"])
 def test_pin_rules(env: Env, pin: str) -> None:
+    strict_pin_rules(env)
     r = env.client.post("/admin/users", json={
         "name": "spk09", "pin": pin, "audio_base64": base64.b64encode(wav_bytes(220.0)).decode()})
     assert r.status_code == 422 and pin not in r.text
     assert env.service.db.get_user_by_name("spk09") is None
+
+
+@pytest.mark.parametrize("pin", ["1111", "1234", "2580"])
+def test_pin_rules_strict_reject_weak(env: Env, pin: str) -> None:
+    strict_pin_rules(env)
+    assert env.client.get("/health").json()["pin_policy"] == {
+        "min_length": 4, "max_length": 8, "reject_repeated": True, "reject_sequential": True,
+        "reject_common": True}
+    r = env.client.post("/admin/users", json={
+        "name": "spk09", "pin": pin, "audio_base64": base64.b64encode(wav_bytes(220.0)).decode()})
+    assert r.status_code == 422 and pin not in r.text
+    uid = create_user(env)
+    voice_login(env, "spk01", ok=True)
+    r = env.client.post("/auth/pin/change", json={"current_pin": PIN, "new_pin": pin})
+    assert r.status_code == 422
+    r = env.client.post(f"/admin/users/{uid}/reset-pin", json={"new_pin": pin})
+    assert r.status_code == 422
+
+
+@pytest.mark.parametrize("pin", ["1111", "1234", "2580"])
+def test_pin_rules_disabled_accept_any_pin(env: Env, pin: str) -> None:
+    policy = env.client.get("/health").json()["pin_policy"]
+    assert not (policy["reject_repeated"] or policy["reject_sequential"] or policy["reject_common"])
+    assert "rejected" not in policy
+    uid = create_user(env, name="spk09", pin=pin)
+    for _ in range(3):
+        voice_login(env, "spk09", ok=False)
+    assert env.client.post("/auth/pin", json={"login": "spk09", "pin": pin}).status_code == 200
+    for cur, new in ((pin, NEW_PIN), (NEW_PIN, pin)):   # weak PIN also accepted on change
+        r = env.client.post("/auth/pin/change", json={"current_pin": cur, "new_pin": new})
+        assert r.status_code == 200, r.text
+    r = env.client.post(f"/admin/users/{uid}/reset-pin", json={"new_pin": pin})
+    assert r.status_code == 200, r.text
+    # Length is still enforced with the rules off.
+    r = env.client.post(f"/admin/users/{uid}/reset-pin", json={"new_pin": "123"})
+    assert r.status_code == 422
 
 
 def test_settings_validation(env: Env) -> None:
