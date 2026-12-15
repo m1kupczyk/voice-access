@@ -207,35 +207,39 @@ the server minimum `api.min_enroll_speech_seconds` (`min_seconds_enroll` is only
 Polish UI, account `spk01`, local API at http://127.0.0.1:8000/. No passwords, PINs or e-mail
 addresses are visible.
 
-**User flow**
+**User**
 
 | | |
 |---|---|
 | ![Login with microphone check](docs/screenshots/01_login_mic_check.png) Login with microphone level check | ![Challenge digits](docs/screenshots/02_challenge_digits.png) Challenge digits with TTL countdown |
-| ![Recording](docs/screenshots/03_challenge_recording.png) Recording: waveform, level meter, timer | ![Verifying](docs/screenshots/04_verifying.png) Verification in progress |
-| ![Account after voice login](docs/screenshots/05_account_voice_login.png) Account: access history, PIN change | ![Access denied](docs/screenshots/06_access_denied.png) Access denied, voice attempts left |
-| ![PIN login](docs/screenshots/07_pin_login.png) PIN pad after the voice limit | ![Failed logins warning](docs/screenshots/09_account_failed_logins.png) Failed logins since the last login |
-
-Same account page in the browser window: [`08_account_failed_logins_browser.png`](docs/screenshots/08_account_failed_logins_browser.png).
+| ![Recording](docs/screenshots/03_challenge_recording.png) Recording: waveform, level meter, timer | ![Access granted](docs/screenshots/04_access_granted.png) Access granted |
+| ![Access denied](docs/screenshots/06_access_denied.png) Access denied, voice attempts left | ![PIN login](docs/screenshots/07_pin_login.png) PIN pad after the voice limit |
+| ![Account after voice login](docs/screenshots/05_account_voice_login.png) Account: access history, PIN change | ![Failed logins warning](docs/screenshots/09_account_failed_logins.png) Failed logins since the last login |
+| ![Voice template](docs/screenshots/22_account_voice_template.png) Account: voice template | ![Account, dark theme](docs/screenshots/29_account_dark.png) Account, dark theme |
 
 **Admin panel**
 
 | | |
 |---|---|
-| ![Dashboard](docs/screenshots/11_admin_dashboard.png) Pulpit: KPIs, attempts per day | ![Attempts](docs/screenshots/10_admin_attempts.png) Próby: Mówca / Cyfry / CM checks |
+| ![Dashboard](docs/screenshots/11_admin_dashboard.png) Pulpit: KPIs, attempts per day | ![Score histograms](docs/screenshots/23_admin_score_histograms.png) Score histograms |
+| ![Attempts](docs/screenshots/10_admin_attempts.png) Próby: Mówca / Cyfry / CM checks | ![Users and samples](docs/screenshots/24_admin_users_samples.png) Users and enrolment samples |
+| ![Requests](docs/screenshots/25_admin_requests.png) Requests | ![Settings](docs/screenshots/26_admin_settings.png) Settings |
+| ![Test mode](docs/screenshots/27_admin_test_mode.png) Test mode | ![Dashboard, dark theme](docs/screenshots/28_admin_dashboard_dark.png) Dashboard, dark theme |
 
-**Wyniki ewaluacji** (read-only `results/thesis/tables_v5/tables.json`; screenshots below show the earlier `tables_v3` layout):
-[T1](docs/screenshots/12_eval_results_t1.png),
-[T2a](docs/screenshots/13_eval_t2a.png),
-[T2b](docs/screenshots/14_eval_t2b.png),
-[T2c](docs/screenshots/15_eval_t2c.png),
-[T3a](docs/screenshots/16_eval_t3a.png),
-[T3b](docs/screenshots/17_eval_t3b.png),
-[T4](docs/screenshots/18_eval_t4.png),
-[T5](docs/screenshots/19_eval_t5.png),
-[T6](docs/screenshots/20_eval_t6.png).
+**Evaluation results** (Wyniki ewaluacji, read-only `results/thesis/tables_v5/tables.json`)
 
-![Wyniki ewaluacji, T1](docs/screenshots/12_eval_results_t1.png)
+![Evaluation highlights](docs/screenshots/12_eval_highlights.png)
+
+Tables:
+[T1](docs/screenshots/13_eval_t1.png),
+[T2a](docs/screenshots/14_eval_t2a.png),
+[T2b](docs/screenshots/15_eval_t2b.png),
+[T2c](docs/screenshots/16_eval_t2c.png),
+[T3a](docs/screenshots/17_eval_t3a.png),
+[T3b](docs/screenshots/18_eval_t3b.png),
+[T4](docs/screenshots/19_eval_t4.png),
+[T5](docs/screenshots/20_eval_t5.png),
+[T6](docs/screenshots/21_eval_t6.png).
 
 ## Results
 
