@@ -1,7 +1,7 @@
 import type {
   AdminEnrollRequest, AdminEnrollRequests, AdminSettings, AdminStats, AdminUser, AttemptRow, AuditEntry, CreateUserResult, DailySource,
   DeleteUserResult, EnrollSampleResult, EvalTables, Health, LoginChallenge, LoginResponse, Me,
-  EnrollRequest, MyAttempt, MyEnrollRequests, SampleRequestResult, OperatorChallenge, Page, SettingKey, TestSeries, VerifyResult,
+  EnrollRequest, MyAttempt, MyEnrollRequests, MyFiles, SampleRequestResult, OperatorChallenge, Page, SettingKey, TestSeries, VerifyResult,
 } from "@/lib/types";
 
 /** Error from the API (status 0 = no connection). `body` keeps extra fields such as next_step. */
@@ -114,6 +114,13 @@ export const api = {
   requestSample: async (audio: Blob) =>
     request<SampleRequestResult>("POST", "/auth/me/enroll-requests/sample", { json: { audio_base64: await blobToBase64(audio) } }),
   requestReenroll: () => request<EnrollRequest>("POST", "/auth/me/enroll-requests/reenroll"),
+  myFiles: () => request<MyFiles>("GET", "/files"),
+  /** File body by id from GET /files (errors as ApiError, e.g. 403 in a PIN session). */
+  downloadFile: async (id: string): Promise<Blob> => {
+    const res = await rawRequest("GET", `/files/${encodeURIComponent(id)}`);
+    if (!res.ok) await toResult<never>(res);
+    return res.blob();
+  },
 
   // admin
   adminLogin: (login: string, password: string) => request<{ admin_id: number; login: string; expires_at: number }>("POST", "/admin/login", { json: { login, password } }),

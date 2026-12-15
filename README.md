@@ -134,6 +134,8 @@ and `/admin/*` request (and admin-only `/enroll`, `DELETE /users/{id}`, `/challe
 | `GET /auth/me/enroll-requests` | user session | own enrollment requests (status, admin note; no scores), `can_add_sample` (voice session) |
 | `POST /auth/me/enroll-requests/sample` (`{audio_base64}`) | user session (voice) + CSRF | request one more sample: PIN session -> 403; < `api.min_enroll_speech_seconds` -> 422; checks of `/verify` without digits (ECAPA vs the current template AND CM if enabled) failed -> rejected at once with a generic note, counted as a failed voice attempt (lockout as for login); else pending (embedding only); one pending request per user (409); `auth.enroll_requests.max_per_day` per 24 h (429) |
 | `POST /auth/me/enroll-requests/reenroll` | user session + CSRF | request an in-person re-enrollment (no recording) |
+| `GET /files` | user session (voice) | own protected files in `api.protected_files.dir/<user_name>/` (`id`, `name`, `size`); with `api.protected_files.require_voice_session` a PIN session gets 403 `voice session required` |
+| `GET /files/{id}` | user session (voice) | download by the `id` from `GET /files` (never by name or path; resolved path must stay in the user's directory): PIN session -> 403, another user's file or a path -> 404; every download and refusal in `auth_events` and the audit log (`file_download`, `file_denied`) |
 | `POST /admin/login`, `/admin/logout`, `GET /admin/me` | admin | admin session |
 | `GET/POST /admin/users` (`{name, pin, audio_base64}`) | admin | list; create + enroll + set PIN |
 | `POST /admin/users/{id}/samples` (`{audio_base64}`) | admin + CSRF | add one enrollment embedding (template = mean); audited |
@@ -155,6 +157,9 @@ from steady noise, so enrollment is supervised by the admin at the station. User
 request a sample (voice session, passes verification, admin approves; pending requests expire after
 `auth.enroll_requests.expire_hours`) or an in-person re-enrollment. Design and security notes
 (the PIN is the weakest factor): `PLAN.md`, section 8.
+Protected files demo ("voice opens a resource"): put files in `data/protected/<user_name>/`
+(gitignored, never committed); they appear on `/konto` under "Moje pliki" after a voice login.
+Files are stored unencrypted (`PLAN.md`, section 8).
 
 ## Frontend
 

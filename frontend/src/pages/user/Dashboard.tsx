@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { Navigate, useNavigate } from "react-router";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, AudioLines, ChevronLeft, ChevronRight, History, KeyRound, Loader2, LogOut, Mic, RotateCcw, Send, ShieldCheck } from "lucide-react";
+import { AlertTriangle, AudioLines, ChevronLeft, ChevronRight, Download, FileLock2, History, KeyRound, Loader2, LogOut, Mic, RotateCcw, Send, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { AudioRecorder, QualityHints } from "@/components/AudioRecorder";
 import { EmptyState, ErrorState } from "@/components/States";
@@ -19,7 +19,7 @@ import { api, ApiError } from "@/lib/api";
 import { TONE_BADGE } from "@/lib/colors";
 import { REQUEST_KIND_PL, REQUEST_STATUS_PL, REQUEST_STATUS_TONE, requestNote } from "@/lib/enrollRequests";
 import { errorMessage, isUnauthorized, loginFailure } from "@/lib/errors";
-import { fmtNumber, fmtTime, LOGGED_IN_PL, METHOD_PL } from "@/lib/format";
+import { fmtBytes, fmtNumber, fmtTime, LOGGED_IN_PL, METHOD_PL } from "@/lib/format";
 import { attemptsLeft, count, failedAttempts, GLOSOWA, PROBA } from "@/lib/plural";
 import type { Me } from "@/lib/types";
 
@@ -35,6 +35,7 @@ export function DashboardPage() {
       qc.removeQueries({ queryKey: ["me"] });
       qc.removeQueries({ queryKey: ["my-attempts"] });
       qc.removeQueries({ queryKey: ["my-enroll-requests"] });
+      qc.removeQueries({ queryKey: ["my-files"] });
       navigate("/");
     },
   });
@@ -71,6 +72,7 @@ export function DashboardPage() {
             <AccessHistory />
             <ChangePin onLocked={() => navigate("/")} />
           </div>
+          <MyFiles onVoiceLogin={() => logout.mutate()} relogging={logout.isPending} />
           <VoiceTemplateRequests onSessionEnded={() => navigate("/")} />
         </div>
       )}
@@ -217,6 +219,84 @@ function ChangePin({ onLocked }: { onLocked: () => void }) {
             {m.isPending && <Loader2 className="animate-spin" />} Zmień PIN
           </Button>
         </form>
+      </CardContent>
+    </Card>
+  );
+}
+
+const VOICE_REQUIRED = "voice session required";
+
+/** Own protected files (GET /files); downloads by id. A PIN session gets 403: offer a voice login. */
+function MyFiles({ onVoiceLogin, relogging }: { onVoiceLogin: () => void; relogging: boolean }) {
+  const q = useQuery({
+    queryKey: ["my-files"],
+    queryFn: api.myFiles,
+    retry: (n, e) => !(e instanceof ApiError && e.status < 500) && n < 2,
+  });
+  const [busy, setBusy] = useState<string | null>(null);
+  const download = async (id: string, name: string) => {
+    setBusy(id);
+    try {
+      const url = URL.createObjectURL(await api.downloadFile(id));
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = name;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (e) {
+      toast.error(errorMessage(e));
+    } finally {
+      setBusy(null);
+    }
+  };
+  const voiceRequired = q.error instanceof ApiError && q.error.status === 403 && q.error.detail === VOICE_REQUIRED;
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2"><FileLock2 className="size-4" aria-hidden="true" /> Moje pliki</CardTitle>
+        <CardDescription>Pliki dostępne tylko dla Ciebie, po zalogowaniu głosem. Każde pobranie trafia do dziennika administratora.</CardDescription>
+      </CardHeader>
+      <CardContent>
+        {q.isPending ? (
+          <Skeleton className="h-24 w-full" />
+        ) : voiceRequired ? (
+          <div className="flex flex-col gap-3 rounded-md border border-warning/40 bg-warning/10 p-3 text-sm" role="status">
+            <p className="flex items-start gap-2">
+              <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-700 dark:text-warning" aria-hidden="true" />
+              <span>Wymagana weryfikacja głosowa. Ta sesja została otwarta PIN-em, więc pliki są niedostępne. Wyloguj się i zaloguj głosem.</span>
+            </p>
+            <Button variant="outline" className="self-start" onClick={onVoiceLogin} disabled={relogging}>
+              {relogging ? <Loader2 className="animate-spin" /> : <Mic />} Zaloguj głosem
+            </Button>
+          </div>
+        ) : q.isError ? (
+          <ErrorState error={q.error} onRetry={() => q.refetch()} />
+        ) : q.data.items.length === 0 ? (
+          <EmptyState title="Brak plików" />
+        ) : (
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Nazwa</TableHead>
+                <TableHead className="text-right">Rozmiar</TableHead>
+                <TableHead><span className="sr-only">Akcje</span></TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {q.data.items.map((f) => (
+                <TableRow key={f.id}>
+                  <TableCell className="font-mono text-sm break-words whitespace-normal">{f.name}</TableCell>
+                  <TableCell className="text-right tabular-nums">{fmtBytes(f.size)}</TableCell>
+                  <TableCell className="text-right">
+                    <Button variant="outline" size="sm" onClick={() => void download(f.id, f.name)} disabled={busy !== null} aria-label={`Pobierz ${f.name}`}>
+                      {busy === f.id ? <Loader2 className="animate-spin" /> : <Download />} Pobierz
+                    </Button>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )}
       </CardContent>
     </Card>
   );
