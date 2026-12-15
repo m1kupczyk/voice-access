@@ -22,7 +22,6 @@ export function UserLayout({ children, actions }: { children: ReactNode; actions
         </div>
       </header>
       <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col px-4 py-8">{children}</main>
-      <footer className="py-4 text-center text-xs text-muted-foreground">Prototyp pracy inżynierskiej</footer>
     </div>
   );
 }

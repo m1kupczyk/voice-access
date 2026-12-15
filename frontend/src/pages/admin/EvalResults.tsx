@@ -56,7 +56,7 @@ export function EvalResultsPage() {
     <>
       <PageHeader
         title="Wyniki ewaluacji"
-        description="Tabele pracy wygenerowane z zapisanych wyników offline (results/). Tylko do odczytu: panel niczego nie przelicza."
+        description="Tabele wyników wygenerowane z zapisanych wyników offline (results/). Tylko do odczytu: panel niczego nie przelicza."
         actions={langs.length > 1 && (
           <div role="group" aria-label="Język tabel" className="inline-flex rounded-md border p-0.5">
             {langs.map((l) => (
