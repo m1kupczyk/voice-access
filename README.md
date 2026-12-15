@@ -280,7 +280,7 @@ Recorded commits, checked against the published `main` history:
 | `live/test2` (all three `stats.json`) | `689d0a6` | yes |
 | `challenge/cv_full_ci_seed1234` | `07da11a` | yes |
 | `thesis/tables_v2` | `368d55f` | yes |
-| `thesis/tables_v3` | `269d8dd` | no (branch `feature/auth-ui`) |
+| `thesis/tables_v3` | `269d8dd` | yes |
 | `thesis/tables_v4` | `d4929f3` | yes |
 | `thesis/tables_v5` | `5d438d5` | yes |
 | `gmm/gmm_seed1..5` | `9378e65` | no |
