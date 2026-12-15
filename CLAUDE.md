@@ -21,7 +21,7 @@ covers own-corpus recording and consent.
 - Own-corpus runs done for stages 3-5 (`spk01` only, `split_mode: single_speaker`); more speakers
   would enable speaker-disjoint splits.
 - Thesis tables (T1-T6) are generated, never typed: `python -m src.eval.thesis_tables --out results/thesis/<run_id>/`
-  (reads stored results only; config `thesis_tables.*`; current run `results/thesis/tables_v3/`: md, tex, docx, json; the admin page "Wyniki ewaluacji" shows its `tables.json`).
+  (reads stored results only; config `thesis_tables.*`; current run `results/thesis/tables_v4/`: md, tex, docx, json (schema 2: raw values, directions, sections, highlights `thesis_tables.highlights`); the admin page "Wyniki ewaluacji" shows its `tables.json`).
 - README done.
 - Pending: thesis text.
 
