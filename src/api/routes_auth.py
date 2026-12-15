@@ -18,10 +18,12 @@ from pydantic import ValidationError
 
 from src.api.admin_ops import AdminOps
 from src.api.auth import AuthService, Principal
+from src.api.enroll_requests import VOICE_METHOD, VOICE_SESSION_REQUIRED
 from src.api.schemas import (
     AdminCreateUserRequest,
     AdminLoginRequest,
     AdminLoginResponse,
+    EnrollRequestNote,
     EnrollSampleRequest,
     LoginResponse,
     LoginStartRequest,
@@ -111,6 +113,14 @@ def build_router(cfg: dict[str, Any], read_body: ReadBody) -> APIRouter:
             raise ApiError(413, f"upload larger than {max_audio} bytes")
         return audio
 
+    async def _sample_body(request: Request) -> bytes:
+        raw = await read_body(request, max_create)
+        try:
+            body = EnrollSampleRequest.model_validate_json(raw)
+        except ValidationError:
+            raise ApiError(422, "body must be JSON {audio_base64}") from None
+        return _b64_audio(body.audio_base64)
+
     csrf = [Depends(csrf_guard)]
     r = APIRouter()
 
@@ -161,6 +171,21 @@ def build_router(cfg: dict[str, Any], read_body: ReadBody) -> APIRouter:
                                 body.new_pin.get_secret_value())
         return {"changed": True}
 
+    @r.get("/auth/me/enroll-requests")
+    async def my_enroll_requests(request: Request, user: UserDep) -> dict[str, Any]:
+        return await run_in_threadpool(_ops(request).requests.user_status, user)
+
+    @r.post("/auth/me/enroll-requests/sample", dependencies=csrf)
+    async def my_sample_request(request: Request, user: UserDep) -> dict[str, Any]:
+        if user.method != VOICE_METHOD:   # before reading the upload
+            raise ApiError(403, VOICE_SESSION_REQUIRED)
+        audio = await _sample_body(request)
+        return await run_in_threadpool(_ops(request).requests.request_sample, user, audio)
+
+    @r.post("/auth/me/enroll-requests/reenroll", dependencies=csrf)
+    async def my_reenroll_request(request: Request, user: UserDep) -> dict[str, Any]:
+        return await run_in_threadpool(_ops(request).requests.request_reenroll, user)
+
     # admin
 
     @r.post("/admin/login", response_model=AdminLoginResponse, dependencies=csrf)
@@ -201,14 +226,6 @@ def build_router(cfg: dict[str, Any], read_body: ReadBody) -> APIRouter:
         return await run_in_threadpool(_ops(request).create_user, admin, body.name,
                                        body.pin.get_secret_value(), _b64_audio(body.audio_base64))
 
-    async def _sample_body(request: Request) -> bytes:
-        raw = await read_body(request, max_create)
-        try:
-            body = EnrollSampleRequest.model_validate_json(raw)
-        except ValidationError:
-            raise ApiError(422, "body must be JSON {audio_base64}") from None
-        return _b64_audio(body.audio_base64)
-
     @r.post("/admin/users/{user_id}/samples", dependencies=csrf)
     async def admin_add_sample(request: Request, user_id: int,
                                admin: AdminDep) -> dict[str, Any]:
@@ -236,6 +253,25 @@ def build_router(cfg: dict[str, Any], read_body: ReadBody) -> APIRouter:
     async def admin_delete_user(request: Request, user_id: int,
                                 admin: AdminDep) -> dict[str, Any]:
         return await run_in_threadpool(_ops(request).delete_user, admin, user_id)
+
+    @r.get("/admin/enroll-requests")
+    async def admin_enroll_requests(request: Request, _: AdminDep,
+                                    status: str | None = Query(None),
+                                    limit: int | None = Query(None),
+                                    offset: int = Query(0)) -> dict[str, Any]:
+        return await run_in_threadpool(_ops(request).requests.list_requests, status, limit, offset)
+
+    @r.post("/admin/enroll-requests/{request_id}/approve", dependencies=csrf)
+    async def admin_approve_request(request: Request, request_id: int, admin: AdminDep,
+                                    body: EnrollRequestNote | None = None) -> dict[str, Any]:
+        note = None if body is None else body.note
+        return await run_in_threadpool(_ops(request).requests.approve, admin, request_id, note)
+
+    @r.post("/admin/enroll-requests/{request_id}/reject", dependencies=csrf)
+    async def admin_reject_request(request: Request, request_id: int, admin: AdminDep,
+                                   body: EnrollRequestNote | None = None) -> dict[str, Any]:
+        note = None if body is None else body.note
+        return await run_in_threadpool(_ops(request).requests.reject, admin, request_id, note)
 
     @r.get("/admin/attempts")
     async def admin_attempts(

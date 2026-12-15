@@ -141,6 +141,10 @@ class EnrollSampleRequest(BaseModel):
     audio_base64: str    # free-speech recording for add-sample / re-enroll, decoded in memory
 
 
+class EnrollRequestNote(BaseModel):
+    note: str | None = None   # admin note on approve / reject (length checked by the service)
+
+
 class ResetPinRequest(BaseModel):
     new_pin: SecretStr
 

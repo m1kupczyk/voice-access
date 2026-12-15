@@ -131,10 +131,15 @@ and `/admin/*` request (and admin-only `/enroll`, `DELETE /users/{id}`, `/challe
 | `POST /auth/voice/verify?nonce=` (audio body) | public | verify; accept -> session, reject -> counter; `next_step`, `attempts_remaining` (no scores) |
 | `POST /auth/pin` `{login, pin}` | public | PIN fallback, only after `voice_max_attempts` voice rejections |
 | `POST /auth/logout`, `GET /auth/me`, `GET /auth/me/attempts`, `POST /auth/pin/change` | user session | session (with failed logins since the last login), own login history (no scores), PIN change (needs current PIN) |
+| `GET /auth/me/enroll-requests` | user session | own enrollment requests (status, admin note; no scores), `can_add_sample` (voice session) |
+| `POST /auth/me/enroll-requests/sample` (`{audio_base64}`) | user session (voice) + CSRF | request one more sample: PIN session -> 403; < `api.min_enroll_speech_seconds` -> 422; below the API threshold vs the current template -> rejected at once; else pending (embedding only); one pending request per user (409) |
+| `POST /auth/me/enroll-requests/reenroll` | user session + CSRF | request an in-person re-enrollment (no recording) |
 | `POST /admin/login`, `/admin/logout`, `GET /admin/me` | admin | admin session |
 | `GET/POST /admin/users` (`{name, pin, audio_base64}`) | admin | list; create + enroll + set PIN |
 | `POST /admin/users/{id}/samples` (`{audio_base64}`) | admin + CSRF | add one enrollment embedding (template = mean); audited |
-| `POST /admin/users/{id}/reenroll` (`{audio_base64}`) | admin + CSRF | replace the user's embeddings of the served model with one new one; audited |
+| `POST /admin/users/{id}/reenroll` (`{audio_base64}`) | admin + CSRF | replace the user's embeddings of the served model with one new one; approves the user's pending re-enrollment request; audited |
+| `GET /admin/enroll-requests?status=&limit=&offset=` | admin | enrollment requests (date, kind, session method, score / threshold, speech seconds, decision) and the pending count |
+| `POST /admin/enroll-requests/{id}/approve`, `/reject` (`{note}`) | admin + CSRF | approve a sample request (embedding appended, same code as `/samples`) / reject either kind with a note; re-enrollment requests are approved only by `/reenroll`; audited |
 | `POST /admin/users/{id}/unlock`, `/reset-pin`; `DELETE /admin/users/{id}` | admin | unlock, new PIN, delete (cascade warning) |
 | `GET /admin/attempts`, `/admin/stats`, `/admin/audit` | admin | voice + PIN log (filters, `source=pre_migration`, paging), live stats (`daily_source=login\|operator\|all`), audit |
 | `GET /admin/test-series?user_id=&since=`, `GET /admin/eval-tables` | admin | test-mode series counter (`auth.test_series.targets`); stored thesis tables (`api.eval_tables_json`, read-only) |
@@ -146,7 +151,9 @@ PINs -> locked for `lock_minutes` (0 = until admin unlock). Expired challenges d
 Defaults and allowed ranges: `auth.settings` in `config.yaml`.
 Enrollment (`/enroll`, `POST /admin/users`, `/samples`, `/reenroll`) needs at least
 `api.min_enroll_speech_seconds` of speech by the energy VAD, else 422. That VAD cannot tell speech
-from steady noise, so enrollment is supervised by the admin at the station (no self-service). Design and security notes
+from steady noise, so enrollment is supervised by the admin at the station. Users can only
+request a sample (voice session, passes verification, admin approves; pending requests expire after
+`auth.enroll_requests.expire_hours`) or an in-person re-enrollment. Design and security notes
 (the PIN is the weakest factor): `PLAN.md`, section 8.
 
 ## Frontend
@@ -175,11 +182,12 @@ Checks: `npm run typecheck`, `npm run lint`, `npm test` (vitest), `npm run build
 | Page | Path | Purpose |
 |---|---|---|
 | Login | `/` | microphone check; login -> challenge digits with TTL countdown -> recording -> "Dostęp przyznany / odmówiony" with attempts left; PIN pad after the voice limit; lock screen with countdown or "skontaktuj się z administratorem" |
-| Account | `/konto` | failed logins since the last login, own access history (no scores), PIN change, logout |
+| Account | `/konto` | failed logins since the last login, own access history (no scores), PIN change, "Wzorzec głosu" (request a sample in a voice session, request re-enrollment, request status), logout |
 | Admin login | `/panel/login` | admin login + password |
 | Pulpit | `/panel` | KPIs (`k/n (za mało prób)` below `auth.rate_min_n`), attempts per day by outcome (source switch), speaker and CM score histograms with thresholds |
 | Użytkownicy | `/panel/uzytkownicy` | status, missing-PIN warning, unlock, reset / set PIN, delete (cascade warning) |
 | Nowy użytkownik | `/panel/uzytkownicy/nowy` | enrollment wizard: name, free speech, PIN, confirm |
+| Wnioski | `/panel/wnioski` | users' enrollment requests (pending count in the menu): approve / reject with a note; re-enrollment via "Zarejestruj od nowa" |
 | Próby | `/panel/proby` | voice + PIN attempts, checks Mówca / Cyfry / CM, source incl. "Sprzed migracji", filters, paging, CSV export |
 | Wyniki ewaluacji | `/panel/wyniki` | thesis tables from `api.eval_tables_json` (`tables.json`), with sources; read-only |
 | Ustawienia | `/panel/ustawienia` | lockout / session / PIN-length limits; biometric thresholds read-only |

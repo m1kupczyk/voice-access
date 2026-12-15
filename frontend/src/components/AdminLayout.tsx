@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Navigate, NavLink, Outlet, useNavigate } from "react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AudioLines, FlaskConical, LayoutDashboard, ListChecks, LogOut, Menu, ScrollText, Settings, Table2, UserPlus, Users } from "lucide-react";
+import { AudioLines, FlaskConical, Inbox, LayoutDashboard, ListChecks, LogOut, Menu, ScrollText, Settings, Table2, UserPlus, Users } from "lucide-react";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -13,6 +13,7 @@ const NAV = [
   { to: "/panel", label: "Pulpit", icon: LayoutDashboard, end: true },
   { to: "/panel/uzytkownicy", label: "Użytkownicy", icon: Users, end: true },
   { to: "/panel/uzytkownicy/nowy", label: "Nowy użytkownik", icon: UserPlus, end: true },
+  { to: "/panel/wnioski", label: "Wnioski", icon: Inbox, end: true },
   { to: "/panel/proby", label: "Próby", icon: ListChecks, end: true },
   { to: "/panel/wyniki", label: "Wyniki ewaluacji", icon: Table2, end: true },
   { to: "/panel/ustawienia", label: "Ustawienia", icon: Settings, end: true },
@@ -21,6 +22,12 @@ const NAV = [
 ];
 
 function NavItems({ onNavigate }: { onNavigate?: () => void }) {
+  // Pending enrollment requests (all users) as a badge on "Wnioski".
+  const pending = useQuery({
+    queryKey: ["admin-enroll-requests", "pending-count"],
+    queryFn: () => api.enrollRequests({ status: "pending", limit: 1 }),
+    refetchInterval: 60_000,
+  }).data?.pending ?? 0;
   return (
     <nav aria-label="Panel administratora" className="flex flex-col gap-1">
       {NAV.map(({ to, label, icon: Icon, end }) => (
@@ -37,6 +44,9 @@ function NavItems({ onNavigate }: { onNavigate?: () => void }) {
           }
         >
           <Icon className="size-4" aria-hidden="true" /> {label}
+          {to === "/panel/wnioski" && pending > 0 && (
+            <span className="ml-auto rounded-full bg-primary px-1.5 text-xs font-semibold text-primary-foreground tabular-nums" aria-label={`oczekujące: ${pending}`}>{pending}</span>
+          )}
         </NavLink>
       ))}
     </nav>

@@ -271,3 +271,42 @@ export interface DeleteUserResult {
   deleted: Record<string, number>;
   warning: string;
 }
+
+export type EnrollRequestKind = "add_sample" | "reenroll";
+export type EnrollRequestStatus = "pending" | "approved" | "rejected" | "expired";
+
+/** User view of an enrollment request (no score, threshold or embedding). */
+export interface EnrollRequest {
+  id: number;
+  kind: EnrollRequestKind;
+  status: EnrollRequestStatus;
+  created_at: number;
+  expires_at: number;
+  decided_at: number | null;
+  note: string | null;
+}
+
+export interface MyEnrollRequests {
+  /** False in a PIN session: a sample can be added only in a session opened by voice. */
+  can_add_sample: boolean;
+  expire_hours: number;
+  pending: EnrollRequest | null;
+  items: EnrollRequest[];
+}
+
+export interface AdminEnrollRequest extends EnrollRequest {
+  user_id: number;
+  user_name: string;
+  model_name: string | null;
+  score: number | null;
+  threshold: number | null;
+  speech_seconds: number | null;
+  session_method: string;
+  decided_by: number | null;
+  decided_by_login: string | null;
+}
+
+export interface AdminEnrollRequests extends Page<AdminEnrollRequest> {
+  /** Pending requests in total (all users), for the navigation badge. */
+  pending: number;
+}

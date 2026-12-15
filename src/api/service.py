@@ -192,10 +192,30 @@ class VoiceAccessService:
 
     def add_sample(self, user_id: int, data: bytes) -> dict[str, Any]:
         """Add one enrollment embedding to an existing user (template = mean, as before)."""
-        user = self._require_user(user_id)
+        self._require_user(user_id)
         emb, info = self._enroll_embedding(data)
+        return self.store_sample(user_id, emb, info)
+
+    def store_sample(self, user_id: int, emb: np.ndarray,
+                     info: dict[str, float]) -> dict[str, Any]:
+        """Append one served-model embedding (admin add-sample and approved user requests)."""
+        user = self._require_user(user_id)
         self.db.add_embedding(user_id, self.model_name, emb, self.clock())
         return self._enroll_result(user_id, user["name"], info)
+
+    def sample_embedding(self, data: bytes) -> tuple[np.ndarray, dict[str, float]]:
+        """Embedding of a free-speech sample under the enrollment speech minimum (422 if short)."""
+        return self._enroll_embedding(data)
+
+    def template_score(self, user_id: int, emb: np.ndarray) -> float:
+        """Cosine of `emb` against the user's current template (mean of served-model embeddings).
+
+        Same template and scoring as verify(); 409 if the user has no enrollment.
+        """
+        embs = self.db.get_embeddings(user_id, self.model_name)
+        if not embs:
+            raise ApiError(409, f"user has no enrollment for {self.model_name}")
+        return float(self.verifier.score_embedding(self.verifier.enroll_embeddings(embs), emb))
 
     def reenroll(self, user_id: int, data: bytes) -> dict[str, Any]:
         """Replace the user's embeddings of the served model with one new embedding."""

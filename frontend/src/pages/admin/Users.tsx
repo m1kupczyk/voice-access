@@ -231,10 +231,10 @@ function DeleteDialog({ user, onClose, onDone }: { user: AdminUser | null; onClo
   );
 }
 
-type SampleMode = "add" | "reenroll";
+export type SampleMode = "add" | "reenroll";
 
 /** "Dodaj próbkę" (one more embedding, template = mean) or "Zarejestruj od nowa" (replace them). */
-function SampleDialog({ target, onClose, onDone }: { target: { user: AdminUser; mode: SampleMode } | null; onClose: () => void; onDone: () => void }) {
+export function SampleDialog({ target, onClose, onDone }: { target: { user: AdminUser; mode: SampleMode } | null; onClose: () => void; onDone: () => void }) {
   const [rec, setRec] = useState<Recording | null>(null);
   const [confirming, setConfirming] = useState(false);
   const health = useHealth();
