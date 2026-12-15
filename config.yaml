@@ -236,6 +236,9 @@ api:
     split: unseen_device                    # unseen_device | speaker_disjoint: dev-fold model served
     detector: gmm                           # gmm | svm
     threshold: null                         # null = dev threshold from metrics.json; CM score >= threshold -> bona fide
+  protected_files:                          # demo "voice opens a resource": GET /files, GET /files/{id} (user session)
+    dir: data/protected                     # files in <dir>/<user_name>/ (gitignored, never committed); relative to the project root
+    require_voice_session: true             # a session opened by PIN gets 403; the verification decision is unchanged
 
 auth:                        # policy layer on top of /verify (roles, PIN fallback, lockout, admin API)
   password_hash:             # argon2id via argon2-cffi PasswordHasher; used for PINs and admin passwords
