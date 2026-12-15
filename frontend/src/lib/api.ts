@@ -1,7 +1,7 @@
 import type {
   AdminSettings, AdminStats, AdminUser, AttemptRow, AuditEntry, CreateUserResult, DailySource,
-  DeleteUserResult, EvalTables, Health, LoginChallenge, LoginResponse, Me, MyAttempt,
-  OperatorChallenge, Page, SettingKey, TestSeries, VerifyResult,
+  DeleteUserResult, EnrollSampleResult, EvalTables, Health, LoginChallenge, LoginResponse, Me,
+  MyAttempt, OperatorChallenge, Page, SettingKey, TestSeries, VerifyResult,
 } from "@/lib/types";
 
 /** Error from the API (status 0 = no connection). `body` keeps extra fields such as next_step. */
@@ -118,6 +118,10 @@ export const api = {
   users: () => request<AdminUser[]>("GET", "/admin/users"),
   createUser: async (name: string, pin: string, audio: Blob) =>
     request<CreateUserResult>("POST", "/admin/users", { json: { name, pin, audio_base64: await blobToBase64(audio) } }),
+  addSample: async (id: number, audio: Blob) =>
+    request<EnrollSampleResult>("POST", `/admin/users/${id}/samples`, { json: { audio_base64: await blobToBase64(audio) } }),
+  reenroll: async (id: number, audio: Blob) =>
+    request<EnrollSampleResult>("POST", `/admin/users/${id}/reenroll`, { json: { audio_base64: await blobToBase64(audio) } }),
   unlockUser: (id: number) => request<Record<string, unknown>>("POST", `/admin/users/${id}/unlock`),
   resetPin: (id: number, new_pin: string) => request<{ pin_set: boolean }>("POST", `/admin/users/${id}/reset-pin`, { json: { new_pin } }),
   deleteUser: (id: number) => request<DeleteUserResult>("DELETE", `/admin/users/${id}`),

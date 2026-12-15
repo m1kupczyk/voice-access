@@ -22,6 +22,7 @@ from src.api.schemas import (
     AdminCreateUserRequest,
     AdminLoginRequest,
     AdminLoginResponse,
+    EnrollSampleRequest,
     LoginResponse,
     LoginStartRequest,
     LoginStartResponse,
@@ -100,6 +101,16 @@ def _me(p: Principal) -> dict[str, Any]:
 def build_router(cfg: dict[str, Any], read_body: ReadBody) -> APIRouter:
     max_audio = int(cfg["api"]["max_upload_bytes"])
     max_create = int(cfg["auth"]["admin_create_max_body_bytes"])
+
+    def _b64_audio(text: str) -> bytes:
+        try:
+            audio = base64.b64decode(text, validate=True)
+        except (binascii.Error, ValueError):
+            raise ApiError(422, "audio_base64 is not valid base64") from None
+        if len(audio) > max_audio:
+            raise ApiError(413, f"upload larger than {max_audio} bytes")
+        return audio
+
     csrf = [Depends(csrf_guard)]
     r = APIRouter()
 
@@ -187,14 +198,28 @@ def build_router(cfg: dict[str, Any], read_body: ReadBody) -> APIRouter:
             body = AdminCreateUserRequest.model_validate_json(raw)
         except ValidationError:
             raise ApiError(422, "body must be JSON {name, pin, audio_base64}") from None
-        try:
-            audio = base64.b64decode(body.audio_base64, validate=True)
-        except (binascii.Error, ValueError):
-            raise ApiError(422, "audio_base64 is not valid base64") from None
-        if len(audio) > max_audio:
-            raise ApiError(413, f"upload larger than {max_audio} bytes")
         return await run_in_threadpool(_ops(request).create_user, admin, body.name,
-                                       body.pin.get_secret_value(), audio)
+                                       body.pin.get_secret_value(), _b64_audio(body.audio_base64))
+
+    async def _sample_body(request: Request) -> bytes:
+        raw = await read_body(request, max_create)
+        try:
+            body = EnrollSampleRequest.model_validate_json(raw)
+        except ValidationError:
+            raise ApiError(422, "body must be JSON {audio_base64}") from None
+        return _b64_audio(body.audio_base64)
+
+    @r.post("/admin/users/{user_id}/samples", dependencies=csrf)
+    async def admin_add_sample(request: Request, user_id: int,
+                               admin: AdminDep) -> dict[str, Any]:
+        audio = await _sample_body(request)
+        return await run_in_threadpool(_ops(request).add_sample, admin, user_id, audio)
+
+    @r.post("/admin/users/{user_id}/reenroll", dependencies=csrf)
+    async def admin_reenroll(request: Request, user_id: int,
+                             admin: AdminDep) -> dict[str, Any]:
+        audio = await _sample_body(request)
+        return await run_in_threadpool(_ops(request).reenroll, admin, user_id, audio)
 
     @r.post("/admin/users/{user_id}/unlock", dependencies=csrf)
     async def admin_unlock(request: Request, user_id: int,

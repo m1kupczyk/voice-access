@@ -11,6 +11,7 @@ class EnrollResponse(BaseModel):
     model_name: str
     n_embeddings: int
     audio_seconds: float
+    speech_seconds: float   # VAD speech in the upload (checked against api.min_enroll_speech_seconds)
 
 
 class ChallengeResponse(BaseModel):
@@ -97,6 +98,7 @@ class HealthResponse(BaseModel):
     replay_enabled: bool
     audio_bits_per_second: int
     quality_hints: QualityHints
+    min_enroll_speech_seconds: float   # server-enforced enrollment minimum (VAD speech)
     scenarios: list[str]
     csrf_header: str        # name only: the server checks presence, a cross-site page cannot set it
 
@@ -133,6 +135,10 @@ class AdminCreateUserRequest(BaseModel):
     name: str
     pin: SecretStr
     audio_base64: str    # free-speech recording; decoded in memory like /enroll
+
+
+class EnrollSampleRequest(BaseModel):
+    audio_base64: str    # free-speech recording for add-sample / re-enroll, decoded in memory
 
 
 class ResetPinRequest(BaseModel):

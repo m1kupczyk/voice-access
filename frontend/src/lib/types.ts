@@ -17,6 +17,8 @@ export interface Health {
   replay_enabled: boolean;
   audio_bits_per_second: number;
   quality_hints: QualityHintThresholds;
+  /** Server-enforced enrollment minimum: seconds of VAD speech (api.min_enroll_speech_seconds). */
+  min_enroll_speech_seconds: number;
   scenarios: string[];
   csrf_header: string;
 }
@@ -249,7 +251,19 @@ export interface CreateUserResult {
   model_name: string;
   n_embeddings: number;
   audio_seconds: number;
+  speech_seconds: number;
   pin_set: boolean;
+}
+
+/** POST /admin/users/{id}/samples and /reenroll (removed: re-enroll only). */
+export interface EnrollSampleResult {
+  user_id: number;
+  name: string;
+  model_name: string;
+  n_embeddings: number;
+  audio_seconds: number;
+  speech_seconds: number;
+  removed?: number;
 }
 
 export interface DeleteUserResult {

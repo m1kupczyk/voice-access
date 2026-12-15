@@ -19,7 +19,7 @@ from src.api.db import Database
 from src.challenge.asr import WhisperASR
 from src.challenge.digits import challenge_from_config
 from src.challenge.pipeline import decide, rejection_reason
-from src.data.audio import process_audio
+from src.data.audio import process_audio, speech_seconds
 from src.eval.live_stats import aggregate, attempts_csv
 from src.models.ecapa import EcapaEmbedder
 from src.repro import git_commit_hash, git_dirty_files
@@ -161,22 +161,48 @@ class VoiceAccessService:
             raise ApiError(404, f"unknown user {user_id}")
         return user
 
+    def _enroll_embedding(self, data: bytes) -> tuple[np.ndarray, dict[str, float]]:
+        """Decode free speech, require api.min_enroll_speech_seconds of VAD speech, embed it."""
+        audio = decode_audio(data, self.cfg)
+        a = self.cfg["audio"]
+        sr = int(a["sample_rate"])
+        speech = speech_seconds(audio, sr, a["vad"], float(a["eps"]))
+        min_s = float(self.cfg["api"]["min_enroll_speech_seconds"])
+        if speech < min_s:
+            raise ApiError(422, f"enrollment speech too short: {speech:.1f} s < {min_s:.1f} s")
+        with self._infer_lock:
+            emb = self.embedder.embed(audio)
+        return emb, {"audio_seconds": audio.size / sr, "speech_seconds": speech}
+
+    def _enroll_result(self, user_id: int, name: str, info: dict[str, float]) -> dict[str, Any]:
+        return {"user_id": user_id, "name": name, "model_name": self.model_name,
+                "n_embeddings": len(self.db.get_embeddings(user_id, self.model_name)), **info}
+
     def enroll(self, name: str, data: bytes) -> dict[str, Any]:
         """Embed free speech; create the user or add an embedding to an existing one."""
         name = name.strip()
         if not name or len(name) > int(self.cfg["api"]["max_name_length"]):
             raise ApiError(422, "name must be 1..max_name_length characters")
-        audio = decode_audio(data, self.cfg)
-        with self._infer_lock:
-            emb = self.embedder.embed(audio)
+        emb, info = self._enroll_embedding(data)
         now = self.clock()
         user = self.db.get_user_by_name(name)
         user_id = int(user["id"]) if user is not None else self.db.create_user(name, now)
         self.db.add_embedding(user_id, self.model_name, emb, now)
-        sr = int(self.cfg["audio"]["sample_rate"])
-        return {"user_id": user_id, "name": name, "model_name": self.model_name,
-                "n_embeddings": len(self.db.get_embeddings(user_id, self.model_name)),
-                "audio_seconds": audio.size / sr}
+        return self._enroll_result(user_id, name, info)
+
+    def add_sample(self, user_id: int, data: bytes) -> dict[str, Any]:
+        """Add one enrollment embedding to an existing user (template = mean, as before)."""
+        user = self._require_user(user_id)
+        emb, info = self._enroll_embedding(data)
+        self.db.add_embedding(user_id, self.model_name, emb, self.clock())
+        return self._enroll_result(user_id, user["name"], info)
+
+    def reenroll(self, user_id: int, data: bytes) -> dict[str, Any]:
+        """Replace the user's embeddings of the served model with one new embedding."""
+        user = self._require_user(user_id)
+        emb, info = self._enroll_embedding(data)
+        removed = self.db.replace_embeddings(user_id, self.model_name, emb, self.clock())
+        return {**self._enroll_result(user_id, user["name"], info), "removed": removed}
 
     def challenge(self, user_id: int, purpose: str | None = None) -> dict[str, Any]:
         """Random digits (secrets) and a one-time nonce with expiry; `purpose` tags login flows."""
@@ -297,6 +323,7 @@ class VoiceAccessService:
                 "replay_enabled": self.replay is not None,
                 "audio_bits_per_second": int(self.cfg["api"]["audio_bits_per_second"]),
                 "quality_hints": {k: float(v) for k, v in self.cfg["api"]["quality_hints"].items()},
+                "min_enroll_speech_seconds": float(self.cfg["api"]["min_enroll_speech_seconds"]),
                 "scenarios": [str(s) for s in self.cfg["api"]["scenarios"]],
                 "csrf_header": str(self.cfg["auth"]["csrf_header"])}
 

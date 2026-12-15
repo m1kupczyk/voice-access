@@ -115,7 +115,8 @@ export function NewUserPage() {
               <CardTitle>Nagranie swobodnej wypowiedzi</CardTitle>
               <CardDescription>
                 Poproś użytkownika, aby mówił naturalnie (np. o swoim dniu) przez kilkadziesiąt sekund
-                {health.data ? `, co najmniej ${fmtNumber(health.data.quality_hints.min_seconds_enroll, 0)} s` : ""}. Wskazówki jakości są tylko poradą i nie wpływają na rejestrację.
+                {health.data ? `, co najmniej ${fmtNumber(health.data.quality_hints.min_seconds_enroll, 0)} s` : ""}.
+                {health.data ? ` Serwer odrzuci nagranie z mniej niż ${fmtNumber(health.data.min_enroll_speech_seconds, 0)} s mowy (liczonej bez ciszy i pauz);` : ""} pozostałe wskazówki jakości są tylko poradą.
               </CardDescription>
             </CardHeader>
             <CardContent className="flex flex-col gap-4">

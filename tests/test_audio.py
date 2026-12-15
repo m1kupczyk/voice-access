@@ -7,7 +7,7 @@ import pytest
 import soundfile as sf
 
 from src.config import load_config
-from src.data.audio import load_audio, resample, to_mono, vad_trim
+from src.data.audio import load_audio, resample, speech_seconds, to_mono, vad_trim
 from src.data.voxceleb import build_manifest, check_trials, load_trials
 
 SEED = 0
@@ -105,3 +105,11 @@ def test_voxceleb_flat_layout_found(cfg: dict, tmp_path) -> None:
     assert missing == [] and n == 2
     manifest = build_manifest(tmp_path, cfg)
     assert sorted(manifest["utt_id"]) == sorted(utts)
+
+
+def test_speech_seconds_excludes_pauses(cfg: dict) -> None:
+    sr, v = 16000, cfg["audio"]["vad"]
+    burst = _tone(220.0, sr, 1.0)
+    x = np.concatenate([np.zeros(sr), burst, np.zeros(3 * sr), burst, np.zeros(sr)])
+    assert speech_seconds(x, sr, v) == pytest.approx(2.0, abs=0.1)   # vad_trim span: ~5 s
+    assert speech_seconds(np.zeros(5 * sr, dtype=np.float32), sr, v) == 0.0

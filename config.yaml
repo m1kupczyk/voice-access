@@ -208,6 +208,14 @@ api:
   nonce_bytes: 16                           # secrets.token_urlsafe entropy
   max_upload_bytes: 10485760                # 10 MiB per upload
   min_audio_seconds: 1.0                    # decoded audio shorter than this is rejected
+  # Enrollment (/enroll, /admin/users and its add-sample / re-enroll actions): seconds of speech
+  # by the energy VAD (audio.vad, the one the CM uses; speech frames only, pauses excluded),
+  # measured on the decoded upload; fewer -> 422. Existing embeddings are not re-checked.
+  # Source: offline own-corpus enrollment = one kind=free clip (data/raw/own/recordings.csv:
+  # spk01/s1/free_01.wav, spk01/s2/free_01.wav; 60.0 s files, 48.24 s and 46.74 s of speech by
+  # this VAD), so the bound stays well below it; 15 s is about the speech in a 20 s recording
+  # (quality_hints.min_seconds_enroll) at the speech ratio of those clips.
+  min_enroll_speech_seconds: 15.0
   max_name_length: 64
   ffmpeg_bin: ffmpeg                        # decodes browser formats (webm/opus, mp4) via pipes
   ffmpeg_timeout_seconds: 30

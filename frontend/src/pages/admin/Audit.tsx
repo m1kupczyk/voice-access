@@ -21,6 +21,8 @@ const ACTION_PL: Record<string, string> = {
   admin_logout: "Wylogowanie administratora",
   create_user: "Rejestracja użytkownika",
   enroll: "Nagranie wzorcowe (legacy)",
+  add_sample: "Dodanie próbki głosu",
+  reenroll: "Ponowna rejestracja głosu",
   unlock_user: "Odblokowanie konta",
   reset_pin: "Reset PIN-u",
   delete_user: "Usunięcie użytkownika",

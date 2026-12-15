@@ -109,6 +109,7 @@ def cfg(tmp_path: Path) -> dict[str, Any]:
     c["paths"]["embeddings_dir"] = str(tmp_path / "emb")
     c["api"]["replay"].update(enabled=False, model_path=None)  # tests enable the CM explicitly
     c["auth"]["password_hash"].update(FAST_ARGON2)
+    c["api"]["min_enroll_speech_seconds"] = 1.5   # test tones are 2 s of 'speech'
     return c
 
 
