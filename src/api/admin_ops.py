@@ -65,11 +65,12 @@ class AdminOps:
             with self.auth.user_lock(int(r["id"])):
                 self.auth.normalize(int(r["id"]))
         rows = self.db.execute(f"""
-            SELECT u.*, (SELECT COUNT(*) FROM embeddings e WHERE e.user_id = u.id) AS n_emb,
+            SELECT u.*, (SELECT COUNT(*) FROM embeddings e WHERE e.user_id = u.id
+                         AND e.model_name = ?) AS n_emb,
                    (SELECT MAX(created_at) FROM attempts a WHERE a.user_id = u.id) AS last_voice,
                    (SELECT MAX(created_at) FROM auth_events e WHERE e.user_id = u.id
                     AND e.event IN ({_PIN_IN})) AS last_pin
-            FROM users u ORDER BY u.id""").fetchall()
+            FROM users u ORDER BY u.id""", (self.svc.model_name,)).fetchall()
         out = []
         for r in rows:
             last = max(((r["last_voice"], "voice"), (r["last_pin"], "pin")),
@@ -95,6 +96,25 @@ class AdminOps:
         self.auth.audit(admin, "create_user", f"user:{uid}",
                         new={"name": name, "n_embeddings": res["n_embeddings"], "pin_set": True})
         return {**res, "pin_set": True}
+
+    def add_sample(self, admin: Principal, user_id: int, audio: bytes) -> dict[str, Any]:
+        """One more enrollment embedding (served model); the template stays their mean."""
+        self._user(user_id)
+        before = len(self.db.get_embeddings(user_id, self.svc.model_name))
+        res = self.svc.add_sample(user_id, audio)
+        self.auth.audit(admin, "add_sample", f"user:{user_id}", {"n_embeddings": before},
+                        {"n_embeddings": res["n_embeddings"], "model_name": res["model_name"],
+                         "speech_seconds": round(res["speech_seconds"], 1)})
+        return res
+
+    def reenroll(self, admin: Principal, user_id: int, audio: bytes) -> dict[str, Any]:
+        """Replace the served model's embeddings of the user with one new embedding."""
+        self._user(user_id)
+        res = self.svc.reenroll(user_id, audio)
+        self.auth.audit(admin, "reenroll", f"user:{user_id}", {"n_embeddings": res["removed"]},
+                        {"n_embeddings": res["n_embeddings"], "model_name": res["model_name"],
+                         "speech_seconds": round(res["speech_seconds"], 1)})
+        return res
 
     def unlock(self, admin: Principal, user_id: int) -> dict[str, Any]:
         with self.auth.user_lock(user_id):

@@ -230,6 +230,18 @@ class Database:
             "VALUES (?, ?, ?, ?, ?)", (user_id, model_name, int(v.size), vector_to_blob(v), now))
         return int(cur.lastrowid)
 
+    def replace_embeddings(self, user_id: int, model_name: str, vector: np.ndarray,
+                           now: float) -> int:
+        """Delete the user's embeddings of `model_name` and store `vector`, atomically.
+
+        Returns the number of embeddings removed; other models' embeddings are kept.
+        """
+        with self.transaction() as c:
+            removed = c.execute("DELETE FROM embeddings WHERE user_id = ? AND model_name = ?",
+                                (user_id, model_name)).rowcount
+            self.add_embedding(user_id, model_name, vector, now)
+        return int(removed)
+
     def get_embeddings(self, user_id: int, model_name: str) -> list[np.ndarray]:
         rows = self._exec(
             "SELECT dim, vector FROM embeddings WHERE user_id = ? AND model_name = ? ORDER BY id",

@@ -295,6 +295,8 @@ def test_admin_only_access(env: Env) -> None:
                    ("get", "/stats.csv"), ("post", "/enroll?name=x"),
                    ("delete", f"/users/{uid}"), ("post", f"/admin/users/{uid}/unlock"),
                    ("delete", f"/admin/users/{uid}"), ("put", "/admin/settings"),
+                   ("post", f"/admin/users/{uid}/samples"),
+                   ("post", f"/admin/users/{uid}/reenroll"),
                    ("get", f"/challenge?user_id={uid}"),
                    ("post", f"/verify?user_id={uid}&nonce=x")]
     env.client.cookies.delete(_cookies(env)[1])
@@ -319,6 +321,8 @@ def test_csrf_header_required(env: Env) -> None:
                              ("put", "/admin/settings", {"json": {"lock_minutes": 1}}),
                              ("post", f"/admin/users/{uid}/unlock", {}),
                              ("delete", f"/admin/users/{uid}", {}),
+                             ("post", f"/admin/users/{uid}/samples", {"json": {}}),
+                             ("post", f"/admin/users/{uid}/reenroll", {"json": {}}),
                              ("post", "/enroll?name=x", {"content": wav_bytes(220.0)}),
                              ("get", f"/challenge?user_id={uid}", {}),
                              ("post", f"/verify?user_id={uid}&nonce=x",
@@ -680,3 +684,80 @@ def test_new_user_requires_pin(env: Env, body: dict[str, str]) -> None:
         **body, "audio_base64": base64.b64encode(wav_bytes(220.0)).decode()})
     assert r.status_code == 422
     assert env.service.db.get_user_by_name("spk09") is None
+
+
+# Enrollment quality: api.min_enroll_speech_seconds (VAD speech, not file length)
+
+def _b64(data: bytes) -> str:
+    return base64.b64encode(data).decode()
+
+
+def _padded_tone(hz: float, tone_s: float, total_s: float, sr: int = 16000) -> bytes:
+    """Tone of `tone_s` seconds inside `total_s` seconds of digital silence."""
+    import io
+
+    import numpy as np
+    import soundfile as sf
+
+    x = np.zeros(int(total_s * sr))
+    t = np.arange(int(tone_s * sr)) / sr
+    x[sr:sr + t.size] = 0.5 * np.sin(2 * np.pi * hz * t)
+    buf = io.BytesIO()
+    sf.write(buf, x, sr, format="WAV", subtype="PCM_16")
+    return buf.getvalue()
+
+
+def _n_emb(env: Env, uid: int) -> int:
+    return len(env.service.db.get_embeddings(uid, env.service.model_name))
+
+
+def _audit(env: Env, action: str) -> list[dict[str, Any]]:
+    return [a for a in env.client.get("/admin/audit").json()["items"] if a["action"] == action]
+
+
+@pytest.mark.parametrize("audio", [_padded_tone(220.0, 1.0, 6.0), _padded_tone(220.0, 0.0, 6.0)],
+                         ids=["short_speech_long_file", "silence"])
+def test_enroll_speech_too_short_422(env: Env, audio: bytes) -> None:
+    uid = create_user(env)
+    r = env.client.post("/enroll?name=spk09", content=audio)
+    assert r.status_code == 422 and r.json()["detail"].startswith("enrollment speech too short")
+    r = env.client.post("/admin/users", json={"name": "spk09", "pin": PIN, "audio_base64": _b64(audio)})
+    assert r.status_code == 422 and env.service.db.get_user_by_name("spk09") is None
+    for action in ("samples", "reenroll"):
+        r = env.client.post(f"/admin/users/{uid}/{action}", json={"audio_base64": _b64(audio)})
+        assert r.status_code == 422, action
+    assert _n_emb(env, uid) == 1
+    assert env.client.get("/health").json()["min_enroll_speech_seconds"] == 1.5
+
+
+def test_add_sample_and_reenroll(env: Env) -> None:
+    uid = create_user(env)
+    r = env.client.post(f"/admin/users/{uid}/samples", json={"audio_base64": _b64(wav_bytes(SPEAKER_A_HZ))})
+    assert r.status_code == 200, r.text
+    assert r.json()["n_embeddings"] == 2 == _n_emb(env, uid)
+    assert r.json()["speech_seconds"] >= 1.5
+    users = {u["id"]: u for u in env.client.get("/admin/users").json()}
+    assert users[uid]["n_embeddings"] == 2
+    a = _audit(env, "add_sample")[0]
+    assert a["target"] == f"user:{uid}" and a["admin_login"] == "admin"
+
+    env.service.db.add_embedding(uid, "other-model", [1.0, 0.0, 0.0], env.clock())
+    r = env.client.post(f"/admin/users/{uid}/reenroll", json={"audio_base64": _b64(wav_bytes(SPEAKER_B_HZ))})
+    assert r.status_code == 200, r.text
+    assert r.json()["n_embeddings"] == 1 == _n_emb(env, uid) and r.json()["removed"] == 2
+    assert len(env.service.db.get_embeddings(uid, "other-model")) == 1   # other models kept
+    assert _audit(env, "reenroll")[0]["target"] == f"user:{uid}"
+    # The new template is speaker B: B is accepted, A is rejected.
+    assert voice_login(env, "spk01", ok=True, hz=SPEAKER_B_HZ).status_code == 200
+    drop_user_session(env)
+    assert voice_login(env, "spk01", ok=True, hz=SPEAKER_A_HZ).status_code == 401
+
+
+def test_add_sample_unknown_user_and_bad_body(env: Env) -> None:
+    r = env.client.post("/admin/users/999/samples", json={"audio_base64": _b64(wav_bytes(SPEAKER_A_HZ))})
+    assert r.status_code == 404
+    uid = create_user(env)
+    assert env.client.post(f"/admin/users/{uid}/reenroll", json={"audio": "x"}).status_code == 422
+    assert env.client.post(f"/admin/users/{uid}/reenroll",
+                           json={"audio_base64": "%%%"}).status_code == 422
+    assert _n_emb(env, uid) == 1 and not _audit(env, "reenroll")

@@ -23,6 +23,7 @@ export const DZIEN = ["dzień", "dni", "dni"] as const;
 export const ZMIANA = ["zmiana", "zmiany", "zmian"] as const;
 export const KONTO_ZABLOKOWANE = ["konto zablokowane", "konta zablokowane", "kont zablokowanych"] as const;
 export const NAGRANIE_WZORCOWE = ["nagranie wzorcowe", "nagrania wzorcowe", "nagrań wzorcowych"] as const;
+export const PROBKA = ["próbka", "próbki", "próbek"] as const;
 export const WSKAZOWKA = ["wskazówka", "wskazówki", "wskazówek"] as const;
 
 export const NONE = ["", "", ""] as const;

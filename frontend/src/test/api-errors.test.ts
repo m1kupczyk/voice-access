@@ -23,6 +23,9 @@ describe("errorMessage", () => {
   it("maps parametrised details", () => {
     expect(errorMessage(new ApiError(422, "PIN must be 4-8 digits"))).toBe("PIN musi mieć od 4 do 8 cyfr.");
     expect(errorMessage(new ApiError(400, "audio too short: 0.42 s < 1.0 s"))).toBe("Nagranie jest za krótkie (0,42 s, minimum 1,0 s).");
+    expect(errorMessage(new ApiError(422, "enrollment speech too short: 3.2 s < 15.0 s"))).toBe(
+      "Za mało mowy w nagraniu (3,2 s, wymagane co najmniej 15,0 s, liczone bez ciszy i pauz). Nagraj dłuższą swobodną wypowiedź.",
+    );
     expect(errorMessage(new ApiError(400, "cannot decode audio: invalid data"))).toMatch(/odczytać nagrania/);
     expect(errorMessage(new ApiError(404, "unknown user 7"))).toBe("Nie znaleziono użytkownika.");
   });

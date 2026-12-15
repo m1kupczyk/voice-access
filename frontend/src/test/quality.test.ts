@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { accumulate, emptyStats, meterLevel, qualityHints, rmsDbfs } from "@/lib/quality";
+import { accumulate, emptyStats, meterLevel, minRecordingSeconds, qualityHints, rmsDbfs } from "@/lib/quality";
 import { pickMime, MIME_FALLBACKS, AUDIO_CONSTRAINTS } from "@/hooks/useRecorder";
 import { isSequential, pinChecks } from "@/lib/pinRules";
 import { toCsv } from "@/lib/csv";
@@ -10,6 +10,25 @@ const T: QualityHintThresholds = { min_rms_dbfs: -45, clip_level: 0.99, max_clip
 function sine(amp: number, n = 4800): Float32Array {
   return Float32Array.from({ length: n }, (_, i) => amp * Math.sin((2 * Math.PI * 220 * i) / 48000));
 }
+
+describe("too-short criterion", () => {
+  const health = { quality_hints: T, min_enroll_speech_seconds: 15 };
+  const ok = accumulate(emptyStats(), sine(0.3), T.clip_level);
+
+  it("enrollment uses the server minimum, not the 20 s recommendation", () => {
+    expect(minRecordingSeconds("enroll", health)).toBe(15);
+    expect(minRecordingSeconds("challenge", health)).toBe(T.min_seconds_challenge);
+  });
+
+  it("a recording the server can accept is never flagged too short", () => {
+    const min = minRecordingSeconds("enroll", health);
+    // 18 s with all of it speech passes the server (>= 15 s of speech): no warning.
+    expect(qualityHints(ok, 18, min, T)).toEqual([]);
+    expect(qualityHints(ok, 15, min, T)).toEqual([]);
+    // Under 15 s even pure speech is rejected by the server: warning.
+    expect(qualityHints(ok, 14.9, min, T)).toEqual(["too_short"]);
+  });
+});
 
 describe("quality hints", () => {
   it("a normal recording has no hints", () => {

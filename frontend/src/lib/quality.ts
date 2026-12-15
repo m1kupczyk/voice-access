@@ -1,4 +1,4 @@
-import type { QualityHintThresholds } from "@/lib/types";
+import type { Health, QualityHintThresholds } from "@/lib/types";
 
 /** Running signal statistics of a recording (client side only). */
 export interface LevelStats {
@@ -50,6 +50,16 @@ export function qualityHints(stats: LevelStats, seconds: number, minSeconds: num
     if (stats.clipped / stats.samples > t.max_clip_fraction) out.push("clipping");
   }
   return out;
+}
+
+/**
+ * Duration below which the recorder shows "too short".
+ * Enrollment: the server minimum api.min_enroll_speech_seconds (VAD speech). Speech never exceeds
+ * the duration, so a shorter recording is always rejected and one the server accepts is never
+ * flagged; quality_hints.min_seconds_enroll is only the recommendation in the wizard text.
+ */
+export function minRecordingSeconds(kind: "challenge" | "enroll", health: Pick<Health, "quality_hints" | "min_enroll_speech_seconds">): number {
+  return kind === "enroll" ? health.min_enroll_speech_seconds : health.quality_hints.min_seconds_challenge;
 }
 
 /** Instant level of a block for the meter, 0..1 (RMS mapped from -60..0 dBFS). */

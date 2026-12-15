@@ -24,6 +24,7 @@ const DETAIL_PL: Record<string, string> = {
 const PATTERNS: [RegExp, (m: RegExpMatchArray) => string][] = [
   [/^PIN must be (\d+)-(\d+) digits$/, (m) => `PIN musi mieć od ${m[1]} do ${m[2]} cyfr.`],
   [/^audio too short: ([\d.]+) s < ([\d.]+) s$/, (m) => `Nagranie jest za krótkie (${m[1]?.replace(".", ",")} s, minimum ${m[2]?.replace(".", ",")} s).`],
+  [/^enrollment speech too short: ([\d.]+) s < ([\d.]+) s$/, (m) => `Za mało mowy w nagraniu (${m[1]?.replace(".", ",")} s, wymagane co najmniej ${m[2]?.replace(".", ",")} s, liczone bez ciszy i pauz). Nagraj dłuższą swobodną wypowiedź.`],
   [/^cannot decode audio/, () => "Nie udało się odczytać nagrania. Spróbuj ponownie."],
   [/^upload larger than/, () => "Nagranie jest za duże."],
   [/^unknown user/, () => "Nie znaleziono użytkownika."],

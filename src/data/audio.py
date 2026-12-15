@@ -91,6 +91,21 @@ def vad_trim(wav: np.ndarray, sr: int, vad_cfg: dict[str, Any], eps: float = 1e-
     return wav[:0] if b is None else wav[b[0]:b[1]]
 
 
+def speech_seconds(wav: np.ndarray, sr: int, vad_cfg: dict[str, Any], eps: float = 1e-8) -> float:
+    """Seconds covered by the VAD speech frames (kept runs, frames merged, no padding).
+
+    Unlike the `vad_trim` span, pauses between speech runs do not count. 0.0 for silence.
+    """
+    kept, frame, hop = _vad_frames(wav, sr, vad_cfg, eps)
+    on = np.flatnonzero(kept)
+    if on.size == 0:
+        return 0.0
+    covered = np.zeros(wav.size, dtype=bool)
+    for i in on:
+        covered[i * hop:i * hop + frame] = True
+    return float(covered.sum()) / sr
+
+
 def speech_level_snr(
     wav: np.ndarray, sr: int, vad_cfg: dict[str, Any], eps: float, noise_percentile: float
 ) -> tuple[float, float, float]:
