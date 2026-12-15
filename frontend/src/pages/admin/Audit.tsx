@@ -32,8 +32,6 @@ const ACTION_PL: Record<string, string> = {
   delete_user: "Usunięcie użytkownika",
   settings_change: "Zmiana ustawienia",
   export_attempts_csv: "Eksport CSV (/stats.csv)",
-  file_download: "Pobranie pliku (użytkownik)",
-  file_denied: "Odmowa pobrania pliku (użytkownik)",
 };
 const ALL = "all";
 
@@ -65,7 +63,7 @@ export function AuditPage() {
   const pages = q.data ? Math.max(1, Math.ceil(q.data.total / size)) : 1;
   return (
     <>
-      <PageHeader title="Dziennik zmian" description="Każda operacja administracyjna z wartościami przed i po (nigdy PIN ani hasło) oraz pobrania chronionych plików przez użytkowników." />
+      <PageHeader title="Dziennik zmian" description="Każda operacja administracyjna z wartościami przed i po (nigdy PIN ani hasło)." />
       <div className="mb-4 flex max-w-xs flex-col gap-1.5">
         <Label htmlFor="audit-action">Akcja</Label>
         <Select value={action} onValueChange={(v) => { setAction(v); setPage(0); }}>

@@ -24,20 +24,6 @@ export function fmtDay(iso: string): string {
   return dateOnly.format(new Date(y ?? 1970, (m ?? 1) - 1, d ?? 1));
 }
 
-const BYTE_UNITS = ["B", "KB", "MB", "GB"] as const;
-const BYTE_STEP = 1024;
-
-/** Bytes -> "512 B", "1,5 KB", "2,0 MB" (binary steps). */
-export function fmtBytes(n: number): string {
-  let v = n;
-  let i = 0;
-  while (v >= BYTE_STEP && i < BYTE_UNITS.length - 1) {
-    v /= BYTE_STEP;
-    i += 1;
-  }
-  return `${i === 0 ? String(v) : fmtNumber(v, 1)} ${BYTE_UNITS[i]}`;
-}
-
 /** Seconds -> "m:ss", or "h:mm:ss" from one hour. */
 export function fmtClock(seconds: number): string {
   const s = Math.max(0, Math.ceil(seconds));

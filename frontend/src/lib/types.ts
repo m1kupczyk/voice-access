@@ -286,19 +286,6 @@ export interface EnrollRequest {
   note: string | null;
 }
 
-/** GET /files: own protected files (403 "voice session required" in a PIN session). */
-export interface ProtectedFile {
-  /** Opaque id (SHA-256 of the name); downloads go by id, never by name. */
-  id: string;
-  name: string;
-  size: number;
-}
-
-export interface MyFiles {
-  items: ProtectedFile[];
-  require_voice_session: boolean;
-}
-
 export interface MyEnrollRequests {
   /** False in a PIN session: a sample can be added only in a session opened by voice. */
   can_add_sample: boolean;
