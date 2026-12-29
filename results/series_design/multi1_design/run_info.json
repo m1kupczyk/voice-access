@@ -1,0 +1,9 @@
+{
+  "experiment": "series_design",
+  "run_id": "multi1_design",
+  "seed": 1234,
+  "num_threads": 1,
+  "git_commit": "00a7b3aa080c37e6201845e2eda2917211f8b03e",
+  "git_dirty": false,
+  "git_dirty_files": []
+}

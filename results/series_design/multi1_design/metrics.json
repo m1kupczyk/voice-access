@@ -1,0 +1,1034 @@
+{
+  "kind": "sample_size_design",
+  "confidence": 0.95,
+  "icc": 0.1,
+  "note": "computed from planned trial counts, no recordings involved",
+  "rows": [
+    {
+      "id": "WN-01",
+      "metric": "FAR offline",
+      "limit": 0.05,
+      "new_speakers": 2,
+      "n": 120,
+      "per_speaker": 60,
+      "n_effective": 17.391304347826086,
+      "upper_zero_errors": {
+        "0.05": 0.09390354911157014,
+        "0.1": 0.1582351722650403,
+        "0.2": 0.27352032709405544
+      },
+      "max_errors": {
+        "0.05": -1,
+        "0.1": -1,
+        "0.2": -1
+      }
+    },
+    {
+      "id": "WN-01",
+      "metric": "FAR offline",
+      "limit": 0.05,
+      "new_speakers": 3,
+      "n": 270,
+      "per_speaker": 90,
+      "n_effective": 27.272727272727273,
+      "upper_zero_errors": {
+        "0.05": 0.058677437030231365,
+        "0.1": 0.10402567065029397,
+        "0.2": 0.18827342731722843
+      },
+      "max_errors": {
+        "0.05": -1,
+        "0.1": -1,
+        "0.2": -1
+      }
+    },
+    {
+      "id": "WN-01",
+      "metric": "FAR offline",
+      "limit": 0.05,
+      "new_speakers": 4,
+      "n": 480,
+      "per_speaker": 120,
+      "n_effective": 37.2093023255814,
+      "upper_zero_errors": {
+        "0.05": 0.04244843623141342,
+        "0.1": 0.07735460418926551,
+        "0.2": 0.1433959628341922
+      },
+      "max_errors": {
+        "0.05": 2,
+        "0.1": -1,
+        "0.2": -1
+      }
+    },
+    {
+      "id": "WN-01",
+      "metric": "FAR offline",
+      "limit": 0.05,
+      "new_speakers": 5,
+      "n": 750,
+      "per_speaker": 150,
+      "n_effective": 47.16981132075472,
+      "upper_zero_errors": {
+        "0.05": 0.033188675607953,
+        "0.1": 0.06153481887136341,
+        "0.2": 0.11575821270260998
+      },
+      "max_errors": {
+        "0.05": 7,
+        "0.1": -1,
+        "0.2": -1
+      }
+    },
+    {
+      "id": "WN-01",
+      "metric": "FAR offline",
+      "limit": 0.05,
+      "new_speakers": 6,
+      "n": 1080,
+      "per_speaker": 180,
+      "n_effective": 57.14285714285714,
+      "upper_zero_errors": {
+        "0.05": 0.027222182226270004,
+        "0.1": 0.05107481091094543,
+        "0.2": 0.0970398014033231
+      },
+      "max_errors": {
+        "0.05": 14,
+        "0.1": -1,
+        "0.2": -1
+      }
+    },
+    {
+      "id": "WN-01",
+      "metric": "FAR offline",
+      "limit": 0.05,
+      "new_speakers": 7,
+      "n": 1470,
+      "per_speaker": 210,
+      "n_effective": 67.12328767123287,
+      "upper_zero_errors": {
+        "0.05": 0.02306397009199554,
+        "0.1": 0.043649017819464016,
+        "0.2": 0.08352700836176309
+      },
+      "max_errors": {
+        "0.05": 24,
+        "0.1": 5,
+        "0.2": -1
+      }
+    },
+    {
+      "id": "WN-02",
+      "metric": "FAR live",
+      "limit": 0.1,
+      "new_speakers": 2,
+      "n": 18,
+      "per_speaker": 9,
+      "n_effective": 10.0,
+      "upper_zero_errors": {
+        "0.05": 0.20784753474069417,
+        "0.1": 0.2588655508930522,
+        "0.2": 0.3512558643204191
+      },
+      "max_errors": {
+        "0.05": -1,
+        "0.1": -1,
+        "0.2": -1
+      }
+    },
+    {
+      "id": "WN-02",
+      "metric": "FAR live",
+      "limit": 0.1,
+      "new_speakers": 3,
+      "n": 27,
+      "per_speaker": 9,
+      "n_effective": 15.0,
+      "upper_zero_errors": {
+        "0.05": 0.14387104518312469,
+        "0.1": 0.18103627252208462,
+        "0.2": 0.2505966501864903
+      },
+      "max_errors": {
+        "0.05": -1,
+        "0.1": -1,
+        "0.2": -1
+      }
+    },
+    {
+      "id": "WN-02",
+      "metric": "FAR live",
+      "limit": 0.1,
+      "new_speakers": 4,
+      "n": 36,
+      "per_speaker": 9,
+      "n_effective": 20.0,
+      "upper_zero_errors": {
+        "0.05": 0.109970525623277,
+        "0.1": 0.13910834066826516,
+        "0.2": 0.1945534557280782
+      },
+      "max_errors": {
+        "0.05": -1,
+        "0.1": -1,
+        "0.2": -1
+      }
+    },
+    {
+      "id": "WN-02",
+      "metric": "FAR live",
+      "limit": 0.1,
+      "new_speakers": 5,
+      "n": 45,
+      "per_speaker": 9,
+      "n_effective": 25.0,
+      "upper_zero_errors": {
+        "0.05": 0.0889892300027835,
+        "0.1": 0.1129281450068432,
+        "0.2": 0.15893535369217432
+      },
+      "max_errors": {
+        "0.05": 0,
+        "0.1": -1,
+        "0.2": -1
+      }
+    },
+    {
+      "id": "WN-02",
+      "metric": "FAR live",
+      "limit": 0.1,
+      "new_speakers": 6,
+      "n": 54,
+      "per_speaker": 9,
+      "n_effective": 30.0,
+      "upper_zero_errors": {
+        "0.05": 0.07472763209048801,
+        "0.1": 0.09503385285530411,
+        "0.2": 0.13431914089919392
+      },
+      "max_errors": {
+        "0.05": 0,
+        "0.1": 0,
+        "0.2": -1
+      }
+    },
+    {
+      "id": "WN-02",
+      "metric": "FAR live",
+      "limit": 0.1,
+      "new_speakers": 7,
+      "n": 63,
+      "per_speaker": 9,
+      "n_effective": 35.0,
+      "upper_zero_errors": {
+        "0.05": 0.06440428880778348,
+        "0.1": 0.08203163585667045,
+        "0.2": 0.11629624864871882
+      },
+      "max_errors": {
+        "0.05": 1,
+        "0.1": 0,
+        "0.2": -1
+      }
+    },
+    {
+      "id": "WN-03",
+      "metric": "FRR offline",
+      "limit": 0.1,
+      "new_speakers": 2,
+      "n": 60,
+      "per_speaker": 30,
+      "n_effective": 15.384615384615383,
+      "upper_zero_errors": {
+        "0.05": 0.11513990790833505,
+        "0.1": 0.17693705412166416,
+        "0.2": 0.2878853279840335
+      },
+      "max_errors": {
+        "0.05": -1,
+        "0.1": -1,
+        "0.2": -1
+      }
+    },
+    {
+      "id": "WN-03",
+      "metric": "FRR offline",
+      "limit": 0.1,
+      "new_speakers": 3,
+      "n": 90,
+      "per_speaker": 30,
+      "n_effective": 23.076923076923073,
+      "upper_zero_errors": {
+        "0.05": 0.07831382695068805,
+        "0.1": 0.12174216364867733,
+        "0.2": 0.20255643859384428
+      },
+      "max_errors": {
+        "0.05": 1,
+        "0.1": -1,
+        "0.2": -1
+      }
+    },
+    {
+      "id": "WN-03",
+      "metric": "FRR offline",
+      "limit": 0.1,
+      "new_speakers": 4,
+      "n": 120,
+      "per_speaker": 30,
+      "n_effective": 30.769230769230766,
+      "upper_zero_errors": {
+        "0.05": 0.059329977042074045,
+        "0.1": 0.09277183361717885,
+        "0.2": 0.1561311286604023
+      },
+      "max_errors": {
+        "0.05": 2,
+        "0.1": 0,
+        "0.2": -1
+      }
+    },
+    {
+      "id": "WN-03",
+      "metric": "FRR offline",
+      "limit": 0.1,
+      "new_speakers": 5,
+      "n": 150,
+      "per_speaker": 30,
+      "n_effective": 38.46153846153846,
+      "upper_zero_errors": {
+        "0.05": 0.047752495061191946,
+        "0.1": 0.07493293288825753,
+        "0.2": 0.12698848207875965
+      },
+      "max_errors": {
+        "0.05": 4,
+        "0.1": 2,
+        "0.2": -1
+      }
+    },
+    {
+      "id": "WN-03",
+      "metric": "FRR offline",
+      "limit": 0.1,
+      "new_speakers": 6,
+      "n": 180,
+      "per_speaker": 30,
+      "n_effective": 46.153846153846146,
+      "upper_zero_errors": {
+        "0.05": 0.0399551192525883,
+        "0.1": 0.06284588441851109,
+        "0.2": 0.1070030451305247
+      },
+      "max_errors": {
+        "0.05": 7,
+        "0.1": 4,
+        "0.2": -1
+      }
+    },
+    {
+      "id": "WN-03",
+      "metric": "FRR offline",
+      "limit": 0.1,
+      "new_speakers": 7,
+      "n": 210,
+      "per_speaker": 30,
+      "n_effective": 53.84615384615384,
+      "upper_zero_errors": {
+        "0.05": 0.03434650491485161,
+        "0.1": 0.054115705758192016,
+        "0.2": 0.09244822678522478
+      },
+      "max_errors": {
+        "0.05": 9,
+        "0.1": 5,
+        "0.2": 0
+      }
+    },
+    {
+      "id": "WN-04",
+      "metric": "FRR live",
+      "limit": 0.1,
+      "new_speakers": 2,
+      "n": 40,
+      "per_speaker": 20,
+      "n_effective": 13.793103448275861,
+      "upper_zero_errors": {
+        "0.05": 0.13587854603253496,
+        "0.1": 0.19522342754475056,
+        "0.2": 0.30196628341718046
+      },
+      "max_errors": {
+        "0.05": -1,
+        "0.1": -1,
+        "0.2": -1
+      }
+    },
+    {
+      "id": "WN-04",
+      "metric": "FRR live",
+      "limit": 0.1,
+      "new_speakers": 3,
+      "n": 60,
+      "per_speaker": 20,
+      "n_effective": 20.68965517241379,
+      "upper_zero_errors": {
+        "0.05": 0.09277183361717885,
+        "0.1": 0.13479925735688456,
+        "0.2": 0.21310352407899982
+      },
+      "max_errors": {
+        "0.05": 0,
+        "0.1": -1,
+        "0.2": -1
+      }
+    },
+    {
+      "id": "WN-04",
+      "metric": "FRR live",
+      "limit": 0.1,
+      "new_speakers": 4,
+      "n": 80,
+      "per_speaker": 20,
+      "n_effective": 27.586206896551722,
+      "upper_zero_errors": {
+        "0.05": 0.07041866737360467,
+        "0.1": 0.10290659769717989,
+        "0.2": 0.1645158789164096
+      },
+      "max_errors": {
+        "0.05": 1,
+        "0.1": -1,
+        "0.2": -1
+      }
+    },
+    {
+      "id": "WN-04",
+      "metric": "FRR live",
+      "limit": 0.1,
+      "new_speakers": 5,
+      "n": 100,
+      "per_speaker": 20,
+      "n_effective": 34.48275862068965,
+      "upper_zero_errors": {
+        "0.05": 0.05674326441313064,
+        "0.1": 0.08320944566051601,
+        "0.2": 0.1339348559135501
+      },
+      "max_errors": {
+        "0.05": 2,
+        "0.1": 0,
+        "0.2": -1
+      }
+    },
+    {
+      "id": "WN-04",
+      "metric": "FRR live",
+      "limit": 0.1,
+      "new_speakers": 6,
+      "n": 120,
+      "per_speaker": 20,
+      "n_effective": 41.37931034482758,
+      "upper_zero_errors": {
+        "0.05": 0.04751474217034668,
+        "0.1": 0.06983832446014233,
+        "0.2": 0.11292814500684321
+      },
+      "max_errors": {
+        "0.05": 4,
+        "0.1": 2,
+        "0.2": -1
+      }
+    },
+    {
+      "id": "WN-04",
+      "metric": "FRR live",
+      "limit": 0.1,
+      "new_speakers": 7,
+      "n": 140,
+      "per_speaker": 20,
+      "n_effective": 48.27586206896551,
+      "upper_zero_errors": {
+        "0.05": 0.04086771299017329,
+        "0.1": 0.06016829242175521,
+        "0.2": 0.0976121124451764
+      },
+      "max_errors": {
+        "0.05": 5,
+        "0.1": 3,
+        "0.2": 0
+      }
+    },
+    {
+      "id": "WN-05",
+      "metric": "APCER offline, one device (worst device decides)",
+      "limit": 0.1,
+      "new_speakers": 2,
+      "n": 40,
+      "per_speaker": 20,
+      "n_effective": 13.793103448275861,
+      "upper_zero_errors": {
+        "0.05": 0.13587854603253496,
+        "0.1": 0.19522342754475056,
+        "0.2": 0.30196628341718046
+      },
+      "max_errors": {
+        "0.05": -1,
+        "0.1": -1,
+        "0.2": -1
+      }
+    },
+    {
+      "id": "WN-05",
+      "metric": "APCER offline, one device (worst device decides)",
+      "limit": 0.1,
+      "new_speakers": 3,
+      "n": 60,
+      "per_speaker": 20,
+      "n_effective": 20.68965517241379,
+      "upper_zero_errors": {
+        "0.05": 0.09277183361717885,
+        "0.1": 0.13479925735688456,
+        "0.2": 0.21310352407899982
+      },
+      "max_errors": {
+        "0.05": 0,
+        "0.1": -1,
+        "0.2": -1
+      }
+    },
+    {
+      "id": "WN-05",
+      "metric": "APCER offline, one device (worst device decides)",
+      "limit": 0.1,
+      "new_speakers": 4,
+      "n": 80,
+      "per_speaker": 20,
+      "n_effective": 27.586206896551722,
+      "upper_zero_errors": {
+        "0.05": 0.07041866737360467,
+        "0.1": 0.10290659769717989,
+        "0.2": 0.1645158789164096
+      },
+      "max_errors": {
+        "0.05": 1,
+        "0.1": -1,
+        "0.2": -1
+      }
+    },
+    {
+      "id": "WN-05",
+      "metric": "APCER offline, one device (worst device decides)",
+      "limit": 0.1,
+      "new_speakers": 5,
+      "n": 100,
+      "per_speaker": 20,
+      "n_effective": 34.48275862068965,
+      "upper_zero_errors": {
+        "0.05": 0.05674326441313064,
+        "0.1": 0.08320944566051601,
+        "0.2": 0.1339348559135501
+      },
+      "max_errors": {
+        "0.05": 2,
+        "0.1": 0,
+        "0.2": -1
+      }
+    },
+    {
+      "id": "WN-05",
+      "metric": "APCER offline, one device (worst device decides)",
+      "limit": 0.1,
+      "new_speakers": 6,
+      "n": 120,
+      "per_speaker": 20,
+      "n_effective": 41.37931034482758,
+      "upper_zero_errors": {
+        "0.05": 0.04751474217034668,
+        "0.1": 0.06983832446014233,
+        "0.2": 0.11292814500684321
+      },
+      "max_errors": {
+        "0.05": 4,
+        "0.1": 2,
+        "0.2": -1
+      }
+    },
+    {
+      "id": "WN-05",
+      "metric": "APCER offline, one device (worst device decides)",
+      "limit": 0.1,
+      "new_speakers": 7,
+      "n": 140,
+      "per_speaker": 20,
+      "n_effective": 48.27586206896551,
+      "upper_zero_errors": {
+        "0.05": 0.04086771299017329,
+        "0.1": 0.06016829242175521,
+        "0.2": 0.0976121124451764
+      },
+      "max_errors": {
+        "0.05": 5,
+        "0.1": 3,
+        "0.2": 0
+      }
+    },
+    {
+      "id": "WN-06",
+      "metric": "APCER detector, live replay of the current challenge",
+      "limit": 0.2,
+      "new_speakers": 2,
+      "n": 20,
+      "per_speaker": 10,
+      "n_effective": 10.526315789473685,
+      "upper_zero_errors": {
+        "0.05": 0.19522342754475053,
+        "0.1": 0.2476807917089496,
+        "0.2": 0.34256048943136846
+      },
+      "max_errors": {
+        "0.05": 0,
+        "0.1": -1,
+        "0.2": -1
+      }
+    },
+    {
+      "id": "WN-06",
+      "metric": "APCER detector, live replay of the current challenge",
+      "limit": 0.2,
+      "new_speakers": 3,
+      "n": 30,
+      "per_speaker": 10,
+      "n_effective": 15.789473684210527,
+      "upper_zero_errors": {
+        "0.05": 0.13479925735688456,
+        "0.1": 0.17281731760678934,
+        "0.2": 0.2439151539424106
+      },
+      "max_errors": {
+        "0.05": 1,
+        "0.1": 0,
+        "0.2": -1
+      }
+    },
+    {
+      "id": "WN-06",
+      "metric": "APCER detector, live replay of the current challenge",
+      "limit": 0.2,
+      "new_speakers": 4,
+      "n": 40,
+      "per_speaker": 10,
+      "n_effective": 21.05263157894737,
+      "upper_zero_errors": {
+        "0.05": 0.10290659769717987,
+        "0.1": 0.1326366342235508,
+        "0.2": 0.18917356322784373
+      },
+      "max_errors": {
+        "0.05": 2,
+        "0.1": 1,
+        "0.2": 0
+      }
+    },
+    {
+      "id": "WN-06",
+      "metric": "APCER detector, live replay of the current challenge",
+      "limit": 0.2,
+      "new_speakers": 5,
+      "n": 50,
+      "per_speaker": 10,
+      "n_effective": 26.315789473684212,
+      "upper_zero_errors": {
+        "0.05": 0.083209445660516,
+        "0.1": 0.10759733169439183,
+        "0.2": 0.15444410779184328
+      },
+      "max_errors": {
+        "0.05": 3,
+        "0.1": 3,
+        "0.2": 1
+      }
+    },
+    {
+      "id": "WN-06",
+      "metric": "APCER detector, live replay of the current challenge",
+      "limit": 0.2,
+      "new_speakers": 6,
+      "n": 60,
+      "per_speaker": 10,
+      "n_effective": 31.578947368421055,
+      "upper_zero_errors": {
+        "0.05": 0.06983832446014233,
+        "0.1": 0.09050416032110918,
+        "0.2": 0.13046860547902617
+      },
+      "max_errors": {
+        "0.05": 5,
+        "0.1": 4,
+        "0.2": 2
+      }
+    },
+    {
+      "id": "WN-06",
+      "metric": "APCER detector, live replay of the current challenge",
+      "limit": 0.2,
+      "new_speakers": 7,
+      "n": 70,
+      "per_speaker": 10,
+      "n_effective": 36.8421052631579,
+      "upper_zero_errors": {
+        "0.05": 0.060168292421755205,
+        "0.1": 0.07809466399208026,
+        "0.2": 0.1129281450068432
+      },
+      "max_errors": {
+        "0.05": 6,
+        "0.1": 5,
+        "0.2": 3
+      }
+    },
+    {
+      "id": "WN-07",
+      "metric": "Attacks accepted by the whole system, live replay of the current challenge",
+      "limit": 0.1,
+      "new_speakers": 2,
+      "n": 20,
+      "per_speaker": 10,
+      "n_effective": 10.526315789473685,
+      "upper_zero_errors": {
+        "0.05": 0.19522342754475053,
+        "0.1": 0.2476807917089496,
+        "0.2": 0.34256048943136846
+      },
+      "max_errors": {
+        "0.05": -1,
+        "0.1": -1,
+        "0.2": -1
+      }
+    },
+    {
+      "id": "WN-07",
+      "metric": "Attacks accepted by the whole system, live replay of the current challenge",
+      "limit": 0.1,
+      "new_speakers": 3,
+      "n": 30,
+      "per_speaker": 10,
+      "n_effective": 15.789473684210527,
+      "upper_zero_errors": {
+        "0.05": 0.13479925735688456,
+        "0.1": 0.17281731760678934,
+        "0.2": 0.2439151539424106
+      },
+      "max_errors": {
+        "0.05": -1,
+        "0.1": -1,
+        "0.2": -1
+      }
+    },
+    {
+      "id": "WN-07",
+      "metric": "Attacks accepted by the whole system, live replay of the current challenge",
+      "limit": 0.1,
+      "new_speakers": 4,
+      "n": 40,
+      "per_speaker": 10,
+      "n_effective": 21.05263157894737,
+      "upper_zero_errors": {
+        "0.05": 0.10290659769717987,
+        "0.1": 0.1326366342235508,
+        "0.2": 0.18917356322784373
+      },
+      "max_errors": {
+        "0.05": -1,
+        "0.1": -1,
+        "0.2": -1
+      }
+    },
+    {
+      "id": "WN-07",
+      "metric": "Attacks accepted by the whole system, live replay of the current challenge",
+      "limit": 0.1,
+      "new_speakers": 5,
+      "n": 50,
+      "per_speaker": 10,
+      "n_effective": 26.315789473684212,
+      "upper_zero_errors": {
+        "0.05": 0.083209445660516,
+        "0.1": 0.10759733169439183,
+        "0.2": 0.15444410779184328
+      },
+      "max_errors": {
+        "0.05": 0,
+        "0.1": -1,
+        "0.2": -1
+      }
+    },
+    {
+      "id": "WN-07",
+      "metric": "Attacks accepted by the whole system, live replay of the current challenge",
+      "limit": 0.1,
+      "new_speakers": 6,
+      "n": 60,
+      "per_speaker": 10,
+      "n_effective": 31.578947368421055,
+      "upper_zero_errors": {
+        "0.05": 0.06983832446014233,
+        "0.1": 0.09050416032110918,
+        "0.2": 0.13046860547902617
+      },
+      "max_errors": {
+        "0.05": 1,
+        "0.1": 0,
+        "0.2": -1
+      }
+    },
+    {
+      "id": "WN-07",
+      "metric": "Attacks accepted by the whole system, live replay of the current challenge",
+      "limit": 0.1,
+      "new_speakers": 7,
+      "n": 70,
+      "per_speaker": 10,
+      "n_effective": 36.8421052631579,
+      "upper_zero_errors": {
+        "0.05": 0.060168292421755205,
+        "0.1": 0.07809466399208026,
+        "0.2": 0.1129281450068432
+      },
+      "max_errors": {
+        "0.05": 1,
+        "0.1": 0,
+        "0.2": -1
+      }
+    },
+    {
+      "id": "WN-08",
+      "metric": "BPCER offline",
+      "limit": 0.1,
+      "new_speakers": 2,
+      "n": 60,
+      "per_speaker": 30,
+      "n_effective": 15.384615384615383,
+      "upper_zero_errors": {
+        "0.05": 0.11513990790833505,
+        "0.1": 0.17693705412166416,
+        "0.2": 0.2878853279840335
+      },
+      "max_errors": {
+        "0.05": -1,
+        "0.1": -1,
+        "0.2": -1
+      }
+    },
+    {
+      "id": "WN-08",
+      "metric": "BPCER offline",
+      "limit": 0.1,
+      "new_speakers": 3,
+      "n": 90,
+      "per_speaker": 30,
+      "n_effective": 23.076923076923073,
+      "upper_zero_errors": {
+        "0.05": 0.07831382695068805,
+        "0.1": 0.12174216364867733,
+        "0.2": 0.20255643859384428
+      },
+      "max_errors": {
+        "0.05": 1,
+        "0.1": -1,
+        "0.2": -1
+      }
+    },
+    {
+      "id": "WN-08",
+      "metric": "BPCER offline",
+      "limit": 0.1,
+      "new_speakers": 4,
+      "n": 120,
+      "per_speaker": 30,
+      "n_effective": 30.769230769230766,
+      "upper_zero_errors": {
+        "0.05": 0.059329977042074045,
+        "0.1": 0.09277183361717885,
+        "0.2": 0.1561311286604023
+      },
+      "max_errors": {
+        "0.05": 2,
+        "0.1": 0,
+        "0.2": -1
+      }
+    },
+    {
+      "id": "WN-08",
+      "metric": "BPCER offline",
+      "limit": 0.1,
+      "new_speakers": 5,
+      "n": 150,
+      "per_speaker": 30,
+      "n_effective": 38.46153846153846,
+      "upper_zero_errors": {
+        "0.05": 0.047752495061191946,
+        "0.1": 0.07493293288825753,
+        "0.2": 0.12698848207875965
+      },
+      "max_errors": {
+        "0.05": 4,
+        "0.1": 2,
+        "0.2": -1
+      }
+    },
+    {
+      "id": "WN-08",
+      "metric": "BPCER offline",
+      "limit": 0.1,
+      "new_speakers": 6,
+      "n": 180,
+      "per_speaker": 30,
+      "n_effective": 46.153846153846146,
+      "upper_zero_errors": {
+        "0.05": 0.0399551192525883,
+        "0.1": 0.06284588441851109,
+        "0.2": 0.1070030451305247
+      },
+      "max_errors": {
+        "0.05": 7,
+        "0.1": 4,
+        "0.2": -1
+      }
+    },
+    {
+      "id": "WN-08",
+      "metric": "BPCER offline",
+      "limit": 0.1,
+      "new_speakers": 7,
+      "n": 210,
+      "per_speaker": 30,
+      "n_effective": 53.84615384615384,
+      "upper_zero_errors": {
+        "0.05": 0.03434650491485161,
+        "0.1": 0.054115705758192016,
+        "0.2": 0.09244822678522478
+      },
+      "max_errors": {
+        "0.05": 9,
+        "0.1": 5,
+        "0.2": 0
+      }
+    },
+    {
+      "id": "WN-09",
+      "metric": "Share of live attempts slower than latency_limit_seconds",
+      "limit": 0.05,
+      "new_speakers": 2,
+      "n": 98,
+      "per_speaker": 49,
+      "n_effective": 16.89655172413793,
+      "upper_zero_errors": {
+        "0.05": 0.0987148309989009,
+        "0.1": 0.16247020573987236,
+        "0.2": 0.27677014191715354
+      },
+      "max_errors": {
+        "0.05": -1,
+        "0.1": -1,
+        "0.2": -1
+      }
+    },
+    {
+      "id": "WN-09",
+      "metric": "Share of live attempts slower than latency_limit_seconds",
+      "limit": 0.05,
+      "new_speakers": 3,
+      "n": 147,
+      "per_speaker": 49,
+      "n_effective": 25.344827586206893,
+      "upper_zero_errors": {
+        "0.05": 0.0669430550779427,
+        "0.1": 0.1114807451662575,
+        "0.2": 0.19427983758437647
+      },
+      "max_errors": {
+        "0.05": -1,
+        "0.1": -1,
+        "0.2": -1
+      }
+    },
+    {
+      "id": "WN-09",
+      "metric": "Share of live attempts slower than latency_limit_seconds",
+      "limit": 0.05,
+      "new_speakers": 4,
+      "n": 196,
+      "per_speaker": 49,
+      "n_effective": 33.79310344827586,
+      "upper_zero_errors": {
+        "0.05": 0.05063960004585239,
+        "0.1": 0.08483346091537655,
+        "0.2": 0.1495707800864046
+      },
+      "max_errors": {
+        "0.05": -1,
+        "0.1": -1,
+        "0.2": -1
+      }
+    },
+    {
+      "id": "WN-09",
+      "metric": "Share of live attempts slower than latency_limit_seconds",
+      "limit": 0.05,
+      "new_speakers": 5,
+      "n": 245,
+      "per_speaker": 49,
+      "n_effective": 42.241379310344826,
+      "upper_zero_errors": {
+        "0.05": 0.04072110466666043,
+        "0.1": 0.06846300691465361,
+        "0.2": 0.12156316409404304
+      },
+      "max_errors": {
+        "0.05": 1,
+        "0.1": -1,
+        "0.2": -1
+      }
+    },
+    {
+      "id": "WN-09",
+      "metric": "Share of live attempts slower than latency_limit_seconds",
+      "limit": 0.05,
+      "new_speakers": 6,
+      "n": 294,
+      "per_speaker": 49,
+      "n_effective": 50.68965517241379,
+      "upper_zero_errors": {
+        "0.05": 0.034051272104954164,
+        "0.1": 0.05738700686138296,
+        "0.2": 0.1023808366486244
+      },
+      "max_errors": {
+        "0.05": 2,
+        "0.1": -1,
+        "0.2": -1
+      }
+    },
+    {
+      "id": "WN-09",
+      "metric": "Share of live attempts slower than latency_limit_seconds",
+      "limit": 0.05,
+      "new_speakers": 7,
+      "n": 343,
+      "per_speaker": 49,
+      "n_effective": 59.137931034482754,
+      "upper_zero_errors": {
+        "0.05": 0.029258731823158024,
+        "0.1": 0.049395040264677025,
+        "0.2": 0.08842324525707773
+      },
+      "max_errors": {
+        "0.05": 4,
+        "0.1": 0,
+        "0.2": -1
+      }
+    }
+  ]
+}
