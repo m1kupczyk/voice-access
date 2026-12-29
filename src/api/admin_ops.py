@@ -102,7 +102,7 @@ class AdminOps:
     def add_sample(self, admin: Principal, user_id: int, audio: bytes) -> dict[str, Any]:
         """One more enrollment embedding (served model); the template stays their mean."""
         self._user(user_id)
-        before = len(self.db.get_embeddings(user_id, self.svc.model_name))
+        before = self.db.count_embeddings(user_id, self.svc.model_name)
         res = self.svc.add_sample(user_id, audio)
         self.auth.audit(admin, "add_sample", f"user:{user_id}", {"n_embeddings": before},
                         {"n_embeddings": res["n_embeddings"], "model_name": res["model_name"],

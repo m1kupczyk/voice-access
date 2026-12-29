@@ -20,8 +20,7 @@ from src.api.auth import (
     AuthService,
     Principal,
 )
-from src.api.db import blob_to_vector, vector_to_blob
-from src.api.service import ApiError
+from src.api.service import ApiError, template_errors
 
 ADD_SAMPLE, REENROLL = "add_sample", "reenroll"
 PENDING, APPROVED, REJECTED, EXPIRED = "pending", "approved", "rejected", "expired"
@@ -158,7 +157,8 @@ class EnrollRequests:
             fields["model_name"] = self.svc.model_name
             if ok:
                 emb = res["embedding"]
-                fields.update(dim=int(emb.size), embedding=vector_to_blob(emb))
+                fields.update(dim=int(emb.size), embedding=self.db.encrypt_request(
+                    emb, user.id, self.svc.model_name))
             else:
                 fields.update(decided_at=self._now(), note=AUTO_REJECT_NOTE)
             rid = self._insert(user, ADD_SAMPLE, PENDING if ok else REJECTED, **fields)
@@ -228,7 +228,8 @@ class EnrollRequests:
                 "items": [dict(r) for r in rows]}
 
     def approve(self, admin: Principal, request_id: int, note: str | None = None) -> dict[str, Any]:
-        """add_sample: append the stored embedding with the admin add-sample code path."""
+        """add_sample: decrypt the stored sample and append it with the admin add-sample code path,
+        which encrypts it again as a template of the account."""
         note = self._note(note)
         self.expire_due()
         r = self._row(request_id)
@@ -240,8 +241,9 @@ class EnrollRequests:
             raise ApiError(409, f"request embedding is for {r['model_name']}, "
                                 f"served model is {self.svc.model_name}")
         uid = int(r["user_id"])
-        emb = blob_to_vector(r["embedding"], int(r["dim"]))
-        before = len(self.db.get_embeddings(uid, self.svc.model_name))
+        with template_errors():
+            emb = self.db.decrypt_request(r)
+        before = self.db.count_embeddings(uid, self.svc.model_name)
         with self.db.transaction():
             if not self._close(request_id, APPROVED, admin.id, note, self._now()):
                 raise ApiError(409, NOT_PENDING)

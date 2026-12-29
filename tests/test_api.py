@@ -20,7 +20,7 @@ import soundfile as sf
 from fastapi.testclient import TestClient
 
 from src.api.auth import create_admin
-from src.api.db import Database
+from src.api.db import Database, open_database
 from src.api.main import create_app
 from src.api.service import (
     ApiError,
@@ -28,6 +28,7 @@ from src.api.service import (
     decode_audio,
     load_replay_detector,
 )
+from src.api.template_crypto import create_key, key_path, load_key
 from src.challenge.asr import WhisperASR
 from src.config import load_config
 
@@ -109,6 +110,8 @@ def cfg(tmp_path: Path) -> dict[str, Any]:
     metrics = tmp_path / "metrics.json"
     metrics.write_text(json.dumps({"threshold_transfer": {"threshold": THRESHOLD}}))
     c["api"].update(db_path=str(tmp_path / "api.db"), threshold_file=str(metrics))
+    c["api"]["template_encryption"]["key_file"] = str(tmp_path / "template.key")
+    create_key(key_path(c))
     c["paths"]["embeddings_dir"] = str(tmp_path / "emb")
     c["api"]["replay"].update(enabled=False, model_path=None)  # tests enable the CM explicitly
     c["auth"]["password_hash"].update(FAST_ARGON2)
@@ -128,7 +131,7 @@ def env(cfg: dict[str, Any]) -> Iterator[Env]:
     clock, reply = Clock(), {"text": ""}
     asr = WhisperASR(cfg, transcriber=lambda audio: reply["text"])
     thr, src = load_threshold(cfg)
-    service = VoiceAccessService(cfg, Database(cfg["api"]["db_path"]), FakeEmbedder(), asr, thr,
+    service = VoiceAccessService(cfg, open_database(cfg), FakeEmbedder(), asr, thr,
                                  src, clock=clock, git_commit="test")
     with TestClient(create_app(cfg, service)) as client:
         login_admin(client, service, cfg)
@@ -240,7 +243,7 @@ def _spa_client(cfg: dict[str, Any], dist: Path) -> Iterator[TestClient]:
     cfg["api"]["frontend_dist"] = str(dist)
     asr = WhisperASR(cfg, transcriber=lambda audio: "")
     thr, src = load_threshold(cfg)
-    svc = VoiceAccessService(cfg, Database(cfg["api"]["db_path"]), FakeEmbedder(), asr, thr, src,
+    svc = VoiceAccessService(cfg, open_database(cfg), FakeEmbedder(), asr, thr, src,
                              clock=Clock(), git_commit="test")
     with TestClient(create_app(cfg, svc)) as client:
         yield client
@@ -409,7 +412,7 @@ def test_api_with_replay_detector_enabled(cfg: dict[str, Any], tmp_path: Path,
     clock, reply = Clock(), {"text": ""}
     asr = WhisperASR(cfg, transcriber=lambda audio: reply["text"])
     thr, src = load_threshold(cfg)
-    svc = VoiceAccessService(cfg, Database(cfg["api"]["db_path"]), FakeEmbedder(), asr, thr, src,
+    svc = VoiceAccessService(cfg, open_database(cfg), FakeEmbedder(), asr, thr, src,
                              replay=det, replay_threshold=cm_thr, clock=clock)
     with TestClient(create_app(cfg, svc)) as client:
         login_admin(client, svc, cfg)
@@ -439,7 +442,7 @@ def test_replay_detector_rejects(cfg: dict[str, Any]) -> None:
 
     reply = {"text": ""}
     asr = WhisperASR(cfg, transcriber=lambda audio: reply["text"])
-    svc = VoiceAccessService(cfg, Database(":memory:"), FakeEmbedder(), asr, THRESHOLD,
+    svc = VoiceAccessService(cfg, Database(":memory:", load_key(key_path(cfg))), FakeEmbedder(), asr, THRESHOLD,
                              replay=Spoofed(), replay_threshold=0.0)
     uid = svc.enroll("spk01", wav_bytes(SPEAKER_A_HZ))["user_id"]
     ch = svc.challenge(uid)
@@ -503,7 +506,7 @@ def test_reject_reason_replay_cm(cfg: dict[str, Any]) -> None:
 
     reply = {"text": ""}
     asr = WhisperASR(cfg, transcriber=lambda audio: reply["text"])
-    svc = VoiceAccessService(cfg, Database(":memory:"), FakeEmbedder(), asr, THRESHOLD,
+    svc = VoiceAccessService(cfg, Database(":memory:", load_key(key_path(cfg))), FakeEmbedder(), asr, THRESHOLD,
                              replay=Spoofed(), replay_threshold=0.0)
     uid = svc.enroll("spk01", wav_bytes(SPEAKER_A_HZ))["user_id"]
     ch = svc.challenge(uid)
@@ -543,7 +546,7 @@ def test_stats_endpoints(env: Env) -> None:
 def test_unsupported_speaker_model(cfg: dict[str, Any]) -> None:
     cfg["api"]["speaker_model"] = "gmm"
     with pytest.raises(ValueError):
-        VoiceAccessService(cfg, Database(":memory:"), FakeEmbedder(), WhisperASR(cfg), THRESHOLD)
+        VoiceAccessService(cfg, Database(":memory:", load_key(key_path(cfg))), FakeEmbedder(), WhisperASR(cfg), THRESHOLD)
     with pytest.raises(ApiError):
         decode_audio(b"", cfg)
 

@@ -8,6 +8,8 @@ from pathlib import Path
 
 import pytest
 
+from src.api.template_crypto import TemplateCipher
+
 # librosa's numba-jitted functions need a writable cache locator; sandboxes may lack one.
 os.environ.setdefault("NUMBA_CACHE_DIR", tempfile.mkdtemp(prefix="numba-cache-"))
 
@@ -31,3 +33,9 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
     for item in items:
         if "requires_assets" in item.keywords:
             item.add_marker(skip)
+
+
+@pytest.fixture
+def cipher() -> TemplateCipher:
+    """Temporary random template key; tests never read the operator's key file."""
+    return TemplateCipher(os.urandom(32))

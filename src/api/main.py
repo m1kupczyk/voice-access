@@ -21,6 +21,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 
 from src.api.admin_ops import AdminOps
 from src.api.auth import AuthError, AuthService
+from src.api.db import open_database
 from src.api.routes_auth import AdminDep, build_router, csrf_guard
 from src.api.schemas import (
     ChallengeResponse,
@@ -187,6 +188,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     args = p.parse_args(argv)
     try:
         cfg = load_api_config(args.config)
+        open_database(cfg).close()   # wrong key or unmigrated database: plain message, no models
     except ValueError as e:
         raise SystemExit(str(e)) from None
     print(f"config: {args.config}\ndatabase: {cfg['api']['db_path']}")

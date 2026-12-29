@@ -242,6 +242,8 @@ api:
   port: 8000
   docs_enabled: false                       # true: serve /docs, /redoc and /openapi.json (full endpoint list, no login needed)
   db_path: data/api/voice_access.db         # SQLite; embeddings only, never audio
+  template_encryption:                      # voice templates in the database: AES-256-GCM (src/api/template_crypto.py)
+    key_file: ~/.config/voice-access/template.key   # python -m src.api.admin init-key; mode 0600, never in the repo, cloud or next to a database backup
   speaker_model: ecapa                      # only ECAPA is served; GMM-UBM stays offline
   # Speaker threshold selected on dev and transferred to eval (stage 4, Common Voice SW).
   threshold_file: results/challenge/cv_full_seed1234/metrics.json

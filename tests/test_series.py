@@ -15,6 +15,7 @@ import pandas as pd
 import pytest
 
 from src.api.db import Database
+from src.api.template_crypto import TemplateCipher
 from src.config import load_config
 from src.data import freeze, own, record, record_replay
 from src.data.own import (
@@ -217,9 +218,10 @@ def attempt(db: Database, user: int, scenario: str, score: float | None = 0.5,
                           reject_reason=reason, source="operator")
 
 
-def test_live_log(ready: dict[str, Any], tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_live_log(ready: dict[str, Any], tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+                  cipher: TemplateCipher) -> None:
     path = tmp_path / "api.db"
-    db = Database(path)
+    db = Database(path, cipher)
     ids = {n: db.create_user(n, 0.0) for n in ("spk01", "spk02", "spk03", "spk04")}
     attempt(db, ids["spk02"], "genuine")                   # before the block: ignored
     args = ["--series", SERIES, "--speaker", "spk02", "--db", str(path), "--block"]

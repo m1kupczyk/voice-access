@@ -4,18 +4,21 @@ from __future__ import annotations
 
 import io
 import json
+import logging
 import secrets
 import subprocess
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Protocol
 
 import numpy as np
 import soundfile as sf
 
-from src.api.db import Database
+from src.api.db import Database, open_database
+from src.api.template_crypto import TemplateDecryptError
 from src.challenge.asr import WhisperASR
 from src.challenge.digits import challenge_from_config
 from src.challenge.pipeline import decide, rejection_reason
@@ -26,6 +29,7 @@ from src.repro import git_commit_hash, git_dirty_files
 from src.verification.verifier import EcapaVerifier
 
 SUPPORTED_SPEAKER_MODELS = ("ecapa",)
+log = logging.getLogger(__name__)
 OPERATOR_SOURCE = "operator"   # attempts.source of /verify; NULL = logged before the column existed
 
 
@@ -41,6 +45,16 @@ class ApiError(Exception):
         super().__init__(detail)
         self.status_code = status_code
         self.detail = detail
+
+
+@contextmanager
+def template_errors() -> Iterator[None]:
+    """A template that does not decrypt is a server fault: logged, 500, never a decision."""
+    try:
+        yield
+    except TemplateDecryptError as e:
+        log.error("voice template unreadable: %s", e)
+        raise ApiError(500, "voice template unreadable") from None
 
 
 # Audio decoding (memory only)
@@ -161,6 +175,11 @@ class VoiceAccessService:
             raise ApiError(404, f"unknown user {user_id}")
         return user
 
+    def _templates(self, user_id: int) -> list[np.ndarray]:
+        """Decrypted templates of the served model."""
+        with template_errors():
+            return self.db.get_embeddings(user_id, self.model_name)
+
     def _enroll_audio(self, data: bytes) -> tuple[np.ndarray, dict[str, float]]:
         """Decode free speech and require api.min_enroll_speech_seconds of VAD speech (422)."""
         audio = decode_audio(data, self.cfg)
@@ -185,7 +204,7 @@ class VoiceAccessService:
 
     def _enroll_result(self, user_id: int, name: str, info: dict[str, float]) -> dict[str, Any]:
         return {"user_id": user_id, "name": name, "model_name": self.model_name,
-                "n_embeddings": len(self.db.get_embeddings(user_id, self.model_name)), **info}
+                "n_embeddings": self.db.count_embeddings(user_id, self.model_name), **info}
 
     def enroll(self, name: str, data: bytes) -> dict[str, Any]:
         """Embed free speech; create the user or add an embedding to an existing one."""
@@ -220,7 +239,7 @@ class VoiceAccessService:
         decide() as verify(); a free-speech sample has no digit challenge, so digits are not
         checked. Nothing is stored here; 409 if the user has no enrollment.
         """
-        embs = self.db.get_embeddings(user_id, self.model_name)
+        embs = self._templates(user_id)
         if not embs:
             raise ApiError(409, f"user has no enrollment for {self.model_name}")
         audio, info = self._enroll_audio(data)
@@ -295,7 +314,7 @@ class VoiceAccessService:
         if self.clock() > ch.expires_at:
             self._reject_challenge(user_id, ch.id, ch.digits, 410, "challenge expired", scenario,
                                    "expired", source)
-        embs = self.db.get_embeddings(user_id, self.model_name)
+        embs = self._templates(user_id)
         if not embs:
             self._reject_challenge(user_id, ch.id, ch.digits, 409,
                                    f"user has no enrollment for {self.model_name}", scenario,
@@ -365,11 +384,11 @@ class VoiceAccessService:
 
 def build_service(cfg: dict[str, Any]) -> VoiceAccessService:
     """Open the database and load ECAPA and Whisper once (eagerly, on cfg['device'])."""
+    db = open_database(cfg)   # first: a missing key must not cost a model load
     threshold, source = load_threshold(cfg)
     embedder = EcapaEmbedder(cfg)
     _ = embedder.encoder
     asr = WhisperASR(cfg)
     _ = asr.transcriber
     replay, replay_thr = load_replay_detector(cfg)
-    return VoiceAccessService(cfg, Database(cfg["api"]["db_path"]), embedder, asr, threshold,
-                              source, replay, replay_thr)
+    return VoiceAccessService(cfg, db, embedder, asr, threshold, source, replay, replay_thr)

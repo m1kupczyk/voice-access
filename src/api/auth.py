@@ -252,7 +252,7 @@ class AuthService:
         with self.user_lock(uid):
             row = self.normalize(uid)
             if row is None or row["auth_state"] != ACTIVE \
-                    or not self.db.get_embeddings(uid, self.svc.model_name):
+                    or not self.db.count_embeddings(uid, self.svc.model_name):
                 raise AuthError(403, VOICE_UNAVAILABLE)
             ch = self.svc.challenge(uid, purpose=LOGIN)
         return {k: ch[k] for k in ("nonce", "digits", "expires_at", "ttl_seconds")}

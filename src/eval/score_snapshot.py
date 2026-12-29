@@ -2,7 +2,7 @@
 
 Every first-corpus clip goes through the code the API runs: `VoiceAccessService.enroll` / `verify`
 on webm/opus bytes (the browser format, so ffmpeg decodes them) with the template written to and
-read back from a temporary SQLite database. Whisper runs on the live digit clips and on a seeded
+read back from a temporary SQLite database (encrypted with a temporary key). Whisper runs on the live digit clips and on a seeded
 sample of the replayed ones (part `asr`); the other clips get speaker and CM scores only (part
 `scores`, no Whisper model in memory). The parts are separate processes.
 
@@ -30,13 +30,14 @@ from typing import Any
 
 import pandas as pd
 
-from src.api.db import Database
+from src.api.db import open_database
 from src.api.service import (
     VoiceAccessService,
     build_service,
     load_replay_detector,
     load_threshold,
 )
+from src.api.template_crypto import create_key, key_path
 from src.challenge.asr import WhisperASR
 from src.config import DEFAULT_CONFIG_PATH, load_config
 from src.data.own import REPLAY_KIND, index_path
@@ -83,7 +84,7 @@ def open_service(cfg: dict[str, Any], part: str) -> VoiceAccessService:
         return build_service(cfg)
     threshold, source = load_threshold(cfg)
     replay, replay_thr = load_replay_detector(cfg)
-    return VoiceAccessService(cfg, Database(cfg["api"]["db_path"]), EcapaEmbedder(cfg),
+    return VoiceAccessService(cfg, open_database(cfg), EcapaEmbedder(cfg),
                               WhisperASR(cfg, transcriber=lambda _: ""), threshold, source,
                               replay, replay_thr)
 
@@ -181,6 +182,8 @@ def run_part(cfg: dict[str, Any], run_id: str, part: str, limit: int | None = No
     with tempfile.TemporaryDirectory(prefix="score-snapshot-") as tmp:
         c = copy.deepcopy(cfg)
         c["api"]["db_path"] = str(Path(tmp) / "snapshot.db")
+        c["api"]["template_encryption"]["key_file"] = str(Path(tmp) / "snapshot.key")
+        create_key(key_path(c))
         svc = open_service(c, part)
         try:
             rows = score_clips(svc, clips, Path(cfg["paths"]["own_root"]),

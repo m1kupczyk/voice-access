@@ -1,4 +1,8 @@
-"""SQLite schema and queries. Stores embeddings and attempt logs only, never audio."""
+"""SQLite schema and queries. Stores embeddings and attempt logs only, never audio.
+
+Embeddings are encrypted with the cipher given to `Database` (src.api.template_crypto). Tools that
+only read attempts open the database without a cipher; embedding access then raises.
+"""
 
 from __future__ import annotations
 
@@ -11,6 +15,16 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
+
+from src.api.template_crypto import (
+    REQUEST,
+    TEMPLATE,
+    TemplateCipher,
+    TemplateKeyError,
+    is_plaintext,
+    key_path,
+    load_key,
+)
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS users (
@@ -131,6 +145,11 @@ CREATE TABLE IF NOT EXISTS enroll_requests (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS idx_enroll_requests_pending
     ON enroll_requests(user_id) WHERE status = 'pending';
+-- template_key_id: fingerprint of the key the embeddings are encrypted with
+CREATE TABLE IF NOT EXISTS meta (
+    key         TEXT PRIMARY KEY,
+    value       TEXT NOT NULL
+);
 CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id);
 CREATE INDEX IF NOT EXISTS idx_sessions_admin ON sessions(admin_id);
 CREATE INDEX IF NOT EXISTS idx_auth_events_user ON auth_events(user_id, event);
@@ -167,22 +186,16 @@ class ChallengeRow:
     purpose: str | None = None
 
 
-def vector_to_blob(v: np.ndarray) -> bytes:
-    return np.asarray(v, dtype="<f4").tobytes()
-
-
-def blob_to_vector(b: bytes, dim: int) -> np.ndarray:
-    v = np.frombuffer(b, dtype="<f4")
-    if v.size != dim:
-        raise ValueError(f"embedding blob has {v.size} values, expected {dim}")
-    return v.astype(np.float32)
-
+KEY_ID = "template_key_id"
+VACUUM_PENDING = "template_vacuum_pending"   # set by the migration until old pages are wiped
+MIGRATE_HINT = "stop the server and run python -m src.api.admin encrypt-db"
 
 class Database:
     """Thread-safe wrapper around one SQLite connection (FastAPI runs sync routes in a pool)."""
 
-    def __init__(self, path: str | Path) -> None:
+    def __init__(self, path: str | Path, cipher: TemplateCipher | None = None) -> None:
         self.path = str(path)
+        self._cipher = cipher
         if self.path != ":memory:":
             Path(self.path).parent.mkdir(parents=True, exist_ok=True)
         self._conn = sqlite3.connect(self.path, check_same_thread=False, isolation_level=None)
@@ -193,6 +206,12 @@ class Database:
             self._conn.executescript(SCHEMA)
             self._migrate()
             self._conn.executescript(POST_MIGRATION)
+        if cipher is not None:
+            try:
+                self._check_key(cipher)
+            except TemplateKeyError:
+                self.close()
+                raise
 
     def _migrate(self) -> None:
         for table, cols in MIGRATIONS.items():
@@ -200,6 +219,36 @@ class Database:
             for col, decl in cols.items():
                 if col not in have:
                     self._conn.execute(f"ALTER TABLE {table} ADD COLUMN {col} {decl}")
+
+    # template encryption
+
+    def get_meta(self, key: str) -> str | None:
+        r = self._exec("SELECT value FROM meta WHERE key = ?", (key,)).fetchone()
+        return None if r is None else str(r["value"])
+
+    def count_plaintext(self) -> int:
+        """Embeddings and pending request samples stored before encryption."""
+        rows = self._exec("SELECT vector AS b, dim FROM embeddings UNION ALL SELECT embedding, dim "
+                          "FROM enroll_requests WHERE embedding IS NOT NULL").fetchall()
+        return sum(is_plaintext(r["b"], int(r["dim"])) for r in rows)
+
+    def _check_key(self, cipher: TemplateCipher) -> None:
+        """Refuse a database that is not fully migrated or was encrypted with another key."""
+        stored = self.get_meta(KEY_ID)
+        if stored is not None and stored != cipher.key_id:
+            raise TemplateKeyError(f"{self.path}: templates are encrypted with key {stored}, "
+                                   f"the configured key is {cipher.key_id}")
+        if self.count_plaintext() or self.get_meta(VACUUM_PENDING) is not None:
+            raise TemplateKeyError(f"{self.path}: voice templates are not (fully) encrypted; "
+                                   + MIGRATE_HINT)
+        if stored is None:
+            self._exec("INSERT INTO meta (key, value) VALUES (?, ?)", (KEY_ID, cipher.key_id))
+
+    @property
+    def cipher(self) -> TemplateCipher:
+        if self._cipher is None:
+            raise TemplateKeyError(f"{self.path} was opened without the template key")
+        return self._cipher
 
     def close(self) -> None:
         with self._lock:
@@ -249,9 +298,10 @@ class Database:
     # embeddings
     def add_embedding(self, user_id: int, model_name: str, vector: np.ndarray, now: float) -> int:
         v = np.asarray(vector, dtype=np.float32).ravel()
+        blob = self.cipher.encrypt(v, TEMPLATE, user_id, model_name)
         cur = self._exec(
             "INSERT INTO embeddings (user_id, model_name, dim, vector, created_at) "
-            "VALUES (?, ?, ?, ?, ?)", (user_id, model_name, int(v.size), vector_to_blob(v), now))
+            "VALUES (?, ?, ?, ?, ?)", (user_id, model_name, int(v.size), blob, now))
         return int(cur.lastrowid)
 
     def replace_embeddings(self, user_id: int, model_name: str, vector: np.ndarray,
@@ -270,7 +320,22 @@ class Database:
         rows = self._exec(
             "SELECT dim, vector FROM embeddings WHERE user_id = ? AND model_name = ? ORDER BY id",
             (user_id, model_name)).fetchall()
-        return [blob_to_vector(r["vector"], int(r["dim"])) for r in rows]
+        return [self.cipher.decrypt(r["vector"], TEMPLATE, user_id, model_name, int(r["dim"]))
+                for r in rows]
+
+    def count_embeddings(self, user_id: int, model_name: str) -> int:
+        """Number of templates without decrypting them."""
+        return int(self._exec("SELECT COUNT(*) FROM embeddings WHERE user_id = ? "
+                              "AND model_name = ?", (user_id, model_name)).fetchone()[0])
+
+    # A sample waiting for approval is bound to the request purpose: it cannot serve as a template
+    # until approve() decrypts it and add_embedding() encrypts it again for the account.
+    def encrypt_request(self, vector: np.ndarray, user_id: int, model_name: str) -> bytes:
+        return self.cipher.encrypt(vector, REQUEST, user_id, model_name)
+
+    def decrypt_request(self, r: sqlite3.Row) -> np.ndarray:
+        return self.cipher.decrypt(r["embedding"], REQUEST, int(r["user_id"]), r["model_name"],
+                                   int(r["dim"]))
 
     # challenges
     def create_challenge(
@@ -335,3 +400,8 @@ class Database:
         if table not in ("users", "embeddings", "challenges", "attempts"):
             raise ValueError(table)
         return int(self._exec(f"SELECT COUNT(*) FROM {table}").fetchone()[0])
+
+
+def open_database(cfg: dict[str, Any]) -> Database:
+    """The API database with the template key of the config; raises TemplateKeyError."""
+    return Database(cfg["api"]["db_path"], load_key(key_path(cfg)))

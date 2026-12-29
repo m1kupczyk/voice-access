@@ -19,7 +19,8 @@ from src.eval import live_stats
 def rehearsal(tmp_path: Path, **api: Any) -> Path:
     """Rehearsal config in tmp_path; `api` overrides on top of a separate database."""
     c = copy.deepcopy(load_config())
-    c["api"].update({"db_path": str(tmp_path / "rehearsal.db"), **api})
+    key = {"key_file": str(tmp_path / "rehearsal.key")}
+    c["api"].update({"db_path": str(tmp_path / "rehearsal.db"), "template_encryption": key, **api})
     c["auth"]["password_hash"].update(time_cost=1, memory_cost_kib=1024, parallelism=1)
     path = tmp_path / "rehearsal.yaml"
     path.write_text(yaml.safe_dump(c))
@@ -40,6 +41,12 @@ def test_rehearsal_config_must_not_use_the_real_database(tmp_path: Path) -> None
             call()
 
 
+def test_rehearsal_config_needs_its_own_key(tmp_path: Path) -> None:
+    path = rehearsal(tmp_path, template_encryption=load_config()["api"]["template_encryption"])
+    with pytest.raises(ValueError, match="key_file"):
+        load_api_config(path)
+
+
 def test_default_config_is_accepted() -> None:
     assert load_api_config() == load_config()
 
@@ -48,7 +55,11 @@ def test_api_serves_the_given_config(tmp_path: Path, monkeypatch: pytest.MonkeyP
     seen: dict[str, Any] = {}
     monkeypatch.setattr(main, "create_app", lambda cfg: seen.update(cfg=cfg))
     monkeypatch.setattr("uvicorn.run", lambda app, host, port: seen.update(host=host, port=port))
-    main.main(["--config", str(rehearsal(tmp_path, port=8123))])
+    path = rehearsal(tmp_path, port=8123)
+    with pytest.raises(SystemExit, match="no template key"):
+        main.main(["--config", str(path)])
+    admin.main(["init-key", "--config", str(path)])
+    main.main(["--config", str(path)])
     assert seen["cfg"]["api"]["db_path"] == str(tmp_path / "rehearsal.db")
     assert seen["port"] == 8123
 

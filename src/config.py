@@ -76,14 +76,14 @@ def load_config(path: str | Path = DEFAULT_CONFIG_PATH) -> dict[str, Any]:
 
 
 # Files of the real system that a second config (e.g. a rehearsal) must not share.
-_PRIVATE_API_PATHS = ("api.db_path",)
+_PRIVATE_API_PATHS = ("api.db_path", "api.template_encryption.key_file")
 
 
 def load_api_config(path: str | Path = DEFAULT_CONFIG_PATH) -> dict[str, Any]:
-    """Config of the API and its tools; a config other than the default needs its own database.
+    """Config of the API and its tools; a config other than the default needs its own database and key.
 
-    Raises ValueError if it points to the database of the default config, so that a rehearsal
-    started with a half-edited copy cannot write to the real one.
+    Raises ValueError if it points to the database or the template key of the default config, so
+    that a rehearsal started with a half-edited copy cannot touch the real ones.
     """
     cfg = load_config(path)
     if Path(path).resolve() != DEFAULT_CONFIG_PATH.resolve():
