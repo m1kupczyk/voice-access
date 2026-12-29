@@ -1,0 +1,9 @@
+{
+  "experiment": "regression",
+  "run_id": "pre_multi1_before",
+  "seed": 1234,
+  "num_threads": 1,
+  "git_commit": "305a1e162f3f737bd17d95540262ad1fed16c5b8",
+  "git_dirty": false,
+  "git_dirty_files": []
+}
