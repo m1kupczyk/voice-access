@@ -149,6 +149,11 @@ def load_replay_detector(cfg: dict[str, Any]) -> tuple[ReplayDetector | None, fl
 
 # Service
 
+def warm_up_signal(sr: int) -> np.ndarray:
+    """One second of a 440 Hz tone at half scale."""
+    return (0.5 * np.sin(2.0 * np.pi * 440.0 * np.arange(sr) / sr)).astype(np.float32)
+
+
 class VoiceAccessService:
     """Enroll / challenge / verify / delete on top of the database and injected models."""
 
@@ -233,12 +238,12 @@ class VoiceAccessService:
     def warm_up(self) -> None:
         """One dummy pass of the decoder and every model, so the first attempt has no start-up cost.
 
-        Uses one second of silence and stores nothing. The models keep no state between calls and
+        Uses one second of a tone (the CM refuses silence) and stores nothing. The models keep no state between calls and
         Whisper runs at temperature 0 (no random sampling), so later results do not change.
         """
         sr = int(self.cfg["audio"]["sample_rate"])
         buf = io.BytesIO()
-        sf.write(buf, np.zeros(sr, dtype=np.float32), sr, format="WAV")
+        sf.write(buf, warm_up_signal(sr), sr, format="WAV")
         a = self.cfg["api"]
         audio = _ffmpeg_decode(buf.getvalue(), sr, a["ffmpeg_bin"],
                                float(a["ffmpeg_timeout_seconds"]))

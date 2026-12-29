@@ -5,7 +5,9 @@ Every attempt goes through the API service (webm/opus upload, temporary encrypte
 2. `repeats` back-to-back attempts with an ordinary clip and with a clip on which Whisper repeats
    one phrase,
 3. for every pause in --gaps: wait, one attempt (`after`), and at once a second one (`again`).
-Pages read back from disk or swap (`pageins`) during an attempt show whether the pause cost memory.
+macOS moves the memory of an idle process to its compressor and then to swap on disk. The resident
+size before an attempt shows how much was moved; the MB read back during it come from system-wide
+counters, so other programs add to them.
 
     python -m src.eval.slow_attempts --run-id <id> --gaps 15 47
 """
@@ -29,10 +31,11 @@ from src.api.service import VoiceAccessService, build_service
 from src.api.template_crypto import create_key, key_path
 from src.config import load_config
 from src.eval.live_stats import SERVER_TIMES
-from src.eval.resource_usage import MB
+from src.eval.resource_usage import MB, memory_counters
 from src.eval.score_snapshot import encode_upload
 from src.repro import make_run_dir, set_seed
 
+COUNTERS = ("decompressed_mb", "swapped_in_mb")
 STAGES = tuple(k for k in SERVER_TIMES if k != "receive_s")
 
 
@@ -48,15 +51,14 @@ class Runner:
         now, nonce = time.time(), f"bench-{self.n}"
         self.n += 1
         self.svc.db.create_challenge(self.uid, nonce, "000000", now, now + 3600.0)
-        before, swap0 = self.proc.memory_info(), psutil.swap_memory()
+        before, count0 = self.proc.memory_info(), memory_counters()
         out = self.svc.verify(self.uid, nonce, data)
-        after, swap1 = self.proc.memory_info(), psutil.swap_memory()
+        count1, swap = memory_counters(), psutil.swap_memory()
         r = self.svc.db.get_attempt(int(out["attempt_id"]))
         return {**labels, **{k: r[k] for k in STAGES}, "text_length": len(r["asr_text"]),
                 "score": r["score"], "cm_score": r["cm_score"], "recognized": r["recognized"],
-                "pageins": getattr(after, "pageins", 0) - getattr(before, "pageins", 0),
-                "swapped_in_mb": (swap1.sin - swap0.sin) / MB,
-                "rss_before_mb": before.rss / MB, "swap_used_mb": swap1.used / MB,
+                **{k: count1[k] - count0[k] for k in count1},
+                "rss_before_mb": before.rss / MB, "swap_used_mb": swap.used / MB,
                 "available_mb": psutil.virtual_memory().available / MB}
 
 
@@ -69,8 +71,7 @@ def summarize(rows: Sequence[dict[str, Any]]) -> list[dict[str, Any]]:
                     **{f"{k}_median": float(g[k].median()) for k in STAGES},
                     "latency_s_max": float(g["latency_s"].max()),
                     "text_length_median": float(g["text_length"].median()),
-                    "pageins_median": float(g["pageins"].median()),
-                    "pageins_max": int(g["pageins"].max()),
+                    **{f"{k}_max": float(g[k].max()) for k in COUNTERS if k in g},
                     "rss_before_mb_min": float(g["rss_before_mb"].min()),
                     "swap_used_mb_max": float(g["swap_used_mb"].max())})
     return out
@@ -121,7 +122,8 @@ def main(argv: Sequence[str] | None = None) -> None:
                 rows.append(run.attempt(clips["ordinary"], phase="pause", clip="ordinary",
                                         gap_s=gap, which=which, repeat=i))
             print(f"pause {gap:g} s: {rows[-2]['latency_s']:.2f} s, then "
-                  f"{rows[-1]['latency_s']:.2f} s; pages read {rows[-2]['pageins']}", flush=True)
+                  f"{rows[-1]['latency_s']:.2f} s; resident before {rows[-2]['rss_before_mb']:.0f} MB",
+                  flush=True)
         svc.db.close()
     b = pd.DataFrame(rows).query("phase == 'back_to_back'").groupby("clip")
     metrics = {"identical_results": identical_results(rows), "conditions": summarize(rows),
@@ -132,7 +134,8 @@ def main(argv: Sequence[str] | None = None) -> None:
     pd.DataFrame(rows).to_csv(run_dir / "attempts.csv", index=False)
     cols = ["phase", "clip", "gap_s", "which", "n", "latency_s_median", "latency_s_max",
             "decode_s_median", "cm_s_median", "asr_s_median", "speaker_s_median",
-            "text_length_median", "pageins_median", "rss_before_mb_min", "swap_used_mb_max"]
+            "text_length_median", "rss_before_mb_min", "swap_used_mb_max",
+            *(f"{k}_max" for k in COUNTERS if f"{k}_max" in metrics["conditions"][0])]
     print(pd.DataFrame(metrics["conditions"])[cols].round(2).to_string(index=False))
     print(f"identical results: {metrics['identical_results']}\n{run_dir}")
 

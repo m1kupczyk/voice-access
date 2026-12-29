@@ -14,7 +14,10 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import platform
+import re
 import sqlite3
+import subprocess
 import time
 from collections.abc import Sequence
 from contextlib import closing
@@ -31,6 +34,18 @@ from src.repro import make_run_dir
 MB = 1024.0 * 1024.0
 SERVER_MODULE = "src.api.main"
 FIELDS = ("time", "cpu_percent", "rss_mb", "available_mb", "swap_used_mb", "pageins")
+
+
+def memory_counters() -> dict[str, float]:
+    """MB read back since boot, whole system (macOS vm_stat): from the memory compressor and from
+    swap on disk. Empty elsewhere. psutil has neither (its macOS `sin` counts file reads)."""
+    if platform.system() != "Darwin":
+        return {}
+    text = subprocess.run(["vm_stat"], capture_output=True, text=True, check=True).stdout
+    page = int(re.search(r"page size of (\d+) bytes", text).group(1))
+    counts = dict(re.findall(r'^"?([A-Za-z -]+)"?:\s+(\d+)\.', text, flags=re.M))
+    return {"decompressed_mb": int(counts["Decompressions"]) * page / MB,
+            "swapped_in_mb": int(counts["Swapins"]) * page / MB}
 
 
 def find_server() -> psutil.Process:

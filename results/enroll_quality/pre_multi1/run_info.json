@@ -1,0 +1,9 @@
+{
+  "experiment": "enroll_quality",
+  "run_id": "pre_multi1",
+  "seed": 1234,
+  "num_threads": 1,
+  "git_commit": "bc75d4e290adfc72078332246f5da925df079e56",
+  "git_dirty": false,
+  "git_dirty_files": []
+}

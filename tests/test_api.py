@@ -27,6 +27,7 @@ from src.api.service import (
     VoiceAccessService,
     decode_audio,
     load_replay_detector,
+    warm_up_signal,
 )
 from src.api.template_crypto import create_key, key_path, load_key
 from src.challenge.asr import WhisperASR
@@ -573,3 +574,11 @@ def test_warm_up_runs_every_model_and_stores_nothing(env: Env) -> None:
     svc.warm_up()
     assert sorted(seen) == ["asr", "cm", "speaker"]
     assert all(svc.db.count(t) == 0 for t in ("users", "embeddings", "challenges", "attempts"))
+
+
+def test_warm_up_signal_passes_the_real_replay_detector() -> None:
+    """Silence made the detector raise, so the server would not have started."""
+    real = load_config()
+    detector, _ = load_replay_detector(real)
+    audio = warm_up_signal(int(real["audio"]["sample_rate"]))
+    assert detector is not None and np.isfinite(detector.score(audio))

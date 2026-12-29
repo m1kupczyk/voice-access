@@ -57,3 +57,13 @@ def test_ambiguous_server(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(psutil, "process_iter", lambda _: iter(()))
     with pytest.raises(SystemExit, match="0 running"):
         ru.find_server()
+
+
+def test_memory_counters_read_vm_stat(monkeypatch: pytest.MonkeyPatch) -> None:
+    text = ("Mach Virtual Memory Statistics: (page size of 16384 bytes)\n"
+            "Decompressions:                   128.\nSwapins:                           64.\n")
+    monkeypatch.setattr(ru.platform, "system", lambda: "Darwin")
+    monkeypatch.setattr(ru.subprocess, "run", lambda *a, **k: type("R", (), {"stdout": text}))
+    assert ru.memory_counters() == {"decompressed_mb": 2.0, "swapped_in_mb": 1.0}
+    monkeypatch.setattr(ru.platform, "system", lambda: "Linux")
+    assert ru.memory_counters() == {}
