@@ -39,6 +39,7 @@ i config są w `results/series/multi1/`.
 | APCER, bieżące wyzwanie | blok `replay_challenge`; błąd = detektor przyjął | 10 |
 | Ataki wpuszczone przez system | blok `replay_challenge`; błąd = dostęp przyznany | 10 |
 | Czas odpowiedzi | `latency_s`: praca serwera od dekodowania do decyzji, bez nagrywania i sieci | 49 |
+| Nieudane rejestracje (FTE) | osoby bez wzorca po 3 nagraniach / osoby, które próbowały się zarejestrować | 1 osoba |
 
 FAR offline liczy się bez detektora, żeby odrzucenia przez detektor nie poprawiały wyniku weryfikacji
 mówcy; wariant z detektorem podaje się obok. **FAR offline i FAR na żywo to dwa osobne wyniki** z osobną
@@ -51,6 +52,23 @@ decyduje najgorsze urządzenie. Średniej z urządzeń nie podaje się bez rozbi
 w treningu `bt_speaker` i `phone`; tylko `tablet` jest dla niego nowym urządzeniem.
 
 Dla `wrong_digits` podaje się liczbę przyjętych prób, bez kryterium statystycznego.
+
+**Rejestracja.** Serwer odrzuca nagranie, które nie przejdzie kontroli jakości (`api.enroll_quality`), i
+zapisuje wynik bez dźwięku i bez wzorca (tabela `enroll_attempts`; zliczenia w `enrollment` pliku
+`stats.json` z `src.eval.live_stats`). Reguła, wspólna dla wszystkich:
+- Osoba ma **najwyżej 3 nagrania** (pierwsze i 2 powtórzenia) w sesji 1. Przed powtórzeniem poprawia się to,
+  co wskazał komunikat. Przerwane nagranie, którego nie wysłano, się nie liczy. Samo ostrzeżenie nie jest
+  powodem do powtórzenia.
+- Po 3 odrzuceniach rejestracja jest **nieudana**: osoba nie ma konta, nie bierze udziału w testach na żywo na
+  własne konto i nie jest atakowana. Progów się dla niej nie łagodzi i nikim się jej nie zastępuje.
+- Wchodzi do odsetka nieudanych rejestracji, a nie do FRR. Zostaje w wyniku offline, jeśli ma nagrania;
+  wtedy wynik offline podaje się też bez niej.
+- Atakować konta innych może normalnie (blok `impostor`).
+- Podaje się: osoby bez wzorca / wszystkie osoby z dokładnym przedziałem 95%, liczbę odrzuconych nagrań
+  i powody. Bez kryterium: przy 7-8 osobach przedział będzie bardzo szeroki.
+- Próg zgodności głosu ustalono na LibriSpeech (czytany angielski, inne mikrofony), a progi poziomu,
+  przesterowania i szumu na **2 nagraniach jednej osoby**. Odsetek odrzuceń w tej serii jest pierwszym
+  sprawdzeniem tych progów na innych osobach; nie zmienia się ich w trakcie.
 
 ## 4. Kolejność
 1. Zamrożony system na nowych mówcach: wszystkie miary i oceny kryteriów. To jest wynik główny.
@@ -108,6 +126,12 @@ Jeśli zabraknie danych (np. mniej niż 4 osoby i brak bloku `impostor`), pisze 
 
 ## 9. Czas odpowiedzi
 Mediana, p95 i maksimum, bez prób oznaczonych `first_after_start`; te podaje się osobno, każdą z osobna.
+Obok podaje się, tylko opisowo, czasy etapów (`receive_s`, `decode_s`, `wait_s`, `cm_s`, `asr_s`,
+`speaker_s`) i czasy z przeglądarki: nagranie, żądanie, od końca nagrania do wyniku i **od kliknięcia
+„Nagraj” do wyniku na ekranie**. Czas z przeglądarki nie wchodzi do decyzji ani do WN-09. Przeglądarka
+wysyła go raz na próbę; dla prób bez niego podaje się liczbę braków. Próby dłuższe niż 5 s wylicza się
+razem z długością tekstu ASR i czasem etapów. Dla `replay_*` czas od kliknięcia obejmuje pracę
+operatora, więc podaje się go osobno od `genuine`.
 WN-09 ocenia się przez udział prób dłuższych niż 5 s, bo "p95 <= 5 s" i "najwyżej 5% prób trwa dłużej
 niż 5 s" to to samo twierdzenie.
 

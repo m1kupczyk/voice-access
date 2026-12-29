@@ -305,3 +305,9 @@ def test_design_table_covers_all_criteria() -> None:
     assert sum(load_config()["auth"]["test_series"]["targets"].values()) == (
         c["limits"]["WN-09"]["n_per_speaker"])
     assert "| WN-01 |" in criteria.table_md(rows, c)
+
+
+def test_failed_enrollment_is_left_out_of_impostor_targets() -> None:
+    live = {"groups": [["a", "b", "c", "d"]], "impostor_accounts": 3}
+    assert live_log.impostor_targets({**live, "not_enrolled": ["c"]}, "a") == ["b", "d"]
+    assert live_log.impostor_targets({**live, "not_enrolled": ["c"]}, "d") == ["a", "b"]
