@@ -546,3 +546,12 @@ def test_unsupported_speaker_model(cfg: dict[str, Any]) -> None:
         VoiceAccessService(cfg, Database(":memory:"), FakeEmbedder(), WhisperASR(cfg), THRESHOLD)
     with pytest.raises(ApiError):
         decode_audio(b"", cfg)
+
+
+@pytest.mark.parametrize("path", ["/docs", "/redoc", "/openapi.json", "/docs/oauth2-redirect"])
+def test_api_docs_only_when_enabled(cfg: dict[str, Any], env: Env, path: str) -> None:
+    assert load_config()["api"]["docs_enabled"] is False
+    r = env.client.get(path)
+    assert r.status_code == 404 and r.json() == {"detail": "Not Found"}
+    cfg["api"]["docs_enabled"] = True
+    assert TestClient(create_app(cfg, env.service)).get(path).status_code == 200

@@ -83,7 +83,9 @@ def create_app(
         finally:
             app.state.service.db.close()
 
-    app = FastAPI(title="voice-access", lifespan=lifespan)
+    docs = {} if cfg["api"]["docs_enabled"] else {"docs_url": None, "redoc_url": None,
+                                                  "openapi_url": None}
+    app = FastAPI(title="voice-access", lifespan=lifespan, **docs)
 
     def svc(request: Request) -> VoiceAccessService:
         return request.app.state.service

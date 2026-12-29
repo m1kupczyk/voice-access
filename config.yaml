@@ -240,6 +240,7 @@ challenge_eval:
 api:
   host: 127.0.0.1
   port: 8000
+  docs_enabled: false                       # true: serve /docs, /redoc and /openapi.json (full endpoint list, no login needed)
   db_path: data/api/voice_access.db         # SQLite; embeddings only, never audio
   speaker_model: ecapa                      # only ECAPA is served; GMM-UBM stays offline
   # Speaker threshold selected on dev and transferred to eval (stage 4, Common Voice SW).
