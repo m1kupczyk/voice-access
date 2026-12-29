@@ -366,6 +366,13 @@ eval:
       - name: ECAPA-TDNN
         runs: [results/ecapa/full_seed1234]
 
+score_snapshot:              # python -m src.eval.score_snapshot: API scores on the first corpus, compared between code versions
+  results_experiment: regression   # aggregate counts and checksums only
+  local_dir: data/regression       # per-clip rows (gitignored)
+  enroll_clip: spk01/s1/free_01.wav
+  asr_replays_per_set: 5     # replayed digit clips per session x device x distance that also go through Whisper
+  upload_sample_rate: 48000  # opus input rate, as in the browser
+
 criteria:                    # python -m src.eval.criteria; docs/REQUIREMENTS.md; set after the first series, before multi1
   results_experiment: series_design
   confidence: 0.95           # one-sided upper bound
