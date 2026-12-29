@@ -22,10 +22,11 @@ from src.api.template_crypto import TemplateDecryptError
 from src.challenge.asr import WhisperASR
 from src.challenge.digits import challenge_from_config
 from src.challenge.pipeline import decide, rejection_reason
-from src.data.audio import process_audio, speech_seconds
+from src.data.audio import process_audio
 from src.eval.live_stats import aggregate, attempts_csv
 from src.models.ecapa import EcapaEmbedder
 from src.repro import git_commit_hash, git_dirty_files
+from src.verification.enroll_quality import SPEECH_TOO_SHORT, UNDECODABLE, assess
 from src.verification.verifier import EcapaVerifier
 
 SUPPORTED_SPEAKER_MODELS = ("ecapa",)
@@ -39,12 +40,13 @@ def code_version() -> str:
 
 
 class ApiError(Exception):
-    """Error with an HTTP status code, raised by the service and mapped by the app."""
+    """Error with an HTTP status code and optional extra JSON fields, mapped by the app."""
 
-    def __init__(self, status_code: int, detail: str) -> None:
+    def __init__(self, status_code: int, detail: str, **extra: Any) -> None:
         super().__init__(detail)
         self.status_code = status_code
         self.detail = detail
+        self.extra = extra
 
 
 @contextmanager
@@ -75,8 +77,8 @@ def _ffmpeg_decode(data: bytes, sr: int, ffmpeg_bin: str, timeout: float) -> np.
     return np.frombuffer(proc.stdout, dtype="<f4").astype(np.float32)
 
 
-def decode_audio(data: bytes, cfg: dict[str, Any]) -> np.ndarray:
-    """Upload bytes -> float32 mono at audio.sample_rate, preprocessed like the stage 4 runs."""
+def decode_raw(data: bytes, cfg: dict[str, Any]) -> tuple[np.ndarray, int]:
+    """Upload bytes -> decoded float32 samples (n,) or (n, channels) and their rate."""
     if not data:
         raise ApiError(400, "empty audio upload")
     sr_out = int(cfg["audio"]["sample_rate"])
@@ -85,11 +87,22 @@ def decode_audio(data: bytes, cfg: dict[str, Any]) -> np.ndarray:
     except (sf.LibsndfileError, RuntimeError, TypeError):  # browser formats: webm/opus, mp4/aac
         a = cfg["api"]
         wav, sr = _ffmpeg_decode(data, sr_out, a["ffmpeg_bin"], float(a["ffmpeg_timeout_seconds"])), sr_out
+    return wav, sr
+
+
+def prepare_audio(wav: np.ndarray, sr: int, cfg: dict[str, Any]) -> np.ndarray:
+    """Decoded samples -> float32 mono at audio.sample_rate, preprocessed like the stage 4 runs."""
+    sr_out = int(cfg["audio"]["sample_rate"])
     audio = process_audio(wav, sr, cfg, vad=bool(cfg["ecapa"]["vad"]))
     min_s = float(cfg["api"]["min_audio_seconds"])
     if audio.size < min_s * sr_out:
         raise ApiError(400, f"audio too short: {audio.size / sr_out:.2f} s < {min_s} s")
     return audio
+
+
+def decode_audio(data: bytes, cfg: dict[str, Any]) -> np.ndarray:
+    """Upload bytes -> model input (decode_raw + prepare_audio)."""
+    return prepare_audio(*decode_raw(data, cfg), cfg)
 
 
 # Threshold
@@ -180,20 +193,35 @@ class VoiceAccessService:
         with template_errors():
             return self.db.get_embeddings(user_id, self.model_name)
 
-    def _enroll_audio(self, data: bytes) -> tuple[np.ndarray, dict[str, float]]:
-        """Decode free speech and require api.min_enroll_speech_seconds of VAD speech (422)."""
-        audio = decode_audio(data, self.cfg)
-        a = self.cfg["audio"]
-        sr = int(a["sample_rate"])
-        speech = speech_seconds(audio, sr, a["vad"], float(a["eps"]))
-        min_s = float(self.cfg["api"]["min_enroll_speech_seconds"])
-        if speech < min_s:
-            raise ApiError(422, f"enrollment speech too short: {speech:.1f} s < {min_s:.1f} s")
-        return audio, {"audio_seconds": audio.size / sr, "speech_seconds": speech}
+    def _enroll_audio(self, data: bytes, name: str, route: str) -> tuple[np.ndarray, dict[str, Any]]:
+        """Decode a recording offered as an enrollment and check its quality (422 if rejected).
 
-    def _enroll_embedding(self, data: bytes) -> tuple[np.ndarray, dict[str, float]]:
-        """Decode free speech, require api.min_enroll_speech_seconds of VAD speech, embed it."""
-        audio, info = self._enroll_audio(data)
+        The one gate for every way of adding a template. Each recording is logged with its outcome
+        and measurements (table enroll_attempts), never with audio or an embedding.
+        """
+        try:
+            raw, sr = decode_raw(data, self.cfg)
+            audio = prepare_audio(raw, sr, self.cfg)
+        except ApiError as e:
+            if e.status_code == 400:
+                self.db.log_enrollment(name, route, self.clock(), [UNDECODABLE], [], {})
+            raise
+        with self._infer_lock:
+            q = assess(raw, audio, self.embedder.embed, self.cfg)
+        self.db.log_enrollment(name, route, self.clock(), q.errors, q.warnings, q.metrics)
+        speech = q.metrics["speech_seconds"]
+        if q.errors:
+            min_s = float(self.cfg["api"]["min_enroll_speech_seconds"])
+            detail = f"enrollment speech too short: {speech:.1f} s < {min_s:.1f} s" \
+                if q.errors == (SPEECH_TOO_SHORT,) else "enrollment recording rejected"
+            raise ApiError(422, detail, reasons=list(q.errors))
+        return audio, {"audio_seconds": audio.size / int(self.cfg["audio"]["sample_rate"]),
+                       "speech_seconds": speech, "quality_warnings": list(q.warnings)}
+
+    def _enroll_embedding(self, data: bytes, name: str, route: str
+                          ) -> tuple[np.ndarray, dict[str, Any]]:
+        """Quality check, then the embedding of the whole recording."""
+        audio, info = self._enroll_audio(data, name, route)
         with self._infer_lock:
             emb = self.embedder.embed(audio)
         return emb, info
@@ -202,7 +230,7 @@ class VoiceAccessService:
         """Replay CM score, None when api.replay.enabled is false. Call with _infer_lock held."""
         return None if self.replay is None else float(self.replay.score(audio))
 
-    def _enroll_result(self, user_id: int, name: str, info: dict[str, float]) -> dict[str, Any]:
+    def _enroll_result(self, user_id: int, name: str, info: dict[str, Any]) -> dict[str, Any]:
         return {"user_id": user_id, "name": name, "model_name": self.model_name,
                 "n_embeddings": self.db.count_embeddings(user_id, self.model_name), **info}
 
@@ -211,7 +239,7 @@ class VoiceAccessService:
         name = name.strip()
         if not name or len(name) > int(self.cfg["api"]["max_name_length"]):
             raise ApiError(422, "name must be 1..max_name_length characters")
-        emb, info = self._enroll_embedding(data)
+        emb, info = self._enroll_embedding(data, name, "enroll")
         now = self.clock()
         user = self.db.get_user_by_name(name)
         user_id = int(user["id"]) if user is not None else self.db.create_user(name, now)
@@ -220,12 +248,12 @@ class VoiceAccessService:
 
     def add_sample(self, user_id: int, data: bytes) -> dict[str, Any]:
         """Add one enrollment embedding to an existing user (template = mean, as before)."""
-        self._require_user(user_id)
-        emb, info = self._enroll_embedding(data)
+        user = self._require_user(user_id)
+        emb, info = self._enroll_embedding(data, user["name"], "add_sample")
         return self.store_sample(user_id, emb, info)
 
     def store_sample(self, user_id: int, emb: np.ndarray,
-                     info: dict[str, float]) -> dict[str, Any]:
+                     info: dict[str, Any]) -> dict[str, Any]:
         """Append one served-model embedding (admin add-sample and approved user requests)."""
         user = self._require_user(user_id)
         self.db.add_embedding(user_id, self.model_name, emb, self.clock())
@@ -234,7 +262,7 @@ class VoiceAccessService:
     def check_sample(self, user_id: int, data: bytes) -> dict[str, Any]:
         """Checks of an enrollment-request sample: the checks of verify() except the digits.
 
-        Speech minimum as for enrollment (422), then the replay CM (if enabled) and the ECAPA
+        Quality check as for enrollment (422), then the replay CM (if enabled) and the ECAPA
         cosine against the current template (mean of served-model embeddings), decided by the same
         decide() as verify(); a free-speech sample has no digit challenge, so digits are not
         checked. Nothing is stored here; 409 if the user has no enrollment.
@@ -242,7 +270,7 @@ class VoiceAccessService:
         embs = self._templates(user_id)
         if not embs:
             raise ApiError(409, f"user has no enrollment for {self.model_name}")
-        audio, info = self._enroll_audio(data)
+        audio, info = self._enroll_audio(data, self._require_user(user_id)["name"], "user_sample")
         with self._infer_lock:
             cm_score = self._cm_score(audio)
             emb = self.embedder.embed(audio)
@@ -256,7 +284,7 @@ class VoiceAccessService:
     def reenroll(self, user_id: int, data: bytes) -> dict[str, Any]:
         """Replace the user's embeddings of the served model with one new embedding."""
         user = self._require_user(user_id)
-        emb, info = self._enroll_embedding(data)
+        emb, info = self._enroll_embedding(data, user["name"], "reenroll")
         removed = self.db.replace_embeddings(user_id, self.model_name, emb, self.clock())
         return {**self._enroll_result(user_id, user["name"], info), "removed": removed}
 

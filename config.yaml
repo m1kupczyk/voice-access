@@ -260,6 +260,20 @@ api:
   # this VAD), so the bound stays well below it; 15 s is about the speech in a 20 s recording
   # (quality_hints.min_seconds_enroll) at the speech ratio of those clips.
   min_enroll_speech_seconds: 15.0
+  # Quality of an enrollment recording (src/verification/enroll_quality.py), every way of adding a
+  # template; errors reject (422), warnings only inform. Basis: results/enroll_quality/pre_multi1/.
+  # min_consistency: LibriSpeech dev quantiles (1 % / 5 % of one-reader recordings); detection and
+  # false rejection on other readers are in the same file. Level, clipping and noise rest on only
+  # 2 live recordings of ONE speaker (speech about -30 dBFS, SNR 35-39 dB, no clipping) with made-up
+  # faults, so errors are set where a recording is clearly faulty: 30 dB quieter than those two, 5 %
+  # clipped samples, noise almost as strong as the speech.
+  enroll_quality:
+    noise_percentile: 5                     # noise floor = this percentile of frame energies (dB)
+    clip_level: 0.99                        # |sample| at or above this counts as clipped
+    segment_speech_seconds: 5.0             # voice comparison: parts with at least this much VAD speech
+    max_segments: 6
+    error: {min_speech_dbfs: -60.0, max_clip_fraction: 0.05, min_snr_db: 6.0, min_consistency: 0.7133745169834385}
+    warning: {min_speech_dbfs: -45.0, max_clip_fraction: 0.001, min_snr_db: 15.0, min_consistency: 0.7595411708699404}
   max_name_length: 64
   ffmpeg_bin: ffmpeg                        # decodes browser formats (webm/opus, mp4) via pipes
   ffmpeg_timeout_seconds: 30
@@ -368,6 +382,20 @@ eval:
                results/gmm/gmm_seed4, results/gmm/gmm_seed5]
       - name: ECAPA-TDNN
         runs: [results/ecapa/full_seed1234]
+
+enroll_quality_eval:         # python -m src.eval.enroll_quality: basis of api.enroll_quality
+  results_experiment: enroll_quality
+  workers: 3                 # processes, each with its own ECAPA model
+  dev_fraction: 0.5          # LibriSpeech readers used to set the consistency thresholds
+  durations_s: [20, 40]
+  single_repeats: 2          # one-reader recordings per reader and duration
+  second_voice_fractions: [0.5, 0.25]   # share of the recording read by the second reader
+  false_reject_error: 0.01   # quantile of dev one-reader recordings below which a recording is rejected
+  false_reject_warning: 0.05
+  faults:                    # made-up faults of the own free-speech recordings
+    gain_db: [-10, -20, -25, -30, -40]
+    clip_gain_db: [6, 12, 18, 24, 30]
+    noise_db: [-20, -10, -5, 0, 5]
 
 score_snapshot:              # python -m src.eval.score_snapshot: API scores on the first corpus, compared between code versions
   results_experiment: regression   # aggregate counts and checksums only

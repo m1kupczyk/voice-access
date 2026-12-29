@@ -17,6 +17,7 @@ import argparse
 import csv
 import io
 import json
+from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
@@ -137,6 +138,24 @@ def aggregate(rows: Iterable[Mapping[str, Any]], scenarios: Sequence[str]) -> di
     return {"n_attempts": sum(p["n_attempts"] for p in per), "scenarios": per}
 
 
+def enrollment_stats(rows: Iterable[Mapping[str, Any]]) -> dict[str, Any]:
+    """Recordings offered as enrollments: rejected by the quality check, reasons, accounts.
+
+    `n_accounts_without_success` counts names whose every recording was rejected. Aggregate counts
+    only; the names stay in the database.
+    """
+    rows = list(rows)
+    ok = {r["name"] for r in rows if r["accepted"]}
+
+    def count(field: str) -> dict[str, int]:
+        return dict(sorted(Counter(x for r in rows for x in r[field].split(",") if x).items()))
+
+    return {"n_recordings": len(rows), "n_rejected": sum(not r["accepted"] for r in rows),
+            "reasons": count("reasons"), "warnings": count("warnings"),
+            "n_accounts": len({r["name"] for r in rows}),
+            "n_accounts_without_success": len({r["name"] for r in rows} - ok)}
+
+
 def attempts_csv(rows: Iterable[Mapping[str, Any]]) -> str:
     """Attempt metadata, scores, ASR text and decision as CSV (the DB never holds audio)."""
     buf = io.StringIO()
@@ -179,6 +198,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     db = Database(db_path)
     try:
         rows = db.list_attempts(args.user_id)
+        enrollments = db.list_enrollments()
     finally:
         db.close()
 
@@ -198,6 +218,7 @@ def main(argv: Sequence[str] | None = None) -> None:
         "replay_cm": cm_config(cfg),
         "excluded_ids": excluded, "n_attempts_logged": len(rows),
         **aggregate(kept, cfg["api"]["scenarios"]),
+        "enrollment": enrollment_stats(enrollments),   # all accounts, also with --user-id
     }
     if args.block:
         stats["rate_ci_level"] = level

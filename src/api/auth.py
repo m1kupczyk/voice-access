@@ -40,11 +40,7 @@ STEP_VOICE, STEP_PIN, STEP_LOCKED = "voice", "pin_required", "locked"
 
 
 class AuthError(ApiError):
-    """ApiError with extra JSON fields (e.g. next_step) for the client."""
-
-    def __init__(self, status_code: int, detail: str, **extra: Any) -> None:
-        super().__init__(status_code, detail)
-        self.extra = extra
+    """Refusal of the login policy; extra fields (e.g. next_step) tell the client what to do."""
 
 
 @dataclass(frozen=True)

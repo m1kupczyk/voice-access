@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import sqlite3
 import threading
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
@@ -145,6 +145,21 @@ CREATE TABLE IF NOT EXISTS enroll_requests (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS idx_enroll_requests_pending
     ON enroll_requests(user_id) WHERE status = 'pending';
+-- every recording offered as an enrollment: outcome of the quality check, no audio, no embedding
+CREATE TABLE IF NOT EXISTS enroll_attempts (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    created_at      REAL NOT NULL,
+    name            TEXT NOT NULL,
+    route           TEXT NOT NULL,
+    accepted        INTEGER NOT NULL,
+    reasons         TEXT NOT NULL,
+    warnings        TEXT NOT NULL,
+    speech_seconds  REAL,
+    speech_dbfs     REAL,
+    snr_db          REAL,
+    clip_fraction   REAL,
+    consistency     REAL
+);
 -- template_key_id: fingerprint of the key the embeddings are encrypted with
 CREATE TABLE IF NOT EXISTS meta (
     key         TEXT PRIMARY KEY,
@@ -286,12 +301,18 @@ class Database:
         return int(cur.lastrowid)
 
     def delete_user(self, user_id: int) -> dict[str, int]:
-        """Delete a user and (via ON DELETE CASCADE) all dependent rows; return deleted counts."""
+        """Delete a user and (via ON DELETE CASCADE) all dependent rows; return deleted counts.
+
+        The enrollment log knows the account by name only (rejected before it existed).
+        """
         with self._lock:
             c = self._conn
             counts = {t: int(c.execute(f"SELECT COUNT(*) FROM {t} WHERE user_id = ?",
                                        (user_id,)).fetchone()[0])
                       for t in ("embeddings", "challenges", "attempts")}
+            counts["enroll_attempts"] = c.execute(
+                "DELETE FROM enroll_attempts WHERE name = (SELECT name FROM users WHERE id = ?)",
+                (user_id,)).rowcount
             counts["users"] = c.execute("DELETE FROM users WHERE id = ?", (user_id,)).rowcount
         return counts
 
@@ -336,6 +357,19 @@ class Database:
     def decrypt_request(self, r: sqlite3.Row) -> np.ndarray:
         return self.cipher.decrypt(r["embedding"], REQUEST, int(r["user_id"]), r["model_name"],
                                    int(r["dim"]))
+
+    # enrollment log
+    def log_enrollment(self, name: str, route: str, now: float, reasons: Sequence[str],
+                       warnings: Sequence[str], metrics: Mapping[str, float | None]) -> None:
+        """One checked recording; reasons empty = accepted by the quality check."""
+        cols = ("speech_seconds", "speech_dbfs", "snr_db", "clip_fraction", "consistency")
+        self._exec(f"INSERT INTO enroll_attempts (created_at, name, route, accepted, reasons, "
+                   f"warnings, {', '.join(cols)}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                   (now, name, route, int(not reasons), ",".join(reasons), ",".join(warnings),
+                    *(metrics.get(c) for c in cols)))
+
+    def list_enrollments(self) -> list[sqlite3.Row]:
+        return self._exec("SELECT * FROM enroll_attempts ORDER BY id").fetchall()
 
     # challenges
     def create_challenge(

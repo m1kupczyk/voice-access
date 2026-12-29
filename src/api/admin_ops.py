@@ -14,7 +14,7 @@ from src.api.enroll_requests import EnrollRequests
 from src.api.service import OPERATOR_SOURCE, ApiError
 from src.api.settings import SettingsError
 from src.config import DEFAULT_CONFIG_PATH
-from src.eval.live_stats import UNLABELED, aggregate
+from src.eval.live_stats import UNLABELED, aggregate, enrollment_stats
 from src.eval.metrics import rate_with_ci
 
 PROJECT_ROOT = DEFAULT_CONFIG_PATH.parent
@@ -278,6 +278,7 @@ class AdminOps:
             "thresholds": {"speaker": self.svc.threshold, "cm": self.svc.replay_threshold},
             "histograms": {"speaker_score": self._histograms(rows, "score"),
                            "cm_score": self._histograms(rows, "cm_score")},
+            "enrollment": enrollment_stats(self.db.list_enrollments()),
             "daily_source": daily_source,
             "daily": self.daily(days, tz_offset_minutes, daily_source),
         }

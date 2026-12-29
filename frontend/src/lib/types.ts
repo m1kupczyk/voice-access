@@ -320,6 +320,8 @@ export interface CreateUserResult {
   n_embeddings: number;
   audio_seconds: number;
   speech_seconds: number;
+  /** Quality reasons that did not reject the recording (codes, see lib/errors.ts). */
+  quality_warnings: string[];
   pin_set: boolean;
 }
 
@@ -331,6 +333,8 @@ export interface EnrollSampleResult {
   n_embeddings: number;
   audio_seconds: number;
   speech_seconds: number;
+  /** Quality reasons that did not reject the recording (codes, see lib/errors.ts). */
+  quality_warnings: string[];
   removed?: number;
 }
 

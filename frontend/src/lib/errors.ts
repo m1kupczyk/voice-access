@@ -56,9 +56,27 @@ const STATUS_PL: Record<number, string> = {
   422: "Nieprawidłowe dane.",
 };
 
+/** What to improve, for every reason of src/verification/enroll_quality.py. */
+const ENROLL_REASON_PL: Record<string, string> = {
+  speech_too_short: "Za mało mowy: mów dłużej, bez długich przerw.",
+  too_quiet: "Za cicho: podejdź bliżej do mikrofonu lub mów głośniej.",
+  clipping: "Dźwięk jest przesterowany: odsuń się od mikrofonu, mów ciszej lub zmniejsz poziom wejścia.",
+  noisy: "Za duży szum w tle: zamknij okna, wyłącz głośne urządzenia lub zmień pomieszczenie.",
+  mixed_voices: "Głos zmienia się w trakcie nagrania: mówić może tylko jedna osoba, cały czas do mikrofonu.",
+};
+
+/** Polish hints for enrollment quality codes; unknown codes are skipped. */
+export function enrollHints(codes: unknown): string[] {
+  if (!Array.isArray(codes)) return [];
+  return codes.map((c) => ENROLL_REASON_PL[String(c)]).filter((t): t is string => t !== undefined);
+}
+
 /** Polish message for any error thrown by the API client (or anything else). */
 export function errorMessage(err: unknown): string {
   if (err instanceof ApiError) {
+    if (err.detail === "enrollment recording rejected") {
+      return ["Nagranie odrzucone.", ...enrollHints(err.body.reasons), "Nagraj ponownie."].join(" ");
+    }
     const exact = DETAIL_PL[err.detail];
     if (exact) return exact;
     for (const [re, fmt] of PATTERNS) {

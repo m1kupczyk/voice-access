@@ -12,6 +12,7 @@ class EnrollResponse(BaseModel):
     n_embeddings: int
     audio_seconds: float
     speech_seconds: float   # VAD speech in the upload (checked against api.min_enroll_speech_seconds)
+    quality_warnings: list[str]   # src.verification.enroll_quality reasons that did not reject it
 
 
 class ChallengeResponse(BaseModel):

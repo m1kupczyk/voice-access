@@ -116,6 +116,8 @@ def cfg(tmp_path: Path) -> dict[str, Any]:
     c["api"]["replay"].update(enabled=False, model_path=None)  # tests enable the CM explicitly
     c["auth"]["password_hash"].update(FAST_ARGON2)
     c["api"]["min_enroll_speech_seconds"] = 1.5   # test tones are 2 s of 'speech'
+    for limits in ("error", "warning"):   # a steady tone has no pauses, so its SNR is about 0 dB
+        c["api"]["enroll_quality"][limits]["min_snr_db"] = -100.0
     # Minimal SPA build, so fallback routes never depend on a local frontend/dist (absent in CI).
     dist = tmp_path / "dist"
     dist.mkdir()
@@ -219,7 +221,8 @@ def test_delete_user(env: Env) -> None:
     env.challenge(uid)
     r = env.client.delete(f"/users/{uid}")
     assert r.status_code == 200
-    assert r.json()["deleted"] == {"users": 1, "embeddings": 2, "challenges": 2, "attempts": 1}
+    assert r.json()["deleted"] == {"users": 1, "embeddings": 2, "challenges": 2, "attempts": 1,
+                                       "enroll_attempts": 2}
     db = env.service.db
     assert db.get_user(uid) is None and db.get_embeddings(uid, "fake-ecapa") == []
     assert db.count("challenges") == 0 and db.count("attempts") == 0

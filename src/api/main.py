@@ -20,7 +20,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 
 from src.api.admin_ops import AdminOps
-from src.api.auth import AuthError, AuthService
+from src.api.auth import AuthService
 from src.api.db import open_database
 from src.api.routes_auth import AdminDep, build_router, csrf_guard
 from src.api.schemas import (
@@ -93,10 +93,6 @@ def create_app(
 
     @app.exception_handler(ApiError)
     async def _api_error(_: Request, exc: ApiError) -> JSONResponse:
-        return JSONResponse(status_code=exc.status_code, content={"detail": exc.detail})
-
-    @app.exception_handler(AuthError)
-    async def _auth_error(_: Request, exc: AuthError) -> JSONResponse:
         return JSONResponse(status_code=exc.status_code, content={"detail": exc.detail, **exc.extra})
 
     @app.exception_handler(RequestValidationError)
