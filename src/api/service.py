@@ -322,11 +322,13 @@ class VoiceAccessService:
         return str(s)
 
     def verify(self, user_id: int, nonce: str, data: bytes,
-               scenario: str | None = None, source: str = OPERATOR_SOURCE) -> dict[str, Any]:
+               scenario: str | None = None, source: str = OPERATOR_SOURCE,
+               receive_s: float | None = None) -> dict[str, Any]:
         """CM (if enabled) AND Whisper digits == challenge AND ECAPA cosine >= threshold.
 
         `scenario` is an operator label stored for live statistics and `source` the calling flow
-        (operator /verify or login); neither enters the decision.
+        (operator /verify or login); neither enters the decision. `receive_s` is the time it took
+        to read the upload, logged with the times of the stages.
         """
         scenario = self._scenario(scenario)
         self._require_user(user_id)
@@ -350,9 +352,12 @@ class VoiceAccessService:
 
         t0 = time.perf_counter()
         audio = decode_audio(data, self.cfg)
+        t_decoded = time.perf_counter()
 
         with self._infer_lock:
+            t_locked = time.perf_counter()
             cm_score = self._cm_score(audio)
+            t_cm = time.perf_counter() - t_locked
             text, recognized, t_asr = self.asr.recognize_digits(audio)
             t1 = time.perf_counter()
             score = self.verifier.score(self.verifier.enroll_embeddings(embs), audio)
@@ -368,6 +373,8 @@ class VoiceAccessService:
             threshold=self.threshold, score_ok=int(dec.score_ok), cm_score=cm_score,
             cm_ok=int(cm_ok), accepted=int(accepted), reason=",".join(reasons) or None,
             latency_s=time.perf_counter() - t0, scenario=scenario, reject_reason=reject_reason,
+            receive_s=receive_s, decode_s=t_decoded - t0, wait_s=t_locked - t_decoded, cm_s=t_cm,
+            asr_s=t_asr, speaker_s=t_sv, duration_s=audio.size / int(self.cfg["audio"]["sample_rate"]),
             **self._provenance(source))
         return {
             "user_id": user_id, "accepted": accepted,
@@ -381,6 +388,16 @@ class VoiceAccessService:
                        "threshold": self.replay_threshold, "cm_ok": cm_ok},
             "attempt_id": attempt_id,
         }
+
+    def report_timing(self, nonce: str, timing: dict[str, float]) -> None:
+        """Browser times of a finished attempt; statistics only, the caller learns nothing."""
+        max_s = float(self.cfg["api"]["client_timing_max_seconds"])
+        t = timing
+        if t["click_to_decision_s"] > max_s \
+                or t["recording_s"] + t["stop_to_decision_s"] > t["click_to_decision_s"] \
+                or t["request_s"] > t["stop_to_decision_s"]:
+            raise ApiError(422, "implausible times")
+        self.db.add_client_timing(nonce, t, self.clock(), max_s)
 
     def delete_user(self, user_id: int) -> dict[str, Any]:
         """GDPR withdrawal: remove the user with all embeddings, challenges and attempts."""
@@ -397,7 +414,7 @@ class VoiceAccessService:
     def stats_csv(self, user_id: int | None = None) -> str:
         if user_id is not None:
             self._require_user(user_id)
-        return attempts_csv(self.db.list_attempts(user_id))
+        return attempts_csv(self.db.list_attempts(user_id), self.db.list_client_timings())
 
     def health(self) -> dict[str, Any]:
         return {"status": "ok", "speaker_model": self.model_name, "threshold": self.threshold,

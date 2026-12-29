@@ -36,6 +36,7 @@ from src.api.schemas import (
 from src.api.service import ApiError
 
 ReadBody = Callable[[Request, int], Awaitable[bytes]]
+ReadTimed = Callable[[Request, int], Awaitable[tuple[bytes, float]]]
 
 
 def _auth(request: Request) -> AuthService:
@@ -100,7 +101,7 @@ def _me(p: Principal) -> dict[str, Any]:
             "expires_at": p.expires_at}
 
 
-def build_router(cfg: dict[str, Any], read_body: ReadBody) -> APIRouter:
+def build_router(cfg: dict[str, Any], read_body: ReadBody, read_timed: ReadTimed) -> APIRouter:
     max_audio = int(cfg["api"]["max_upload_bytes"])
     max_create = int(cfg["auth"]["admin_create_max_body_bytes"])
 
@@ -133,8 +134,9 @@ def build_router(cfg: dict[str, Any], read_body: ReadBody) -> APIRouter:
     @r.post("/auth/voice/verify", response_model=LoginResponse, dependencies=csrf)
     async def voice_verify(request: Request, response: Response, nonce: str = Query(...),
                            scenario: str | None = Query(None)) -> dict[str, Any]:
-        data = await read_body(request, max_audio)
-        token, out = await run_in_threadpool(_auth(request).voice_verify, nonce, data, scenario)
+        data, receive_s = await read_timed(request, max_audio)
+        token, out = await run_in_threadpool(_auth(request).voice_verify, nonce, data, scenario,
+                                             receive_s)
         _set_session_cookie(request, response, _cookie_names(request)[0], token, out["expires_at"])
         return out
 

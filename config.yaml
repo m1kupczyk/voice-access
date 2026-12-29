@@ -250,6 +250,7 @@ api:
   threshold_key: threshold_transfer.threshold   # dotted path inside threshold_file
   challenge_ttl_seconds: 60                 # nonce expiry
   nonce_bytes: 16                           # secrets.token_urlsafe entropy
+  client_timing_max_seconds: 300            # browser times (statistics only): longest accepted, and oldest attempt
   max_upload_bytes: 10485760                # 10 MiB per upload
   min_audio_seconds: 1.0                    # decoded audio shorter than this is rejected
   # Enrollment (/enroll, /admin/users and its add-sample / re-enroll actions): seconds of speech
@@ -396,6 +397,11 @@ enroll_quality_eval:         # python -m src.eval.enroll_quality: basis of api.e
     gain_db: [-10, -20, -25, -30, -40]
     clip_gain_db: [6, 12, 18, 24, 30]
     noise_db: [-20, -10, -5, 0, 5]
+
+resource_usage:              # python -m src.eval.resource_usage (separate from the server)
+  results_experiment: resource_usage
+  interval_seconds: 0.5
+  session_log: data/manifests/multi1_resources.csv   # one row before each session; gitignored
 
 score_snapshot:              # python -m src.eval.score_snapshot: API scores on the first corpus, compared between code versions
   results_experiment: regression   # aggregate counts and checksums only

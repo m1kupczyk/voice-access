@@ -6,7 +6,7 @@ import { defineConfig } from "vite";
 
 // API served by `python -m src.api.main` (config.yaml api.host / api.port).
 const API_TARGET = "http://127.0.0.1:8000";
-const API_PATHS = ["/auth", "/admin", "/health", "/challenge", "/verify", "/stats", "/users", "/enroll"];
+const API_PATHS = ["/auth", "/admin", "/health", "/challenge", "/verify", "/stats", "/users", "/enroll", "/attempt-timing"];
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],

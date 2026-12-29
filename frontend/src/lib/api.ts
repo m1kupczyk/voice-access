@@ -1,5 +1,5 @@
 import type {
-  AdminEnrollRequest, AdminEnrollRequests, AdminSettings, AdminStats, AdminUser, AttemptRow, AuditEntry, CreateUserResult, DailySource,
+  AdminEnrollRequest, AdminEnrollRequests, AdminSettings, AdminStats, AdminUser, AttemptRow, AttemptTiming, AuditEntry, CreateUserResult, DailySource,
   DeleteUserResult, EnrollSampleResult, EvalTables, Health, LoginChallenge, LoginResponse, Me,
   EnrollRequest, MyAttempt, MyEnrollRequests, SampleRequestResult, OperatorChallenge, Page, SettingKey, TestSeries, VerifyResult,
 } from "@/lib/types";
@@ -105,6 +105,8 @@ export const api = {
   // user
   voiceStart: (login: string) => request<LoginChallenge>("POST", "/auth/voice/start", { json: { login } }),
   voiceVerify: (nonce: string, audio: Blob) => request<LoginResponse>("POST", "/auth/voice/verify", { blob: audio, query: { nonce } }),
+  /** Browser times for the statistics; see lib/timing.ts. */
+  attemptTiming: (body: AttemptTiming) => request<unknown>("POST", "/attempt-timing", { json: body }),
   pinLogin: (login: string, pin: string) => request<LoginResponse>("POST", "/auth/pin", { json: { login, pin } }),
   logout: () => request<{ logged_out: boolean }>("POST", "/auth/logout"),
   me: () => request<Me>("GET", "/auth/me"),

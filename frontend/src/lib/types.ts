@@ -396,3 +396,12 @@ export interface AdminEnrollRequests extends Page<AdminEnrollRequest> {
   /** Pending requests in total (all users), for the navigation badge. */
   pending: number;
 }
+
+/** POST /attempt-timing: seconds measured by the browser, statistics only. */
+export interface AttemptTiming {
+  nonce: string;
+  recording_s: number;
+  request_s: number;
+  stop_to_decision_s: number;
+  click_to_decision_s: number;
+}

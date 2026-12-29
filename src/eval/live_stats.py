@@ -35,7 +35,11 @@ CSV_COLUMNS = (
     "id", "user_id", "challenge_id", "created_at", "created_at_iso", "scenario", "expected",
     "asr_text", "recognized", "digits_ok", "score", "threshold", "score_ok", "cm_score", "cm_ok",
     "accepted", "decision", "reject_reason", "reason", "latency_s",
+    "receive_s", "decode_s", "wait_s", "cm_s", "asr_s", "speaker_s", "duration_s",
+    "recording_s", "request_s", "stop_to_decision_s", "click_to_decision_s",
 )
+SERVER_TIMES = ("receive_s", "decode_s", "wait_s", "cm_s", "asr_s", "speaker_s", "latency_s")
+CLIENT_TIMES = ("recording_s", "request_s", "stop_to_decision_s", "click_to_decision_s")
 
 
 def _mean(xs: list[float]) -> float | None:
@@ -156,13 +160,40 @@ def enrollment_stats(rows: Iterable[Mapping[str, Any]]) -> dict[str, Any]:
             "n_accounts_without_success": len({r["name"] for r in rows} - ok)}
 
 
-def attempts_csv(rows: Iterable[Mapping[str, Any]]) -> str:
-    """Attempt metadata, scores, ASR text and decision as CSV (the DB never holds audio)."""
+def timing_stats(rows: Iterable[Mapping[str, Any]],
+                 timings: Iterable[Mapping[str, Any]]) -> dict[str, Any]:
+    """Mean, median, p95 and maximum of every measured time (s) over scored attempts.
+
+    `n` differs between times: attempts logged before a time existed, or whose browser did not
+    report, lack it. transfer_s = request_s - latency_s: sending, queueing and the answer.
+    """
+    scored = [dict(r) for r in rows if dict(r).get("latency_s") is not None]
+    client = {int(t["attempt_id"]): dict(t) for t in timings}
+    for r in scored:
+        c = client.get(int(r["id"]), {})
+        r.update({k: c.get(k) for k in CLIENT_TIMES})
+        r["transfer_s"] = c["request_s"] - r["latency_s"] if c else None
+
+    def stat(key: str) -> dict[str, Any]:
+        x = [float(r[key]) for r in scored if r.get(key) is not None]
+        return {"n": len(x), "mean": _mean(x), "median": _median(x),
+                "p95": float(np.quantile(x, 0.95)) if x else None, "max": max(x, default=None)}
+
+    return {"n_scored": len(scored), "server": {k: stat(k) for k in SERVER_TIMES},
+            "browser": {k: stat(k) for k in (*CLIENT_TIMES, "transfer_s")}}
+
+
+def attempts_csv(rows: Iterable[Mapping[str, Any]],
+                 timings: Iterable[Mapping[str, Any]] = ()) -> str:
+    """Attempt metadata, scores, ASR text, decision and times as CSV (the DB never holds audio)."""
+    client = {int(t["attempt_id"]): t for t in timings}
     buf = io.StringIO()
     w = csv.DictWriter(buf, fieldnames=CSV_COLUMNS, extrasaction="ignore", lineterminator="\n")
     w.writeheader()
     for r in rows:
         d = dict(r)
+        if int(d["id"]) in client:
+            d.update({k: client[int(d["id"])][k] for k in CLIENT_TIMES})
         d["created_at_iso"] = datetime.fromtimestamp(float(d["created_at"]), UTC).isoformat()
         d["decision"] = "accepted" if d["accepted"] else "rejected"
         w.writerow(d)
@@ -199,6 +230,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     try:
         rows = db.list_attempts(args.user_id)
         enrollments = db.list_enrollments()
+        timings = db.list_client_timings()
     finally:
         db.close()
 
@@ -218,6 +250,7 @@ def main(argv: Sequence[str] | None = None) -> None:
         "replay_cm": cm_config(cfg),
         "excluded_ids": excluded, "n_attempts_logged": len(rows),
         **aggregate(kept, cfg["api"]["scenarios"]),
+        "timing": timing_stats(kept, timings),
         "enrollment": enrollment_stats(enrollments),   # all accounts, also with --user-id
     }
     if args.block:
@@ -226,7 +259,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     with open(args.out / "stats.json", "w", encoding="utf-8") as f:
         json.dump(stats, f, indent=2, ensure_ascii=False)
     with open(args.out / "attempts.csv", "w", encoding="utf-8", newline="") as f:
-        f.write(attempts_csv(rows))
+        f.write(attempts_csv(rows, timings))
     print(f"{stats['n_attempts']} attempts -> {args.out}")
 
 

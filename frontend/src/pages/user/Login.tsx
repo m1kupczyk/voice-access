@@ -19,6 +19,7 @@ import { GRANTED_REDIRECT_MS, LOGIN_PIN_MAX, LOGIN_PIN_MIN } from "@/lib/constan
 import { errorMessage, loginFailure } from "@/lib/errors";
 import { fmtClock, fmtTime } from "@/lib/format";
 import { attemptsLeft, GLOSOWA, PIN_ATTEMPT } from "@/lib/plural";
+import { reportTiming } from "@/lib/timing";
 
 type Step =
   | { kind: "login"; notice?: string }
@@ -79,10 +80,14 @@ export function LoginPage() {
     if (step.kind !== "challenge") return;
     const { nonce } = step;
     setStep({ kind: "verifying" });
+    const sentAt = performance.now();
+    let answeredAt = sentAt;
     try {
       await api.voiceVerify(nonce, rec.blob);
+      answeredAt = performance.now();
       await granted("voice");
     } catch (e) {
+      if (answeredAt === sentAt) answeredAt = performance.now();
       const f = loginFailure(e);
       if (e instanceof ApiError && e.status === 410) {
         setStep({ kind: "denied", message: "Wyzwanie wygasło przed wysłaniem nagrania. Ta próba nie została policzona.", attemptsLeft: f?.attempts_remaining });
@@ -99,6 +104,7 @@ export function LoginPage() {
         setStep({ kind: "denied", message: errorMessage(e) });
       }
     }
+    void reportTiming(nonce, rec, sentAt, answeredAt);
   };
 
   const onPin = async (pin: string) => {

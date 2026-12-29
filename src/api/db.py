@@ -160,6 +160,15 @@ CREATE TABLE IF NOT EXISTS enroll_attempts (
     clip_fraction   REAL,
     consistency     REAL
 );
+-- times measured by the browser, one row per scored attempt; statistics only
+CREATE TABLE IF NOT EXISTS client_timings (
+    attempt_id          INTEGER PRIMARY KEY REFERENCES attempts(id) ON DELETE CASCADE,
+    created_at          REAL NOT NULL,
+    recording_s         REAL NOT NULL,
+    request_s           REAL NOT NULL,
+    click_to_decision_s REAL NOT NULL,
+    stop_to_decision_s  REAL NOT NULL
+);
 -- template_key_id: fingerprint of the key the embeddings are encrypted with
 CREATE TABLE IF NOT EXISTS meta (
     key         TEXT PRIMARY KEY,
@@ -174,7 +183,10 @@ CREATE INDEX IF NOT EXISTS idx_auth_events_user ON auth_events(user_id, event);
 # Additive only: existing columns are never changed, so stored attempts and live_stats stay valid.
 MIGRATIONS: dict[str, dict[str, str]] = {
     "attempts": {"scenario": "TEXT", "reject_reason": "TEXT",
-                 "cm_threshold": "REAL", "git_commit": "TEXT", "source": "TEXT"},
+                 "cm_threshold": "REAL", "git_commit": "TEXT", "source": "TEXT",
+                 # parts of latency_s, except receive_s (reading the upload, before latency_s)
+                 "receive_s": "REAL", "decode_s": "REAL", "wait_s": "REAL", "cm_s": "REAL",
+                 "asr_s": "REAL", "speaker_s": "REAL", "duration_s": "REAL"},
     "challenges": {"purpose": "TEXT"},
     # sample checks of a user request (cm_* NULL when the CM is disabled); admin view only
     "enroll_requests": {"cm_score": "REAL", "cm_threshold": "REAL", "reject_reason": "TEXT"},
@@ -400,6 +412,24 @@ class Database:
         marks = ", ".join("?" for _ in fields)
         cur = self._exec(f"INSERT INTO attempts ({cols}) VALUES ({marks})", tuple(fields.values()))
         return int(cur.lastrowid)
+
+    def add_client_timing(self, nonce: str, timing: Mapping[str, float], now: float,
+                          max_age: float) -> bool:
+        """Store browser times of the scored attempt of challenge `nonce`, once.
+
+        False (nothing stored) if there is no such attempt, it is older than `max_age` seconds,
+        already has times, or the server alone worked longer than the browser says it waited.
+        """
+        cur = self._exec(
+            "INSERT OR IGNORE INTO client_timings SELECT a.id, ?, ?, ?, ?, ? FROM attempts a "
+            "JOIN challenges c ON c.id = a.challenge_id WHERE c.nonce = ? "
+            "AND a.latency_s IS NOT NULL AND a.latency_s <= ? AND a.created_at >= ?",
+            (now, timing["recording_s"], timing["request_s"], timing["click_to_decision_s"],
+             timing["stop_to_decision_s"], nonce, timing["request_s"], now - max_age))
+        return cur.rowcount > 0
+
+    def list_client_timings(self) -> list[sqlite3.Row]:
+        return self._exec("SELECT * FROM client_timings ORDER BY attempt_id").fetchall()
 
     def get_attempt(self, attempt_id: int) -> sqlite3.Row | None:
         return self._exec("SELECT * FROM attempts WHERE id = ?", (attempt_id,)).fetchone()

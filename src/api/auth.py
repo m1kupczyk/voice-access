@@ -254,7 +254,8 @@ class AuthService:
         return {k: ch[k] for k in ("nonce", "digits", "expires_at", "ttl_seconds")}
 
     def voice_verify(self, nonce: str, data: bytes,
-                     scenario: str | None = None) -> tuple[str, dict[str, Any]]:
+                     scenario: str | None = None,
+                     receive_s: float | None = None) -> tuple[str, dict[str, Any]]:
         """Existing verify on a login challenge; returns (session token, body) on acceptance."""
         ch = self.db.get_challenge(nonce)
         if ch is None or ch.purpose != LOGIN:
@@ -267,7 +268,7 @@ class AuthService:
             if row["auth_state"] != ACTIVE:
                 raise AuthError(401, FAILED, **self.next_step(row))
             try:
-                res = self.svc.verify(uid, nonce, data, scenario, source=LOGIN)
+                res = self.svc.verify(uid, nonce, data, scenario, source=LOGIN, receive_s=receive_s)
             except ApiError as e:
                 if e.status_code == 410:  # expired: not a failed attempt
                     self.event(uid, "voice_expired")
