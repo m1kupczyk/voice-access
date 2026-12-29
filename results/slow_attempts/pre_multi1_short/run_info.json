@@ -1,0 +1,12 @@
+{
+  "experiment": "slow_attempts",
+  "run_id": "pre_multi1_short",
+  "seed": 1234,
+  "num_threads": 1,
+  "git_commit": "b4793e83ad098c49a5eef267b778d78ddecb1475",
+  "git_dirty": true,
+  "git_dirty_files": [
+    "PLAN.md",
+    "README.md"
+  ]
+}

@@ -41,6 +41,7 @@ voice-access/
       voxceleb.py          # check download, build manifest, load trial list
       own.py               # own-corpus manifest, split mode (speaker-disjoint or single-speaker), device-disjoint splits
       record.py            # CLI recorder for own-corpus collection
+      delete_person.py     # all local data of one person of a series: preview, deletion, report
       common_voice.py      # Common Voice SW manifest (pl digits), seeded synthetic digit strings
     features/
       mfcc.py              # MFCC + deltas + CMVN
@@ -51,6 +52,7 @@ voice-access/
     verification/
       scoring.py           # GMM log-likelihood ratio, cosine similarity
       verifier.py          # common enroll/score interface for both systems
+      enroll_quality.py    # enrollment recording: speech, level, clipping, noise, one voice
     antispoof/
       replay.py            # replay countermeasure: train, score, save/load
     challenge/
@@ -95,7 +97,8 @@ voice-access/
 - **Machine learning:** torch, torchaudio (a version pair supported by SpeechBrain), speechbrain, scikit-learn (GMM, SVM)
 - **ASR:** openai-whisper (requires system `ffmpeg`: `brew install ffmpeg`)
 - **Evaluation:** matplotlib (DET curve with probit axes via `scipy.stats.norm.ppf`, ROC curve)
-- **API:** fastapi, uvicorn, python-multipart, pydantic; SQLite via the standard library `sqlite3`
+- **API:** fastapi, uvicorn, python-multipart, pydantic; SQLite via the standard library `sqlite3`; cryptography (AES-256-GCM of voice templates)
+- **Measurement:** psutil (CPU, memory, swap)
 - **Recording:** sounddevice
 - **Development:** pytest, httpx (required by FastAPI `TestClient`), ruff
 - **Version pinning:** `requirements.txt` lists top-level packages without versions. After the first successful install, `pip freeze > requirements.lock.txt` records exact versions. No versions are guessed in advance.
@@ -355,6 +358,9 @@ Run: `python -m src.api.main`, then http://127.0.0.1:8000/ (Polish UI, microphon
 - Common Voice terms forbid identifying speakers and re-sharing: no clips, transcripts or `client_id` mappings are committed; only aggregate metrics and regenerable embeddings are kept.
 - Replay corpus with one speaker and few devices: the countermeasure may learn device- or room-specific cues; the unseen-device split is the main check. Own replay recordings carry artifacts absent from bona fide clips (longer clips with leading silence, Enter-key clicks, low-frequency rumble, truncated starts); a duration/energy baseline alone separates the classes, so stage 5 quotes the confound-controlled (source-aligned, speech-only, high-passed) variant next to the primary one. The optional ASVspoof 2019 PA variant measures cross-domain transfer (simulated vs real replay) and must be reported separately from in-domain results.
 - Series `multi1`: with an assumed within-speaker error correlation of 0.1 one speaker is worth at most 10 independent trials, so the number of speakers, not of trials, limits what can be demonstrated (`docs/REQUIREMENTS.md`).
+- PIN fallback bypasses the biometric checks: FAR and APCER describe the voice path only; state it with the results (`docs/SECURITY.md`).
+- Losing the template key means enrolling everybody again; during `multi1` it would end the live test of every speaker without a finished session 2.
+- Whisper at temperature 0 can repeat one phrase until its token limit; such an attempt takes several seconds longer (`results/slow_attempts/`). It is rejected by the digit check anyway and counts against WN-09.
 - Biometric data falls under GDPR special categories: written consent, pseudonymized IDs, raw audio kept local only.
 - Whisper `small` on CPU may be slow for interactive use; measure latency before choosing it for the API.
 - No metric values belong in this document. Every number must come from executed code and be saved in `results/`.
@@ -371,7 +377,7 @@ Design:
 - **Settings** (`settings` table, `GET/PUT /admin/settings`): `voice_max_attempts`, `pin_max_attempts`, `lock_minutes`, `session_ttl_minutes`, `pin_length_min/max`; defaults and allowed ranges in `auth.settings`, validated server-side (integer, range, min <= max). Biometric thresholds, CM and models are shown read-only and cannot be set via the API. Every change is audited with old/new values.
 - **Admin API** (admin session; 401 without one, 403 for a user session): `POST /admin/login`, `/admin/logout`, `GET /admin/me`, `GET/POST /admin/users`, `POST /admin/users/{id}/unlock`, `POST /admin/users/{id}/reset-pin`, `DELETE /admin/users/{id}` (response warns that attempts, PIN events and sessions are deleted by cascade), `GET /admin/attempts` (voice and PIN, filters, pagination), `GET /admin/stats` (acceptance per scenario, voice login success rate, PIN fallback rate, lockouts, CM rejections, score histograms with the thresholds; exact CIs; live operator data, not a replacement for the offline evaluation), `GET /admin/audit`. Admin logins have their own lockout (`auth.admin`).
 - **Existing endpoints.** `/enroll`, `DELETE /users/{id}`, `/stats`, `/stats.csv` are admin-only (and audited); `/health` is public and also serves the client-side recording hint thresholds (`api.quality_hints`: too quiet, clipping, too short; advice only, never used in any decision), the scenario labels and the CSRF header name. `GET /challenge` and `POST /verify` (scores) are admin-only with the CSRF header: they are used only by the admin operator console ("Tryb testowy", scenario labels) for live tests; their decision logic is unchanged and `live_stats` reads their attempts as before (`source = operator`).
-- **Schema** (`src/api/db.py`): new tables `admins`, `sessions`, `auth_events`, `settings`, `audit_log` (`CREATE TABLE IF NOT EXISTS`); new nullable or defaulted columns via `ALTER TABLE ADD COLUMN` if missing: `users.pin_hash/auth_state/voice_failures/pin_failures/locked_until`, `challenges.purpose`, `attempts.cm_threshold/git_commit/source` (`operator` for `/verify`, `login` for the login flow, NULL for attempts logged before). Existing columns are unchanged, so `src.eval.live_stats` reads the DB as before (`attempts.csv` keeps its columns). Checked on a temporary copy of `data/api/voice_access.db`: `live_stats` with the test 2 blocks reproduced every field of `results/live/test2/stats.json` except `generated_at`, `git_commit` and `db_path`, and a byte-identical `attempts.csv`; the real DB was not modified. Tests use a temporary schema copy only. The API (or `create-admin`) migrates the real DB on first start.
+- **Schema** (`src/api/db.py`): new tables `admins`, `sessions`, `auth_events`, `settings`, `audit_log` (`CREATE TABLE IF NOT EXISTS`); new nullable or defaulted columns via `ALTER TABLE ADD COLUMN` if missing: `users.pin_hash/auth_state/voice_failures/pin_failures/locked_until`, `challenges.purpose`, `attempts.cm_threshold/git_commit/source` (`operator` for `/verify`, `login` for the login flow, NULL for attempts logged before). Existing columns are unchanged, so `src.eval.live_stats` reads the DB as before (`attempts.csv` keeps its columns; the stage before `multi1` appended the times of the stages and of the browser at the end). Checked on a temporary copy of `data/api/voice_access.db`: `live_stats` with the test 2 blocks reproduced every field of `results/live/test2/stats.json` except `generated_at`, `git_commit` and `db_path`, and a byte-identical `attempts.csv`; the real DB was not modified. Tests use a temporary schema copy only. The API (or `create-admin`) migrates the real DB on first start.
 
 Frontend (`frontend/`):
 - React + Vite + TypeScript (strict), Tailwind CSS, shadcn/ui components copied into the repo, lucide-react, Recharts, TanStack Query, React Router; no CDN or remote fonts. `package-lock.json` is committed; `node_modules/` and `dist/` are not. The API serves `api.frontend_dist` (default `frontend/dist`) with an SPA fallback to `index.html` after all API routes; unknown API paths stay JSON 404s and a missing build gives a page with the build commands. SPA paths (`/`, `/konto`, `/panel/...`) never collide with API paths. Dev: Vite proxy to 127.0.0.1:8000.
@@ -454,7 +460,16 @@ Checklist:
 - [x] Protocol, analysis plan, requirements, consent form
 - [x] Recorders, freeze, live log, bounds and verdicts (`src/eval/criteria.py`) + unit tests (`tests/test_series.py`)
 - [x] Sample size design (`results/series_design/multi1_design/`)
-- [ ] Separate stage before recording: template encryption, enrollment quality control, PIN, time and resource measurement
+- [x] Separate stage before recording (branch `feature/pre-multi1`, not merged):
+  - [x] Voice templates and pending request samples encrypted (`src/api/template_crypto.py`, AES-256-GCM, key file outside the repo), migration with a backup (`python -m src.api.admin encrypt-db`), limits and key loss in `docs/SECURITY.md`
+  - [x] Enrollment quality on every route (`src/verification/enroll_quality.py`, `api.enroll_quality`) and the `enroll_attempts` log; thresholds measured in `results/enroll_quality/pre_multi1/`
+  - [x] PIN: default minimum 6 digits; PIN bypass described and session limits proposed in `docs/SECURITY.md`, not implemented
+  - [x] Times per stage and browser times per attempt (statistics only), CPU/RAM script (`src/eval/resource_usage.py`)
+  - [x] Slow attempts measured (`results/slow_attempts/`), models warmed up at server start (`api.warmup_at_start`)
+  - [x] Deletion of one person's data (`src/data/delete_person.py`)
+  - [x] API documentation off by default (`api.docs_enabled`), `--config` for the API and its tools
+  - [x] Scores, digits and decisions identical before and after on the existing recordings (`results/regression/pre_multi1_after/`)
+- [ ] Real database migrated (`encrypt-db`), key copied offline
 - [ ] Analysis script for `docs/ANALYSIS_PLAN.md` (before the freeze: code in `src/` must not change during the series)
 - [ ] Rehearsal, `start_approved: true`, freeze committed (`results/series/multi1/`)
 - [ ] Recordings and live test

@@ -52,6 +52,20 @@ Progi to decyzje projektowe dla prototypu, a nie wartości z normy.
 - **WN-08.** Detektor nie może sam zużyć całego limitu z WN-03. Znane wcześniej: 0 na 31.
 - **WN-09.** Użytkownik czeka przy wejściu. Znane wcześniej: mediana 1,77 s, p95 4,73 s i maksimum
   12,76 s w teście 2 (`latency_s` w `results/live/test2/attempts.csv`); maksimum to pierwsza próba po starcie serwera, liczona teraz osobno.
+  Dłuższe niż 5 s były jeszcze dwie próby, obie po przerwie, ale z **różnych przyczyn**. Dźwięku z prób się nie
+  zapisuje, więc można tylko odtworzyć podobne warunki (`results/slow_attempts/pre_multi1_short/`):
+  - **Test 1, nr 23 (6,31 s): zapętlenie ASR.** Whisper powtórzył jedną frazę, razem 378 znaków. Nagranie
+    z korpusu, które wywołuje takie samo zapętlenie (364 znaki), trwa 5,79 s zamiast 1,39 s (mediany z 8 prób
+    bez przerw). Przerwa nie jest do tego potrzebna.
+  - **Test 2, nr 27 (10,42 s): przyczyna nieustalona, hipoteza swapu.** Tekst miał 8 znaków, więc to nie
+    zapętlenie. Podczas przerwy system wyrzuca modele z pamięci: po 47 s zostawało najmniej 10 MB z ponad
+    1 GB. Próba po takiej przerwie trwała jednak 1,88 s (mediana z 5, najdłuższa 2,31 s) wobec 1,35 s
+    zaraz po niej, a z dysku odczytano najwyżej 68 MB. Kierunek się zgadza, skala nie: 10 s nie odtworzono.
+
+  Modele są teraz rozgrzewane przy starcie serwera (pierwsza próba 1,60 s zamiast 2,71 s, po jednym
+  pomiarze). Zapętlenia nie usunięto, bo zmieniłoby to działanie ASR. Próg zostaje bez zmian. WN-09
+  dopuszcza zero prób dłuższych niż 5 s, więc jedno zapętlenie wystarczy, by kryterium nie było spełnione;
+  realny wynik to "nie wykazano".
 
 ### Czy liczba prób pozwala wykazać kryterium
 Górna granica przy **zerze błędów** dla 7 nowych osób oraz największa liczba błędów, przy której kryterium

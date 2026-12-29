@@ -109,6 +109,18 @@ python -m src.eval.live_stats --out results/live/test2/excl41/ --exclude 41 \
     --block genuine:1-21 --block wrong_digits:22-26 --block replay_A:27-31 --block replay_B:32-52
 ```
 
+```bash
+# Checks before the series multi1 (results/enroll_quality, results/slow_attempts, results/regression)
+python -m src.eval.enroll_quality --run-id <id>            # voice-consistency threshold (LibriSpeech), ~10 min
+python -m src.eval.slow_attempts --run-id <id> --gaps 15 47  # start-up, repeated ASR text, pauses
+python -m src.eval.resource_usage watch --run-id <id> --seconds 120   # CPU / RAM of the running API
+python -m src.eval.score_snapshot run --run-id <id> --part asr     # and --part scores, then:
+python -m src.eval.score_snapshot report --run-id <id> --compare <earlier id>
+
+# All local data of one person of a series: preview, then deletion after typing the identifier
+python -m src.data.delete_person --series multi1 --speaker spk02 [--delete]
+```
+
 The exact settings of every run are in its `config.yaml` copy (see below). The other control runs in
 the results table use the same `--set` keys (`highpass_hz`, `align_crop`, `features.lfcc.drop_c0`).
 Tests: `pytest -q`; lint: `ruff check src tests`.
@@ -116,11 +128,20 @@ Tests: `pytest -q`; lint: `ruff check src tests`.
 ## API
 
 `python -m src.api.main` serves http://127.0.0.1:8000/. Audio is the raw request body, decoded in
-memory. Create the first admin once (password via `getpass`):
+memory. Once: create the key that encrypts the voice templates (`api.template_encryption.key_file`,
+outside the repository; keep an offline copy apart from the database copies, see
+[`docs/SECURITY.md`](docs/SECURITY.md)) and the first admin (password via `getpass`):
 
 ```bash
+python -m src.api.admin init-key
 python -m src.api.admin create-admin --name <name>
 ```
+
+A database from before the encryption is converted with `python -m src.api.admin encrypt-db` (keeps a
+plaintext backup next to it; delete it yourself). Until then the server refuses to start.
+`--config PATH` runs the API, `src.api.admin`, `src.api.relabel` and `src.eval.live_stats` on another
+config, e.g. a rehearsal; it must have its own `api.db_path` and key file. `/docs`, `/redoc` and
+`/openapi.json` are off unless `api.docs_enabled` is true.
 
 Sessions are HttpOnly, SameSite=Strict cookies (`auth.session`); every state-changing `/auth/*`
 and `/admin/*` request (and admin-only `/enroll`, `DELETE /users/{id}`, `/challenge`, `/verify`) must send the header
@@ -133,6 +154,7 @@ and `/admin/*` request (and admin-only `/enroll`, `DELETE /users/{id}`, `/challe
 | `POST /auth/voice/start` `{login}` | public | login challenge if the account is active |
 | `POST /auth/voice/verify?nonce=` (audio body) | public | verify; accept -> session, reject -> counter; `next_step`, `attempts_remaining` (no scores) |
 | `POST /auth/pin` `{login, pin}` | public | PIN fallback, only after `voice_max_attempts` voice rejections |
+| `POST /attempt-timing` (`{nonce, recording_s, request_s, stop_to_decision_s, click_to_decision_s}`) | public + CSRF | times measured by the browser, once per attempt, range-checked; statistics only, always 204 when plausible |
 | `POST /auth/logout`, `GET /auth/me`, `GET /auth/me/attempts`, `POST /auth/pin/change` | user session | session (with failed logins since the last login), own login history (no scores), PIN change (needs current PIN) |
 | `GET /auth/me/enroll-requests` | user session | own enrollment requests (status, admin note; no scores), `can_add_sample` (voice session) |
 | `POST /auth/me/enroll-requests/sample` (`{audio_base64}`) | user session (voice) + CSRF | request one more sample: PIN session -> 403; < `api.min_enroll_speech_seconds` -> 422; checks of `/verify` without digits (ECAPA vs the current template AND CM if enabled) failed -> rejected at once with a generic note, counted as a failed voice attempt (lockout as for login); else pending (embedding only); one pending request per user (409); `auth.enroll_requests.max_per_day` per 24 h (429) |
@@ -154,9 +176,14 @@ PINs -> locked for `lock_minutes` (0 = until admin unlock). Expired challenges d
 The PIN policy (`auth.pin`: repeated digits, sequences, common PINs) is configurable and off in the
 demo config (any PIN of an allowed length is accepted); the lockout after the PIN limit still applies.
 Defaults and allowed ranges: `auth.settings` in `config.yaml`.
-Enrollment (`/enroll`, `POST /admin/users`, `/samples`, `/reenroll`) needs at least
-`api.min_enroll_speech_seconds` of speech by the energy VAD, else 422. That VAD cannot tell speech
-from steady noise, so enrollment is supervised by the admin at the station. Users can only
+New PINs need at least 6 digits by default; shorter ones set earlier keep working.
+Every way of adding a template (`/enroll`, `POST /admin/users`, `/samples`, `/reenroll`, a user's sample
+request) passes the same quality check (`api.enroll_quality`): at least
+`api.min_enroll_speech_seconds` of speech, level, clipping, noise and one voice throughout. A clearly
+faulty recording gets 422 with `reasons`; a doubtful one is accepted with `quality_warnings`. The
+outcome is logged without audio or embedding (`enroll_attempts`, counts in `/admin/stats` and
+`live_stats`). The level, clipping and noise limits rest on 2 recordings of one speaker, so
+enrollment is still supervised by the admin at the station. Users can only
 request a sample (voice session, passes verification, admin approves; pending requests expire after
 `auth.enroll_requests.expire_hours`) or an in-person re-enrollment. Design and security notes
 (the PIN is the weakest factor): `PLAN.md`, section 8.
@@ -298,13 +325,17 @@ not available on GitHub. For those runs the saved `config.yaml` copy is the refe
 
 ## Privacy
 
-- The API stores **embeddings only**: SQLite (`api.db_path`, `data/api/voice_access.db`) holds users,
-  embedding vectors, challenges and attempt scores/decisions. Uploaded audio is decoded in memory and
+- The API stores **embeddings only**, encrypted with AES-256-GCM; the key is a file outside the
+  database and the repository. The rest of the SQLite database (`api.db_path`: users, challenges, attempt
+  scores/decisions, enrollment log, audit log) is not encrypted. What this protects against and what
+  not: [`docs/SECURITY.md`](docs/SECURITY.md). Uploaded audio is decoded in memory and
   never written to disk (tested in `tests/test_api.py`).
 - PINs and admin passwords are stored only as argon2id hashes and session tokens only as SHA-256
   digests; none of them is logged (tested in `tests/test_auth.py`).
 - Raw audio is never committed. `.gitignore` excludes `*.wav`, `*.flac`, `*.m4a`, `*.mp3`, `/data/`,
   `*.db`, `pretrained_models/` and `.venv/`.
+- `src.data.delete_person` removes one person's data after a withdrawn consent; deleting the account in
+  the panel alone does not (recordings, attempts on other accounts, database copies, audit names).
 - Own speakers are pseudonymized (`spkNN`); the name-to-ID key sheet and consent forms are kept offline.
 
 ## Limitations
@@ -317,5 +348,8 @@ not available on GitHub. For those runs the saved `config.yaml` copy is the refe
   fide attempts from other devices. One room, one bona fide microphone, one eval playback device.
 - **Live tests are acceptance tests.** Labels are set by the operator, attempts are few and the
   threshold is fixed; FAR/FRR/EER in the thesis come only from the offline runs.
+- **The PIN bypasses the biometrics.** Whoever knows a login and its PIN gets in after three failed voice
+  attempts, so FAR and APCER describe the voice path only (`docs/SECURITY.md`, with a proposal that is
+  not implemented).
 - The GMM-UBM is trained on LibriSpeech (domain mismatch with VoxCeleb1). Common Voice digit strings
   are concatenated single words. The optional cross-domain CM (ASVspoof 2019 PA) is not done.
