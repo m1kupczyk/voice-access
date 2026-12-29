@@ -343,7 +343,7 @@ auth:                        # policy layer on top of /verify (roles, PIN fallba
     pin_max_attempts: {default: 3, min: 1, max: 10}
     lock_minutes: {default: 15, min: 0, max: 10080}   # 0 = locked until admin unlock
     session_ttl_minutes: {default: 30, min: 1, max: 1440}
-    pin_length_min: {default: 4, min: 4, max: 12}
+    pin_length_min: {default: 6, min: 4, max: 12}   # new PINs only; shorter existing PINs keep working
     pin_length_max: {default: 8, min: 4, max: 12}
 
 eval:

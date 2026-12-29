@@ -238,15 +238,15 @@ def test_session_expiry_and_logout(env: Env) -> None:
 def strict_pin_rules(env: Env) -> None:
     """Enable the production PIN policy (off in the demo config.yaml); read live by AuthService."""
     env.service.cfg["auth"]["pin"].update(reject_repeated=True, reject_sequential=True,
-                                          rejected=["2580", "1212"])
+                                          rejected=["258046", "121212"])
 
 
 def test_pin_change(env: Env) -> None:
     strict_pin_rules(env)
     uid = create_user(env)
     voice_login(env, "spk01", ok=True)
-    weak = env.client.post("/auth/pin/change", json={"current_pin": PIN, "new_pin": "1234"})
-    assert weak.status_code == 422 and "1234" not in weak.text
+    weak = env.client.post("/auth/pin/change", json={"current_pin": PIN, "new_pin": "123456"})
+    assert weak.status_code == 422 and "123456" not in weak.text
     r = env.client.post("/auth/pin/change", json={"current_pin": PIN, "new_pin": NEW_PIN})
     assert r.status_code == 200
     for _ in range(3):
@@ -256,8 +256,8 @@ def test_pin_change(env: Env) -> None:
     assert user_row(env, uid)["pin_failures"] == 0
 
 
-@pytest.mark.parametrize("pin", ["123", "123456789", "12a456", "0000", "111111", "123456",
-                                 "987654", "2580", "１２３４５"])
+@pytest.mark.parametrize("pin", ["58294", "123456789", "12a456", "0000", "111111", "123456",
+                                 "987654", "258046", "１２３４５６"])
 def test_pin_rules(env: Env, pin: str) -> None:
     strict_pin_rules(env)
     r = env.client.post("/admin/users", json={
@@ -266,11 +266,11 @@ def test_pin_rules(env: Env, pin: str) -> None:
     assert env.service.db.get_user_by_name("spk09") is None
 
 
-@pytest.mark.parametrize("pin", ["1111", "1234", "2580"])
+@pytest.mark.parametrize("pin", ["111111", "123456", "258046"])
 def test_pin_rules_strict_reject_weak(env: Env, pin: str) -> None:
     strict_pin_rules(env)
     assert env.client.get("/health").json()["pin_policy"] == {
-        "min_length": 4, "max_length": 8, "reject_repeated": True, "reject_sequential": True,
+        "min_length": 6, "max_length": 8, "reject_repeated": True, "reject_sequential": True,
         "reject_common": True}
     r = env.client.post("/admin/users", json={
         "name": "spk09", "pin": pin, "audio_base64": base64.b64encode(wav_bytes(220.0)).decode()})
@@ -283,7 +283,7 @@ def test_pin_rules_strict_reject_weak(env: Env, pin: str) -> None:
     assert r.status_code == 422
 
 
-@pytest.mark.parametrize("pin", ["1111", "1234", "2580"])
+@pytest.mark.parametrize("pin", ["111111", "123456", "258046"])
 def test_pin_rules_disabled_accept_any_pin(env: Env, pin: str) -> None:
     policy = env.client.get("/health").json()["pin_policy"]
     assert not (policy["reject_repeated"] or policy["reject_sequential"] or policy["reject_common"])
@@ -300,6 +300,23 @@ def test_pin_rules_disabled_accept_any_pin(env: Env, pin: str) -> None:
     # Length is still enforced with the rules off.
     r = env.client.post(f"/admin/users/{uid}/reset-pin", json={"new_pin": "123"})
     assert r.status_code == 422
+
+
+def test_shorter_existing_pin_keeps_working(env: Env) -> None:
+    """The default minimum of 6 digits applies to new PINs, not to one set before it."""
+    assert env.client.get("/admin/settings").json()["defaults"]["pin_length_min"] == 6
+    uid = create_user(env)
+    old = "5829"
+    db = env.service.db
+    db.execute("UPDATE users SET pin_hash = ? WHERE id = ?",
+               (env.client.app.state.auth.hasher.hash(old), uid))
+    for _ in range(3):
+        voice_login(env, "spk01", ok=False)
+    assert env.client.post("/auth/pin", json={"login": "spk01", "pin": old}).status_code == 200
+    r = env.client.post("/auth/pin/change", json={"current_pin": old, "new_pin": "7304"})
+    assert r.status_code == 422 and r.json()["detail"] == "PIN must be 6-8 digits"
+    r = env.client.post("/auth/pin/change", json={"current_pin": old, "new_pin": NEW_PIN})
+    assert r.status_code == 200
 
 
 def test_settings_validation(env: Env) -> None:
