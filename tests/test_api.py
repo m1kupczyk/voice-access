@@ -561,3 +561,15 @@ def test_api_docs_only_when_enabled(cfg: dict[str, Any], env: Env, path: str) ->
     assert r.status_code == 404 and r.json() == {"detail": "Not Found"}
     cfg["api"]["docs_enabled"] = True
     assert TestClient(create_app(cfg, env.service)).get(path).status_code == 200
+
+
+def test_warm_up_runs_every_model_and_stores_nothing(env: Env) -> None:
+    seen: list[str] = []
+    svc = env.service
+    embed, cm = svc.embedder.embed, svc._cm_score
+    svc.asr.warmup = lambda: seen.append("asr")
+    svc.embedder.embed = lambda a: (seen.append("speaker"), embed(a))[1]
+    svc._cm_score = lambda a: (seen.append("cm"), cm(a))[1]
+    svc.warm_up()
+    assert sorted(seen) == ["asr", "cm", "speaker"]
+    assert all(svc.db.count(t) == 0 for t in ("users", "embeddings", "challenges", "attempts"))

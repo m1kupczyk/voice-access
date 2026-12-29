@@ -230,6 +230,23 @@ class VoiceAccessService:
         """Replay CM score, None when api.replay.enabled is false. Call with _infer_lock held."""
         return None if self.replay is None else float(self.replay.score(audio))
 
+    def warm_up(self) -> None:
+        """One dummy pass of the decoder and every model, so the first attempt has no start-up cost.
+
+        Uses one second of silence and stores nothing. The models keep no state between calls and
+        Whisper runs at temperature 0 (no random sampling), so later results do not change.
+        """
+        sr = int(self.cfg["audio"]["sample_rate"])
+        buf = io.BytesIO()
+        sf.write(buf, np.zeros(sr, dtype=np.float32), sr, format="WAV")
+        a = self.cfg["api"]
+        audio = _ffmpeg_decode(buf.getvalue(), sr, a["ffmpeg_bin"],
+                               float(a["ffmpeg_timeout_seconds"]))
+        with self._infer_lock:
+            self._cm_score(audio)
+            self.asr.warmup()
+            self.embedder.embed(audio)
+
     def _enroll_result(self, user_id: int, name: str, info: dict[str, Any]) -> dict[str, Any]:
         return {"user_id": user_id, "name": name, "model_name": self.model_name,
                 "n_embeddings": self.db.count_embeddings(user_id, self.model_name), **info}
@@ -436,4 +453,7 @@ def build_service(cfg: dict[str, Any]) -> VoiceAccessService:
     asr = WhisperASR(cfg)
     _ = asr.transcriber
     replay, replay_thr = load_replay_detector(cfg)
-    return VoiceAccessService(cfg, db, embedder, asr, threshold, source, replay, replay_thr)
+    svc = VoiceAccessService(cfg, db, embedder, asr, threshold, source, replay, replay_thr)
+    if cfg["api"]["warmup_at_start"]:
+        svc.warm_up()
+    return svc
