@@ -4,6 +4,7 @@ An acceptance test of the running prototype, not a replacement for the offline e
 scenario labels are set by the operator and the attempts are not a controlled trial list.
 
 Run: python -m src.eval.live_stats --out results/live/<run-id>/ [--user-id N] [--db PATH]
+     [--config PATH]
      [--block NAME:FIRST-LAST ...] [--exclude ID ...]
 
 --block adds per-block statistics over operator-logged attempt id ranges (inclusive);
@@ -151,26 +152,31 @@ def attempts_csv(rows: Iterable[Mapping[str, Any]]) -> str:
 
 def main(argv: Sequence[str] | None = None) -> None:
     from src.api.db import Database
-    from src.config import load_config
+    from src.config import DEFAULT_CONFIG_PATH, load_api_config
     from src.repro import git_commit_hash
 
-    cfg = load_config()
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--out", required=True, type=Path, help="output dir, e.g. results/live/<run-id>/")
-    p.add_argument("--db", default=cfg["api"]["db_path"], help="SQLite path (default: api.db_path)")
+    p.add_argument("--db", default=None, help="SQLite path (default: api.db_path)")
+    p.add_argument("--config", default=DEFAULT_CONFIG_PATH, help="e.g. a rehearsal config")
     p.add_argument("--user-id", type=int, default=None, help="only attempts of this user")
     p.add_argument("--block", action="append", type=parse_block, default=[],
                    metavar="NAME:FIRST-LAST", help="per-block stats over an attempt id range")
     p.add_argument("--exclude", action="append", type=int, default=[], metavar="ID",
                    help="attempt id left out of all statistics (invalid attempt)")
     args = p.parse_args(argv)
+    try:
+        cfg = load_api_config(args.config)
+    except ValueError as e:
+        raise SystemExit(str(e)) from None
+    db_path = args.db or cfg["api"]["db_path"]
     names = [b[0] for b in args.block]
     if len(set(names)) != len(names):
         p.error(f"duplicate block names: {names}")
 
-    if not Path(args.db).is_file():
-        raise SystemExit(f"database not found: {args.db}")
-    db = Database(args.db)
+    if not Path(db_path).is_file():
+        raise SystemExit(f"database not found: {db_path}")
+    db = Database(db_path)
     try:
         rows = db.list_attempts(args.user_id)
     finally:
@@ -187,7 +193,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     stats = {
         "kind": "live_acceptance_test",
         "note": "operator-labelled live attempts; not a replacement for the offline evaluation",
-        "generated_at": datetime.now(UTC).isoformat(), "db_path": str(args.db),
+        "generated_at": datetime.now(UTC).isoformat(), "db_path": str(db_path),
         "user_id": args.user_id, "git_commit": git_commit_hash(),
         "replay_cm": cm_config(cfg),
         "excluded_ids": excluded, "n_attempts_logged": len(rows),

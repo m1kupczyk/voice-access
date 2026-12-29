@@ -73,3 +73,23 @@ def load_config(path: str | Path = DEFAULT_CONFIG_PATH) -> dict[str, Any]:
         raise ValueError(f"config: {path} is not a mapping")  # noqa: TRY004 - callers expect ValueError
     validate_config(cfg)
     return cfg
+
+
+# Files of the real system that a second config (e.g. a rehearsal) must not share.
+_PRIVATE_API_PATHS = ("api.db_path",)
+
+
+def load_api_config(path: str | Path = DEFAULT_CONFIG_PATH) -> dict[str, Any]:
+    """Config of the API and its tools; a config other than the default needs its own database.
+
+    Raises ValueError if it points to the database of the default config, so that a rehearsal
+    started with a half-edited copy cannot write to the real one.
+    """
+    cfg = load_config(path)
+    if Path(path).resolve() != DEFAULT_CONFIG_PATH.resolve():
+        real = load_config()
+        for key in _PRIVATE_API_PATHS:
+            if Path(_get(cfg, key)).expanduser().resolve() == Path(_get(real, key)).expanduser().resolve():
+                raise ValueError(f"config {path}: {key} is the path used by config.yaml; "
+                                 "set a separate one")
+    return cfg

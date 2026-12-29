@@ -609,7 +609,7 @@ def test_live_stats_on_migrated_db(tmp_path: Path) -> None:
 
 def test_create_admin_cli(cfg: dict[str, Any], tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
                           capsys: pytest.CaptureFixture[str]) -> None:
-    monkeypatch.setattr(admin_cli, "load_config", lambda: cfg)
+    monkeypatch.setattr(admin_cli, "load_api_config", lambda _: cfg)
     answers = iter([ADMIN_PASSWORD, ADMIN_PASSWORD])
     monkeypatch.setattr(getpass, "getpass", lambda prompt="": next(answers))
     db_path = tmp_path / "cli.db"

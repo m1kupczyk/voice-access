@@ -3,12 +3,13 @@
 Audio is sent as the raw request body (any format ffmpeg or libsndfile can decode) and is read
 into memory only; multipart uploads are not used because Starlette spools large parts to disk.
 
-Run: python -m src.api.main
+Run: python -m src.api.main [--config data/rehearsal.yaml]
 """
 
 from __future__ import annotations
 
-from collections.abc import AsyncIterator
+import argparse
+from collections.abc import AsyncIterator, Sequence
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
@@ -30,7 +31,7 @@ from src.api.schemas import (
     VerifyResponse,
 )
 from src.api.service import ApiError, VoiceAccessService, build_service
-from src.config import load_config
+from src.config import DEFAULT_CONFIG_PATH, load_api_config, load_config
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 # First path segments owned by the API: never answered with the SPA's index.html.
@@ -176,10 +177,17 @@ def create_app(
     return app
 
 
-def main() -> None:
+def main(argv: Sequence[str] | None = None) -> None:
     import uvicorn
 
-    cfg = load_config()
+    p = argparse.ArgumentParser(description="Voice access API")
+    p.add_argument("--config", default=DEFAULT_CONFIG_PATH, help="e.g. a rehearsal config")
+    args = p.parse_args(argv)
+    try:
+        cfg = load_api_config(args.config)
+    except ValueError as e:
+        raise SystemExit(str(e)) from None
+    print(f"config: {args.config}\ndatabase: {cfg['api']['db_path']}")
     uvicorn.run(create_app(cfg), host=cfg["api"]["host"], port=int(cfg["api"]["port"]))
 
 
