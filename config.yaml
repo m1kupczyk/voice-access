@@ -399,6 +399,11 @@ enroll_quality_eval:         # python -m src.eval.enroll_quality: basis of api.e
     clip_gain_db: [6, 12, 18, 24, 30]
     noise_db: [-20, -10, -5, 0, 5]
 
+delete_person:               # python -m src.data.delete_person (consent withdrawn)
+  reports_dir: data/deletion_reports         # gitignored; the reports do not name the person
+  attempt_time_tolerance_seconds: 2.0        # live_log.csv keeps whole seconds
+  public_result_files: [metrics.json, config.yaml, run_info.json, table.md]   # aggregates, kept in results/*/<series>_*/
+
 resource_usage:              # python -m src.eval.resource_usage (separate from the server)
   results_experiment: resource_usage
   interval_seconds: 0.5
