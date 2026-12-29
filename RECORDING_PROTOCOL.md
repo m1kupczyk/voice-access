@@ -95,14 +95,17 @@ Nie nagrywaj nikogo, dopóki wszystkie punkty nie są spełnione. Programy odmaw
    Gotowy musi być też skrypt analizy, bo leży w `src/`, które podlega zamrożeniu.
 2. `pytest -q`, `ruff check src tests` i testy frontendu przechodzą; `npm run build` wykonane.
 3. Próba generalna na `spk01` na kopii configu, np. `data/rehearsal.yaml`: inne `root`, `freeze_dir`
-   (w `data/`) oraz `start_approved: true`. Programy nagrywające, `src.data.freeze`
-   i `src.eval.live_log` przyjmują `--config data/rehearsal.yaml`. API tej opcji nie ma, więc na czas
-   próby odłóż bazę z `api.db_path`, a bazę próby potem skasuj razem z resztą danych próby.
+   (w `data/`), `api.db_path`, `api.template_encryption.key_file` (**osobny klucz**, np.
+   `~/.config/voice-access/rehearsal.key`), `resource_usage.session_log` oraz `start_approved: true`.
+   Wszystkie programy, także API, przyjmują `--config data/rehearsal.yaml`. API odrzuca config z tą samą
+   bazą lub tym samym kluczem co `config.yaml`. Po próbie skasuj jej bazę, klucz i dane.
 4. W `config.yaml` ustalone przed zamrożeniem: grupy (`live.groups`), etykiety mikrofonu i pokoju,
    `start_approved: true`. Zmiany zapisane w commicie.
 5. Zamrożenie: `python -m src.data.freeze --series multi1`, potem commit `results/series/multi1/`
    (commit systemu, kopia configu, sumy kontrolne modeli i strony, progi, wersje pakietów).
 6. Kopie zapasowe i synchronizacja w chmurze wyłączone dla danych serii (patrz "Usuwanie danych").
+7. Klucz szyfrowania wzorców utworzony, a jego kopia leży offline: nie w chmurze i nie razem z kopią bazy
+   ([`docs/SECURITY.md`](docs/SECURITY.md)). Utrata klucza oznacza rejestrację wszystkich od nowa.
 
 **Do końca serii system się nie zmienia**: kod w `src/` i `frontend/`, `config.yaml`, modele, pakiety,
 przeglądarka i jej wersja, poziom wejścia mikrofonu, głośność urządzeń. Commity zmieniające tylko
@@ -135,11 +138,28 @@ jest nieunikniona, przerwij serię i opisz to; danych sprzed zmiany i po niej ni
 - `r` powtarza nagranie od razu, a odrzucony klip nie jest zapisywany. Klipu przyjętego nie nagrywa
   się ponownie i nie usuwa. Pomyłka uczestnika w cyfrach: `r` tylko przed przyjęciem klipu.
 
+**Nieudana rejestracja konta.** Serwer sprawdza długość mowy, poziom, przesterowanie, szum i to, czy mówi
+jedna osoba. Po odrzuceniu popraw to, co wskazuje komunikat, i nagraj ponownie: razem **najwyżej 3
+nagrania**. Po trzecim odrzuceniu osoba nie ma konta: nie robi bloków na własne konto, robi `impostor`, a
+pozostali w jej grupie dodają do komendy bloku `impostor` opcję `--not-enrolled spkNN`. Samo ostrzeżenie nie
+jest powodem do powtórzenia. Pełna reguła: plan analizy, punkt 3.
+
+### Przed każdą sesją
+1. Zasilanie z sieci, tryb niskiego zużycia energii wyłączony.
+2. Zamknięte wszystkie inne programy, także działające w tle (komunikatory, chmura, druk 3D). Zostają
+   terminal i jedna przeglądarka z jedną kartą.
+3. Uruchomione API, potem zapis pamięci i swapu (dopisuje wiersz do `data/manifests/multi1_resources.csv`):
+```
+python -m src.eval.resource_usage snapshot --label spk02_s2
+```
+   Program ostrzega, gdy komputer pracuje na baterii. Duży swap po zamknięciu programów: uruchom komputer
+   ponownie **przed** sesją, nigdy w jej trakcie.
+
 ### Warunek dodatkowy
 - Zmienia się **jeden czynnik**: `other_mic` (inny mikrofon, ten sam pokój) albo `other_room` (inny
   pokój, ten sam mikrofon). Program odrzuca kombinację dwóch zmian.
-- Domyślnie wszyscy nagrywają `other_mic`. Wybór jest wspólny dla całej serii i zapada przed zamrożeniem,
-  bo rozdzielenie osób na dwa warunki dałoby za mało osób w każdym.
+- **Wybrany warunek: `other_mic`** dla wszystkich (decyzja przed zamrożeniem). Rozdzielenie osób na dwa
+  warunki dałoby za mało osób w każdym.
 - Odtworzenia: 10 ciągów z telefonu z 20 cm, nagrane tym samym mikrofonem i w tym samym pokoju co ich
   źródła. Obowiązkowo dla `spk02`, `spk03` i `spk04`, u pozostałych także, jeśli nagrali ten warunek.
 
@@ -230,9 +250,11 @@ Tego samego dnia nagrywają `spk03`-`spk07`, w różne dni `spk01`, `spk02` i `s
 Przykład dla `spk02`. Wszystko w katalogu projektu, z aktywnym `.venv`. Każdy program po przerwaniu
 wznowi pracę od brakujących klipów. API (`src.api.main`) działa w osobnym oknie terminala.
 
-Raz na początku serii: odłóż starą bazę i załóż konto administratora w nowej.
+Raz na początku serii: odłóż starą bazę i załóż konto administratora w nowej. `init-key` tylko wtedy, gdy
+klucza jeszcze nie ma (istniejącego program nie nadpisze).
 ```
 mv data/api/voice_access.db data/api/voice_access_before_multi1.db
+python -m src.api.admin init-key
 python -m src.api.admin create-admin --name <login>
 ```
 
@@ -281,10 +303,21 @@ Przed serią: wyłącz synchronizację dyktafonu telefonu z chmurą i wyklucz `d
 Tego samego dnia po odtworzeniach usuń z telefonu i tabletu klipy oraz nagrania z dyktafonu, także z folderu
 "Ostatnio usunięte".
 
-Po wycofaniu zgody (dane jednej osoby, najpóźniej w 7 dni) i w terminie ze zgody (dane wszystkich) usuń:
+Po wycofaniu zgody (dane jednej osoby, najpóźniej w 7 dni) punkty 1-5 wykonuje program. Zatrzymaj API i
+najpierw obejrzyj podgląd (niczego nie zmienia):
+```
+python -m src.data.delete_person --series multi1 --speaker spk02
+python -m src.data.delete_person --series multi1 --speaker spk02 --delete
+```
+Druga komenda usuwa dopiero po wpisaniu identyfikatora. Raport w `data/deletion_reports/` nie zawiera
+identyfikatora i wymienia, co zostało do zrobienia ręcznie. **Samo usunięcie konta w panelu nie wystarcza**:
+zostają próby na cudze konta, nagrania, kopie bazy i nazwa w dzienniku administratora.
+
+Zakres, także przy usuwaniu danych wszystkich w terminie ze zgody:
 1. nagrania i odtworzenia: `data/raw/own_multi1/<spkNN>/` oraz ich wiersze w `recordings.csv`,
-   `live_log.csv` i `data/manifests/multi1_own_manifest.csv`;
-2. konto w panelu: razem z nim znikają wzorce głosu, wyzwania i próby na to konto;
+   `live_log.csv`, `data/manifests/multi1_own_manifest.csv` i `data/manifests/multi1_resources.csv`;
+2. konto: razem z nim znikają wzorce głosu, wyzwania, próby na to konto i dziennik rejestracji; wpisy
+   w `audit_log` zostają, ale bez nazwy, numeru konta i szczegółów;
 3. próby tej osoby na **cudze** konta: panel ich nie usuwa, numery są w `live_log.csv` (`speaker`);
 4. kopie bazy i indeksu (`data/api/*.db`, pliki `*.bak*`), a po usunięciu wierszy `VACUUM` bazy;
 5. lokalne wyniki pojedynczych prób i modele uczone na nowych nagraniach (`results/*/multi1_*/`);

@@ -43,7 +43,7 @@ def memory_counters() -> dict[str, float]:
         return {}
     text = subprocess.run(["vm_stat"], capture_output=True, text=True, check=True).stdout
     page = int(re.search(r"page size of (\d+) bytes", text).group(1))
-    counts = dict(re.findall(r'^"?([A-Za-z -]+)"?:\s+(\d+)\.', text, flags=re.M))
+    counts = dict(re.findall(r'^"?([A-Za-z -]+)"?:\s+(\d+)\.', text, flags=re.MULTILINE))
     return {"decompressed_mb": int(counts["Decompressions"]) * page / MB,
             "swapped_in_mb": int(counts["Swapins"]) * page / MB}
 

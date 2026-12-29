@@ -5,6 +5,8 @@ from __future__ import annotations
 import base64
 import copy
 import io
+import json
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -79,6 +81,14 @@ def test_no_voice_is_rejected(q: dict[str, Any]) -> None:
     noise = 0.1 * np.random.default_rng(0).standard_normal(20 * SR).astype(np.float32)
     assert eq.NOISY in assess(noise, q).errors
     assert assess(np.zeros(20 * SR, np.float32), q).errors == (eq.SPEECH_TOO_SHORT,)
+
+
+def test_consistency_thresholds_come_from_the_stored_run() -> None:
+    c = load_config()["api"]["enroll_quality"]
+    path = Path(load_config()["paths"]["results_dir"]) / "enroll_quality/pre_multi1/metrics.json"
+    thr = json.loads(path.read_text())["consistency"]["thresholds_from_dev"]
+    assert (c["error"]["min_consistency"], c["warning"]["min_consistency"]) \
+        == (thr["error"], thr["warning"])
 
 
 # API
