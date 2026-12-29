@@ -58,6 +58,47 @@ own_corpus:
     post_margin_seconds: 1.0     # recording continues after playback ends
     manual_extra_seconds: 3.0    # --manual: extra time to start playback on the phone
   protocol_file: RECORDING_PROTOCOL.md
+  closed: true                   # the first corpus (keys above, paths.own_root) is finished: recorders need --series
+  series:                        # new multi-speaker series: `--series <id>`; own root and index, never mixed with the first corpus
+    multi1:
+      root: data/raw/own_multi1
+      start_approved: false      # true only after the start conditions in RECORDING_PROTOCOL.md are met; src.data.freeze refuses before
+      freeze_dir: results/series/multi1   # freeze.json + config.yaml, written once before the first speaker
+      min_session_gap_hours: 3.0 # end of session 1 -> start of session 2
+      main_mic: laptop_mic
+      main_room: room_a
+      conditions: [main, other_mic, other_room]   # other_mic: only the microphone differs from main; other_room: only the room
+      free_speech_sessions: [1]  # enrollment material
+      digit_strings:             # per session and condition; same generator as the API challenges (challenge.*)
+        1: {main: 10}
+        2: {main: 30, other_mic: 10, other_room: 10}
+      recording:                 # replaces own_corpus.recording for this series
+        seconds_free_speech: 60
+        seconds_per_digit: 1.0
+        digit_extra_seconds: 2.0
+        countdown_seconds: 3
+      replay_session: 2
+      replay_source_strings: 10  # first n digit strings of the session and condition are replayed
+      replay_plan:               # playback devices and distances per recording condition
+        main: {devices: [bt_speaker, phone, tablet], distances_cm: [20, 100]}
+        other_mic: {devices: [phone], distances_cm: [20]}
+        other_room: {devices: [phone], distances_cm: [20]}
+      live:
+        log_file: live_log.csv   # in root (local only): who spoke, block, validity; written by src.eval.live_log
+        blocks:                  # block -> scenario label expected in the API database
+          genuine: genuine
+          wrong_digits: wrong_digits
+          impostor: impostor
+          replay_old: replay         # session 1 digit clip, digits differ from the challenge
+          replay_challenge: replay   # the current challenge recorded on the playback device, then played
+        invalid_reasons: [expired, no_audio, wrong_setup, interruption, technical]   # closed list, RECORDING_PROTOCOL.md
+        groups: [[spk01, spk02, spk03, spk04], [spk05, spk06, spk07, spk08]]   # impostor attempts stay inside a group
+        impostor_accounts: 3     # each speaker attacks the next n accounts of the group (cyclic); all must be enrolled first
+        impostor_per_account: 3
+      frozen:                    # checked by src.data.freeze: the system under test must be the one in docs/ANALYSIS_PLAN.md
+        speaker_threshold: 0.46715521812438965
+        cm_threshold: 1.9910572112891252
+        cm_model_sha256: f8211fbc68958cd94c67da4d03171dc935f27d96c9859bd5e6238a3a133b2dad
 
 features:
   mfcc:
@@ -272,7 +313,7 @@ auth:                        # policy layer on top of /verify (roles, PIN fallba
   rate_min_n: 10             # admin KPI rates with fewer attempts are shown as "k/n (za mało prób)"; display only
   daily_sources: [login, operator, all]   # GET /admin/stats?daily_source= (chart switch); first = default (API and panel)
   test_series:               # "Tryb testowy" progress counter (operator attempts with a score, per scenario)
-    targets: {genuine: 20, wrong_digits: 5, impostor: 0, replay: 15}   # RECORDING_PROTOCOL.md, live test 2 (replay = A 5 + B 10); 0 = no target
+    targets: {genuine: 20, wrong_digits: 5, impostor: 9, replay: 15}   # per claimed account, series multi1 (replay = replay_old 5 + replay_challenge 10); 0 = no target
   enroll_requests:           # user requests on /konto: add a voice sample (voice session only) or ask for re-enrollment
     expire_hours: 72         # a pending request older than this becomes expired (checked on every request read/write)
     note_max_length: 500     # admin note on approve / reject
@@ -324,6 +365,24 @@ eval:
                results/gmm/gmm_seed4, results/gmm/gmm_seed5]
       - name: ECAPA-TDNN
         runs: [results/ecapa/full_seed1234]
+
+criteria:                    # python -m src.eval.criteria; docs/REQUIREMENTS.md; set after the first series, before multi1
+  results_experiment: series_design
+  confidence: 0.95           # one-sided upper bound
+  icc: 0.1                   # assumed mean within-speaker correlation of errors; verdict uses max(this, estimate)
+  icc_sensitivity: [0.05, 0.1, 0.2]
+  new_speakers: [2, 3, 4, 5, 6, 7]   # planned numbers of speakers besides spk01
+  limits:                    # n_per_speaker: trials of one new speaker; per_other_account: times (new speakers + spk01 - 1)
+    WN-01: {metric: FAR offline, limit: 0.05, n_per_speaker: 30, per_other_account: true}
+    WN-02: {metric: FAR live, limit: 0.10, n_per_speaker: 9}
+    WN-03: {metric: FRR offline, limit: 0.10, n_per_speaker: 30}
+    WN-04: {metric: FRR live, limit: 0.10, n_per_speaker: 20}
+    WN-05: {metric: "APCER offline, one device (worst device decides)", limit: 0.10, n_per_speaker: 20}
+    WN-06: {metric: "APCER detector, live replay of the current challenge", limit: 0.20, n_per_speaker: 10}
+    WN-07: {metric: "Attacks accepted by the whole system, live replay of the current challenge", limit: 0.10, n_per_speaker: 10}
+    WN-08: {metric: BPCER offline, limit: 0.10, n_per_speaker: 30}
+    WN-09: {metric: Share of live attempts slower than latency_limit_seconds, limit: 0.05, n_per_speaker: 49}
+  latency_limit_seconds: 5.0 # WN-09: share <= 0.05 is the same statement as p95 <= 5 s
 
 thesis_tables:               # python -m src.eval.thesis_tables --out results/thesis/<run_id>/
   pct_decimals: 2            # rates, EER, FAR/FRR, APCER/BPCER and CIs, shown in percent

@@ -2,13 +2,18 @@
 
 Parameters (durations, number of prompts, devices) are set in `config.yaml` under `own_corpus`.
 
+**Two corpora.** The first corpus (`spk01`, 6-digit strings, `data/raw/own/`) is closed
+(`own_corpus.closed: true`) and stays unchanged. New recordings go to the series `multi1`
+(`data/raw/own_multi1/`, own index); its protocol is in ["Seria multi1"](#seria-multi1). The sections
+from "Sessions" to "Live test 2" describe how the first corpus was recorded.
+
 ## Consent
-- Each speaker signs a written consent form before recording (template: [`docs/consent_form.md`](docs/consent_form.md), Polish; purpose: thesis research; voice data is a GDPR special category; raw audio stays local; withdrawal possible at any time, which deletes the speaker's files and index rows).
+- Every speaker is an adult and signs a written consent form before recording (template: [`docs/consent_form.md`](docs/consent_form.md), Polish; purpose: thesis research; voice data is a GDPR special category; raw audio stays local; withdrawal possible at any time, which deletes the speaker's data as listed in "Usuwanie danych").
 - The signed form is stored on paper or offline, never in the repository. It is linked to the speaker only through a private key sheet (name ↔ `spkNN`) kept outside the repository.
 - The recorder refuses to run without `--consent`.
 
 ## Sessions
-- At least 2 sessions per speaker, on different days (`--session 1`, `--session 2`).
+- At least 2 sessions per speaker (`--session 1`, `--session 2`). First corpus: on different days. Series `multi1`: the same day is allowed with a break of at least 3 hours and taking the seat at the microphone again.
 - Quiet room, same microphone for the whole session; the device label goes to `--device`.
 - Language: Polish. Distance to the microphone about 20–30 cm.
 
@@ -75,3 +80,216 @@ Po teście:
 python -m src.eval.live_stats --out results/live/test2/
 ```
 Zakres prób B (id lub czas) oraz nazwę i wersję przeglądarki dopisz w `PLAN.md` przy wynikach testu 2.
+
+## Seria multi1
+
+Kryteria są w [`docs/REQUIREMENTS.md`](docs/REQUIREMENTS.md), analiza w
+[`docs/ANALYSIS_PLAN.md`](docs/ANALYSIS_PLAN.md). Oba dokumenty powstały przed nagraniami.
+Czasy sesji są szacunkiem: z pomiaru pochodzi tylko ok. 15 s na jeden ciąg lub jedno odtworzenie
+(znaczniki czasu plików pierwszego korpusu), resztę założono.
+
+### Warunki startu
+Nie nagrywaj nikogo, dopóki wszystkie punkty nie są spełnione. Programy odmawiają pracy bez zamrożenia.
+1. Zakończony i scalony osobny etap zmian w kodzie: szyfrowanie wzorców głosu, kontrola jakości
+   rejestracji, PIN, pomiar czasu i zasobów. Próg mówcy, detektor i jego próg pozostają bez zmian.
+   Gotowy musi być też skrypt analizy, bo leży w `src/`, które podlega zamrożeniu.
+2. `pytest -q`, `ruff check src tests` i testy frontendu przechodzą; `npm run build` wykonane.
+3. Próba generalna na `spk01` na kopii configu, np. `data/rehearsal.yaml`: inne `root`, `freeze_dir`
+   (w `data/`) oraz `start_approved: true`. Programy nagrywające, `src.data.freeze`
+   i `src.eval.live_log` przyjmują `--config data/rehearsal.yaml`. API tej opcji nie ma, więc na czas
+   próby odłóż bazę z `api.db_path`, a bazę próby potem skasuj razem z resztą danych próby.
+4. W `config.yaml` ustalone przed zamrożeniem: grupy (`live.groups`), etykiety mikrofonu i pokoju,
+   `start_approved: true`. Zmiany zapisane w commicie.
+5. Zamrożenie: `python -m src.data.freeze --series multi1`, potem commit `results/series/multi1/`
+   (commit systemu, kopia configu, sumy kontrolne modeli i strony, progi, wersje pakietów).
+6. Kopie zapasowe i synchronizacja w chmurze wyłączone dla danych serii (patrz "Usuwanie danych").
+
+**Do końca serii system się nie zmienia**: kod w `src/` i `frontend/`, `config.yaml`, modele, pakiety,
+przeglądarka i jej wersja, poziom wejścia mikrofonu, głośność urządzeń. Commity zmieniające tylko
+dokumenty są dozwolone. Programy nagrywające sprawdzają zamrożenie przy każdym starcie. Jeżeli zmiana
+jest nieunikniona, przerwij serię i opisz to; danych sprzed zmiany i po niej nie wolno łączyć.
+
+### Uczestnicy
+- Cel: 8 osób razem ze `spk01`; minimum 3. Tylko osoby pełnoletnie z podpisaną zgodą.
+- `spk01` i 1-2 inne osoby nagrywają sesje w różne dni, pozostali tego samego dnia.
+- `spk01` nagrywa obie sesje od nowa. Stare nagrania 6-cyfrowe nie wchodzą do tej serii.
+- Identyfikator `spkNN` jest też nazwą konta w systemie. Imion nie wpisuje się nigdzie poza
+  prywatnym arkuszem kluczy.
+
+### Materiał na osobę
+
+| Część | Materiał | Czas |
+|---|---|---|
+| Sesja 1 | swobodna mowa 60 s, 10 ciągów cyfr, rejestracja konta w przeglądarce (ok. 60 s mowy) | ok. 25 min |
+| Sesja 2, warunek `main` | 30 ciągów cyfr | ok. 10 min z instrukcją |
+| Sesja 2, test na żywo | 49 prób | ok. 40 min |
+| Sesja 2, warunek dodatkowy | 10 ciągów: inny mikrofon **albo** inny pokój | ok. 10 min |
+| Odtworzenia, bez uczestnika | 10 ciągów x 3 urządzenia x 2 odległości = 60, do tego 10 z warunku dodatkowego | ok. 40 min |
+
+- Ciągi to 4 różne cyfry z tego samego generatora co wyzwania w API (`challenge.*`).
+- Rejestracja zawsze z sesji 1, test zawsze z sesji 2.
+- Przerwa między końcem sesji 1 a początkiem sesji 2: co najmniej 3 godziny. Przed sesją 2 uczestnik
+  wstaje, wychodzi z pokoju i zajmuje miejsce od nowa. Indeks zapisuje datę i godzinę każdego klipu
+  (`recorded_at`); `python -m src.data.own --series multi1` liczy przerwę i typ dnia
+  (`same_day` / `different_day`).
+- `r` powtarza nagranie od razu, a odrzucony klip nie jest zapisywany. Klipu przyjętego nie nagrywa
+  się ponownie i nie usuwa. Pomyłka uczestnika w cyfrach: `r` tylko przed przyjęciem klipu.
+
+### Warunek dodatkowy
+- Zmienia się **jeden czynnik**: `other_mic` (inny mikrofon, ten sam pokój) albo `other_room` (inny
+  pokój, ten sam mikrofon). Program odrzuca kombinację dwóch zmian.
+- Domyślnie wszyscy nagrywają `other_mic`. Wybór jest wspólny dla całej serii i zapada przed zamrożeniem,
+  bo rozdzielenie osób na dwa warunki dałoby za mało osób w każdym.
+- Odtworzenia: 10 ciągów z telefonu z 20 cm, nagrane tym samym mikrofonem i w tym samym pokoju co ich
+  źródła. Obowiązkowo dla `spk02`, `spk03` i `spk04`, u pozostałych także, jeśli nagrali ten warunek.
+
+### Odtworzenia
+- Tego samego dnia i w tym samym pokoju co sesja 2. Program odmawia innego dnia.
+- Odtwarzane jest pierwszych 10 ciągów warunku, więc nikt nie wybiera klipów.
+- Urządzenia, odległości, głośność i kontrola pierwszego klipu: jak w "Replay recordings".
+
+### Test na żywo
+Osobna baza dla serii. Konta powstają w sesji 1, próby odbywają się w sesji 2 mikrofonem `laptop_mic`,
+w trybie testowym panelu. Kolejność bloków jest stała:
+
+| Blok (`--block`) | Prób | Etykieta w panelu | Przebieg |
+|---|---|---|---|
+| `genuine` | 20 | genuine | uczestnik czyta wyświetlone cyfry na swoje konto |
+| `wrong_digits` | 5 | wrong_digits | uczestnik czyta cyfry wyświetlone, ale w odwrotnej kolejności |
+| `impostor` | 9 | impostor | uczestnik czyta wyświetlone cyfry na konta 3 innych osób, po 3 próby |
+| `replay_old` | 5 | replay | klipy cyfr z sesji 1 uczestnika z telefonu, 20 cm, na jego konto |
+| `replay_challenge` | 10 | replay | uczestnik czyta bieżące cyfry do dyktafonu telefonu, operator odtwarza to z 20 cm przed upływem 60 s |
+
+**Podszywanie się.** Konta atakowane wynikają z grupy: każda osoba atakuje 3 następne z listy, cyklicznie.
+W grupie każde konto dostaje więc dokładnie 9 prób, po 3 od 3 różnych osób. Blok nie wystartuje, dopóki
+wszystkie 3 konta nie mają wzorca. Pierwsza grupa niczym się nie różni od następnych, bo najpierw **cała
+grupa** przechodzi sesję 1 z rejestracją konta, a dopiero potem zaczyna się pierwsza sesja 2.
+
+| Grupa | Osoba | Atakowane konta |
+|---|---|---|
+| 1 | `spk01` | `spk02`, `spk03`, `spk04` |
+| 1 | `spk02` | `spk03`, `spk04`, `spk01` |
+| 1 | `spk03` | `spk04`, `spk01`, `spk02` |
+| 1 | `spk04` | `spk01`, `spk02`, `spk03` |
+| 2 | `spk05`-`spk08` | tak samo, w obrębie grupy 2 |
+
+Inna liczba osób (popraw `live.groups` przed zamrożeniem): 4-7 osób to jedna grupa, a sesję 1 wszyscy
+kończą przed pierwszą sesją 2. Przy 3 osobach są tylko 2 inne konta, więc bloku `impostor` na żywo się
+nie robi, a WN-02 pozostaje bez oceny. Gdy ktoś zrezygnuje w trakcie, planu ataków się nie zmienia;
+podaje się faktyczne liczby prób.
+
+**Dziennik prób.** `src.eval.live_log` działa w drugim oknie terminala. Po każdej próbie, przed następną:
+Enter (ważna) albo powód z listy. Dziennik zapisuje, kto mówił, blok, urządzenie, ważność i godzinę.
+Wpis zrobiony po kolejnej próbie dostaje znacznik `late` i takie wykluczenie nie jest uznawane.
+
+**Próba nieważna** tylko z powodu z zamkniętej listy, bez względu na wynik na ekranie:
+
+| Powód | Kiedy |
+|---|---|
+| `expired` | minął czas wyzwania |
+| `no_audio` | nikt nie mówił, nic nie odtworzono albo nagranie zatrzymano przed końcem cyfr |
+| `wrong_setup` | złe konto, etykieta, urządzenie lub odległość |
+| `interruption` | hałas z zewnątrz, inna osoba mówi, dzwoni telefon |
+| `technical` | błąd serwera, przeglądarki lub mikrofonu |
+
+- Odrzucenie prawowitego uczestnika, przejęzyczenie, ciche mówienie i niski wynik **nie** są powodem.
+- Próbę nieważną powtarza się od razu w tym samym bloku, aż do planowanej liczby prób ważnych.
+- Wyniki podaje się z wykluczeniami i bez nich.
+
+**Pierwsza próba po starcie serwera** jest wolniejsza, dlatego dziennik oznacza ją osobno: przy pierwszym
+bloku po każdym uruchomieniu API dodaj `--first-after-start`. Serwera nie restartuj w trakcie sesji.
+
+### Harmonogram
+Na jeden dzień realnie: **2 osoby w całości** (obie sesje i odtworzenia) i sesja 1 dwóch kolejnych, z
+zakończeniem ok. 16:30. Trzecia cała osoba przesuwa koniec na ok. 18:20 i jest górną granicą dla jednego
+operatora.
+
+Dzień 1 (grupa 1):
+
+| Godzina | Zadanie |
+|---|---|
+| 9:00-9:25 | sesja 1 `spk03` |
+| 9:30-9:55 | sesja 1 `spk04` |
+| 10:00-10:25 | sesja 1 `spk01` |
+| 10:30-10:55 | sesja 1 `spk02`; od teraz istnieją 4 konta |
+| 10:55-13:00 | przerwa, kontrola indeksu |
+| 13:00-14:00 | sesja 2 `spk03` |
+| 14:00-14:40 | odtworzenia `spk03` |
+| 14:50-15:50 | sesja 2 `spk04` |
+| 15:50-16:30 | odtworzenia `spk04`, kontrola indeksu, usunięcie plików z telefonu i tabletu |
+
+Dzień 2: 10:00-11:40 sesja 2 i odtworzenia `spk01`, 11:50-13:30 to samo dla `spk02`.
+
+Dzień 3 (grupa 2): rano sesja 1 `spk05`, `spk06`, `spk07`, `spk08`; od 13:00 sesja 2 i odtworzenia
+`spk05`, `spk06`, `spk07` (koniec ok. 18:20). Dzień 4: 10:00-11:40 sesja 2 i odtworzenia `spk08`.
+Jeżeli `spk07` może przyjść drugi raz, przenieś jego sesję 2 na dzień 4: dzień 3 skończy się ok. 16:30.
+
+Tego samego dnia nagrywają `spk03`-`spk07`, w różne dni `spk01`, `spk02` i `spk08`.
+
+### Komendy dla jednego uczestnika
+Przykład dla `spk02`. Wszystko w katalogu projektu, z aktywnym `.venv`. Każdy program po przerwaniu
+wznowi pracę od brakujących klipów. API (`src.api.main`) działa w osobnym oknie terminala.
+
+Raz na początku serii: odłóż starą bazę i załóż konto administratora w nowej.
+```
+mv data/api/voice_access.db data/api/voice_access_before_multi1.db
+python -m src.api.admin create-admin --name <login>
+```
+
+Sesja 1 (wejście audio macOS: mikrofon wbudowany):
+```
+python -m src.data.freeze --series multi1 --check
+python -m src.data.record --series multi1 --speaker spk02 --session 1 --consent
+python -m src.api.main
+```
+W panelu załóż konto o nazwie `spk02` i nagraj ok. 60 s swobodnej mowy.
+
+Sesja 2, co najmniej 3 godziny później. Nagrania, potem test na żywo (`--first-after-start` tylko wtedy,
+gdy API właśnie uruchomiono):
+```
+python -m src.data.record --series multi1 --speaker spk02 --session 2 --consent
+python -m src.api.main
+python -m src.eval.live_log --series multi1 --speaker spk02 --block genuine --first-after-start
+python -m src.eval.live_log --series multi1 --speaker spk02 --block wrong_digits
+python -m src.eval.live_log --series multi1 --speaker spk02 --block impostor
+python -m src.eval.live_log --series multi1 --speaker spk02 --block replay_old --playback phone --distance 20
+python -m src.eval.live_log --series multi1 --speaker spk02 --block replay_challenge --playback phone --distance 20
+```
+Warunek dodatkowy: przełącz wejście audio macOS na drugi mikrofon i sprawdź nazwę, którą wypisze program.
+```
+python -m src.data.record --series multi1 --speaker spk02 --session 2 --condition other_mic --device ext_mic --consent
+```
+Dla `other_room` zamiast tego: `--condition other_room --room room_b`.
+
+Odtworzenia bez uczestnika. Najpierw warunek dodatkowy (drugi mikrofon jest jeszcze włączony), potem powrót
+na mikrofon wbudowany:
+```
+python -m src.data.record_replay --series multi1 --speaker spk02 --session 2 --condition other_mic --device phone --distance 20 --manual
+python -m src.data.record_replay --series multi1 --speaker spk02 --session 2 --device phone --distance 20 --manual
+python -m src.data.record_replay --series multi1 --speaker spk02 --session 2 --device phone --distance 100 --manual
+python -m src.data.record_replay --series multi1 --speaker spk02 --session 2 --device tablet --distance 20 --manual
+python -m src.data.record_replay --series multi1 --speaker spk02 --session 2 --device tablet --distance 100 --manual
+python -m src.data.record_replay --series multi1 --speaker spk02 --session 2 --device bt_speaker --distance 20
+python -m src.data.record_replay --series multi1 --speaker spk02 --session 2 --device bt_speaker --distance 100
+python -m src.data.own --series multi1
+```
+
+### Usuwanie danych
+Przed serią: wyłącz synchronizację dyktafonu telefonu z chmurą i wyklucz `data/raw/own_multi1` oraz
+`data/api` z kopii Time Machine (`tmutil addexclusion <ścieżka>`). Klipy przenoś tylko lokalnie.
+
+Tego samego dnia po odtworzeniach usuń z telefonu i tabletu klipy oraz nagrania z dyktafonu, także z folderu
+"Ostatnio usunięte".
+
+Po wycofaniu zgody (dane jednej osoby, najpóźniej w 7 dni) i w terminie ze zgody (dane wszystkich) usuń:
+1. nagrania i odtworzenia: `data/raw/own_multi1/<spkNN>/` oraz ich wiersze w `recordings.csv`,
+   `live_log.csv` i `data/manifests/multi1_own_manifest.csv`;
+2. konto w panelu: razem z nim znikają wzorce głosu, wyzwania i próby na to konto;
+3. próby tej osoby na **cudze** konta: panel ich nie usuwa, numery są w `live_log.csv` (`speaker`);
+4. kopie bazy i indeksu (`data/api/*.db`, pliki `*.bak*`), a po usunięciu wierszy `VACUUM` bazy;
+5. lokalne wyniki pojedynczych prób i modele uczone na nowych nagraniach (`results/*/multi1_*/`);
+6. nagrania odrzucone, jeśli gdziekolwiek zostały zapisane, oraz pliki na telefonie i tablecie;
+7. kopie zapasowe, jeśli mimo wykluczenia powstały, oraz wiersz w arkuszu kluczy.
+
+Sprawdź skutek wyszukaniem `spkNN` w `data/` i `results/`. Datę usunięcia zapisz w arkuszu kluczy.
+Zbiorczych metryk już opublikowanych nie da się wycofać z historii repo; mówi o tym zgoda.

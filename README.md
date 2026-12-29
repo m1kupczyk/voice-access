@@ -59,6 +59,9 @@ Check VoxCeleb1 against the trial list and build manifests with `python -m src.d
   [`docs/consent_form.md`](docs/consent_form.md)); signed forms are kept offline. Own-corpus
   commands below therefore only run with your own recordings in `data/raw/own/`
   (`python -m src.data.record`, `python -m src.data.record_replay`, then `python -m src.data.own`).
+  That corpus is closed; the planned multi-speaker series `multi1` uses `--series multi1` and its own
+  directory ([protocol](RECORDING_PROTOCOL.md#seria-multi1), [analysis plan](docs/ANALYSIS_PLAN.md),
+  [requirements](docs/REQUIREMENTS.md)); only aggregate metrics of it will be published.
 
 ## Commands
 

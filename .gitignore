@@ -4,6 +4,12 @@
 *.m4a
 /data/
 *.db
+# Series multi1: only aggregate metrics are public, never per-attempt scores or trained models
+results/*/multi1_*/*
+!results/*/multi1_*/metrics.json
+!results/*/multi1_*/config.yaml
+!results/*/multi1_*/run_info.json
+!results/series_design/multi1_design/table.md
 
 # Models and environments
 pretrained_models/

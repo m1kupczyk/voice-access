@@ -11,7 +11,7 @@ This plan contains no metric values. Every number reported in the thesis must co
   - Preferred: a subset of VoxCeleb1 dev. It is in-domain, which keeps the comparison with ECAPA fair.
   - Fallback: LibriSpeech train-clean-100. If used, the domain mismatch must be stated in the thesis.
   - **Current choice: LIBRISPEECH FALLBACK** (`gmm.ubm_source: librispeech_train_clean_100`, `data/librispeech/LibriSpeech/train-clean-100`). Read, close-talk English audiobook speech vs. noisy, multi-channel, in-the-wild VoxCeleb1 test speech: a **domain mismatch** that disadvantages the GMM-UBM baseline relative to ECAPA. State this in the thesis.
-- **Own corpus:** Polish speakers, at least 2 sessions recorded on different days. Each session contains free speech (enrollment) and random digit strings (text-dependent tests). Every speaker signs a consent form. Speaker IDs are pseudonymized.
+- **Own corpus:** Polish speakers, at least 2 sessions (first corpus: different days; series `multi1`: the same day allowed with a break of at least 3 h, section 9). Each session contains free speech (enrollment) and random digit strings (text-dependent tests). Every speaker signs a consent form. Speaker IDs are pseudonymized.
   - Current state: one speaker (`spk01`, several sessions). More speakers may be added later.
   - All own-corpus code works for any number of speakers. With at least `own_corpus.min_speakers_disjoint` speakers (3, planned config key), splits are speaker-disjoint. Below that, the **single-speaker setup** applies: dev/eval split by session, and impostor trials come from public-data speakers. The chosen mode is written to `metrics.json` (`split_mode: speaker_disjoint | single_speaker`, plus the speaker count).
 - **Staging:** own recordings come later. Every stage is completable now with code, unit tests and public data. The own-corpus run is a separate final step of each stage that uses it.
@@ -354,6 +354,7 @@ Run: `python -m src.api.main`, then http://127.0.0.1:8000/ (Polish UI, microphon
 - Common Voice SW synthetic digit strings are concatenations of isolated words (no coarticulation, artificial silences, usually one session and device per speaker), so ASR and short-utterance EER on them may differ from natural digit strings. Speakers with too few clips per digit are excluded, which reduces the speaker count.
 - Common Voice terms forbid identifying speakers and re-sharing: no clips, transcripts or `client_id` mappings are committed; only aggregate metrics and regenerable embeddings are kept.
 - Replay corpus with one speaker and few devices: the countermeasure may learn device- or room-specific cues; the unseen-device split is the main check. Own replay recordings carry artifacts absent from bona fide clips (longer clips with leading silence, Enter-key clicks, low-frequency rumble, truncated starts); a duration/energy baseline alone separates the classes, so stage 5 quotes the confound-controlled (source-aligned, speech-only, high-passed) variant next to the primary one. The optional ASVspoof 2019 PA variant measures cross-domain transfer (simulated vs real replay) and must be reported separately from in-domain results.
+- Series `multi1`: with an assumed within-speaker error correlation of 0.1 one speaker is worth at most 10 independent trials, so the number of speakers, not of trials, limits what can be demonstrated (`docs/REQUIREMENTS.md`).
 - Biometric data falls under GDPR special categories: written consent, pseudonymized IDs, raw audio kept local only.
 - Whisper `small` on CPU may be slow for interactive use; measure latency before choosing it for the API.
 - No metric values belong in this document. Every number must come from executed code and be saved in `results/`.
@@ -438,3 +439,24 @@ Checklist:
 - [x] "Wyniki ewaluacji" redesign on `results/thesis/tables_v4/tables.json` (highlights, question sections, CI bars by direction, charts with CI, T4 controls toggle, collapsed sources, glossary); checked in the browser pane at 1440 px and 375 px (no page overflow, no JavaScript errors), light and dark theme, PL and EN, against an API on a temporary empty DB with a temporary test admin (deleted afterwards)
 - [x] Enrollment requests: `enroll_requests` table (additive), user sample request (voice session, speech minimum, ECAPA AND CM as in `/verify` without digits; rejection counts in the voice lockout counter; `max_per_day`, 429) and re-enrollment request, admin "Wnioski" (approve via the add-sample code, reject with note, re-enrollment via "Zarejestruj od nowa"), expiry, audit; tests in `tests/test_auth.py` (PIN session 403, below threshold rejected, rejected by the CM with the reason hidden from the user, rejected samples count as voice failures and lock to `pin_required`, daily limit 429, short speech 422, second pending 409, approve n + 1, reject keeps template, expiry, 401/403, CSRF, audit, cascade) and `frontend/src/test/enroll-requests.test.ts`
 - [x] Enrollment quality: `api.min_enroll_speech_seconds` (VAD speech, 422) on `/enroll` and `/admin/users`; "Dodaj próbkę" and "Zarejestruj od nowa" (admin + CSRF, audited); tests in `tests/test_auth.py` (short speech, silence, add -> n + 1, re-enroll -> 1, 401/403, audit) and `tests/test_audio.py`
+
+## 9. New recording series `multi1`
+
+Several new speakers, recorded and analysed by documents written before the first recording:
+`RECORDING_PROTOCOL.md` (section "Seria multi1"), `docs/ANALYSIS_PLAN.md`, `docs/REQUIREMENTS.md` (WF-xx, WN-xx), `docs/consent_form.md`.
+
+- Separate root and index (`data/raw/own_multi1`, `own_corpus.series.multi1`); the first corpus is closed (`own_corpus.closed`) and its results stay valid. Existing evaluation CLIs read `paths.own_root` (first corpus) only.
+- Digit strings come from the API challenge generator (`challenge.*`); index rows carry `series`, `recorded_at`, `condition`, `mic`, `room`.
+- `src.data.freeze` records commit, config, model checksums and thresholds before the first speaker; recorders and `src.eval.live_log` refuse to run if anything changed.
+- Public results are aggregate metrics only (`.gitignore`, `results/*/multi1_*/`).
+
+Checklist:
+- [x] Protocol, analysis plan, requirements, consent form
+- [x] Recorders, freeze, live log, bounds and verdicts (`src/eval/criteria.py`) + unit tests (`tests/test_series.py`)
+- [x] Sample size design (`results/series_design/multi1_design/`)
+- [ ] Separate stage before recording: template encryption, enrollment quality control, PIN, time and resource measurement
+- [ ] Analysis script for `docs/ANALYSIS_PLAN.md` (before the freeze: code in `src/` must not change during the series)
+- [ ] Rehearsal, `start_approved: true`, freeze committed (`results/series/multi1/`)
+- [ ] Recordings and live test
+- [ ] Analysis with the frozen system; criteria verdicts
+- [ ] Optional: retrained CM, speaker-disjoint

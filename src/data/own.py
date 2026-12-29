@@ -11,6 +11,8 @@ the index path of the played bona fide clip (relative to own_root, like `path`).
 from __future__ import annotations
 
 import argparse
+import copy
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -21,6 +23,10 @@ from src.config import load_config
 
 INDEX_COLUMNS = ["speaker_id", "session", "date", "kind", "prompt", "device", "path"]
 OPTIONAL_COLUMNS = ("distance", "source_clip")  # replay rows only; absent in older indexes
+# Rows of a series (own_corpus.series) only. recorded_at: local time with UTC offset when the clip
+# was kept; mic: recording microphone (for replays `device` is the playback device).
+SERIES_COLUMNS = ("series", "recorded_at", "condition", "mic", "room")
+MAIN_CONDITION = "main"
 BONAFIDE_KINDS = ("free", "digits")
 REPLAY_KIND = "replay"
 KINDS = (*BONAFIDE_KINDS, REPLAY_KIND)
@@ -33,6 +39,61 @@ def index_path(cfg: dict[str, Any]) -> Path:
     return Path(cfg["paths"]["own_root"]) / cfg["own_corpus"]["index_file"]
 
 
+def series_config(cfg: dict[str, Any], series: str | None) -> dict[str, Any]:
+    """Config copy whose own-corpus root is that of `series` (unchanged cfg for None).
+
+    A series has its own root and index, so every function taking `cfg` works on it and cannot
+    touch the first corpus. The series settings are at cfg["own_corpus"]["active_series"].
+    """
+    if series is None:
+        return cfg
+    known = cfg["own_corpus"].get("series") or {}
+    if series not in known:
+        raise ValueError(f"unknown series '{series}', config has {sorted(known)}")
+    s = known[series]
+    if Path(s["root"]).resolve() == Path(cfg["paths"]["own_root"]).resolve():
+        raise ValueError(f"series '{series}' must not share paths.own_root")
+    out = copy.deepcopy(cfg)
+    out["paths"]["own_root"] = s["root"]
+    out["own_corpus"]["recording"] = {**out["own_corpus"]["recording"], **s["recording"]}
+    out["own_corpus"]["active_series"] = {"id": series, **copy.deepcopy(s)}
+    return out
+
+
+def check_condition(s: dict[str, Any], condition: str, mic: str, room: str) -> None:
+    """Raise ValueError unless exactly the factor named by `condition` differs from main."""
+    if condition not in s["conditions"]:
+        raise ValueError(f"condition must be one of {s['conditions']}, got '{condition}'")
+    changed = (mic != s["main_mic"], room != s["main_room"])
+    expected = (condition == "other_mic", condition == "other_room")
+    if changed != expected:
+        raise ValueError(f"condition '{condition}' does not fit mic '{mic}' and room '{room}' "
+                         f"(main: '{s['main_mic']}', '{s['main_room']}'); change one factor only")
+
+
+def session_times(df: pd.DataFrame) -> pd.DataFrame:
+    """First and last `recorded_at` of the live clips per speaker and session (series index)."""
+    live = df[df["kind"].isin(BONAFIDE_KINDS)]
+    t = live.assign(t=live["recorded_at"].map(datetime.fromisoformat),
+                    session=live["session"].astype(int))
+    rows = [{"speaker_id": spk, "session": s, "start": min(g["t"]), "end": max(g["t"])}
+            for (spk, s), g in t.groupby(["speaker_id", "session"])]
+    return pd.DataFrame(rows, columns=["speaker_id", "session", "start", "end"])
+
+
+def session_gaps(df: pd.DataFrame) -> pd.DataFrame:
+    """Per speaker with sessions 1 and 2: gap in hours and `same_day` / `different_day`."""
+    rows = []
+    for spk, g in session_times(df).groupby("speaker_id"):
+        by = g.set_index("session")
+        if not {1, 2} <= set(by.index):
+            continue
+        end, start = by.loc[1, "end"], by.loc[2, "start"]
+        rows.append({"speaker_id": spk, "gap_hours": (start - end).total_seconds() / 3600,
+                     "day_type": "same_day" if start.date() == end.date() else "different_day"})
+    return pd.DataFrame(rows, columns=["speaker_id", "gap_hours", "day_type"])
+
+
 def load_own_manifest(cfg: dict[str, Any]) -> tuple[pd.DataFrame, list[str]]:
     """Load the own-corpus index.
 
@@ -43,7 +104,7 @@ def load_own_manifest(cfg: dict[str, Any]) -> tuple[pd.DataFrame, list[str]]:
     if not idx.is_file():
         return pd.DataFrame(columns=INDEX_COLUMNS), []
     df = pd.read_csv(idx, dtype={"speaker_id": str, "prompt": str, "distance": str,
-                                 "source_clip": str})
+                                 "source_clip": str, **dict.fromkeys(SERIES_COLUMNS, str)})
     bad = set(df["kind"]) - set(KINDS)
     if bad:
         raise ValueError(f"{idx}: unknown kind(s) {sorted(bad)}")
@@ -225,14 +286,16 @@ def corpus_summary(df: pd.DataFrame) -> pd.DataFrame:
     return df.groupby(["speaker_id", "session"]).size().rename("n_recordings").reset_index()
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Validate the own corpus and write its manifest.")
+    ap.add_argument("--series", default=None, help="own_corpus.series id; default: first corpus")
     ap.add_argument("--config", default=None)
-    args = ap.parse_args()
-    cfg = load_config(args.config) if args.config else load_config()
+    args = ap.parse_args(argv)
+    cfg = series_config(load_config(args.config) if args.config else load_config(), args.series)
 
     df, missing = load_own_manifest(cfg)
-    out = Path(cfg["paths"]["manifests_dir"]) / cfg["own_corpus"]["manifest_file"]
+    name = cfg["own_corpus"]["manifest_file"]
+    out = Path(cfg["paths"]["manifests_dir"]) / (f"{args.series}_{name}" if args.series else name)
     out.parent.mkdir(parents=True, exist_ok=True)
     df.to_csv(out, index=False)
 
@@ -247,6 +310,15 @@ def main() -> int:
         for spk in short.index:
             print(f"  warning: {spk} has {short[spk]} session(s), "
                   f"need {cfg['own_corpus']['sessions_min']}")
+        if args.series:
+            by = ["speaker_id", "session", "kind", "condition", "mic", "room"]
+            print(df.groupby(by).size().rename("n").reset_index().to_string(index=False))
+            print(session_gaps(df).to_string(index=False))
+            low = float(cfg["own_corpus"]["active_series"]["min_session_gap_hours"])
+            for r in session_gaps(df).itertuples():
+                if r.gap_hours < low:
+                    print(f"  warning: {r.speaker_id}: {r.gap_hours:.2f} h between sessions, "
+                          f"need {low}")
     print(f"Manifest: {out}")
     return 0 if not missing else 1
 

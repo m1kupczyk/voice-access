@@ -42,12 +42,16 @@ class FakeSD(types.ModuleType):
     def wait(self) -> None:
         pass
 
+    def query_devices(self, kind: str) -> dict[str, str]:
+        return {"name": f"fake {kind}"}
+
 
 @pytest.fixture
 def cfg(tmp_path: Path) -> dict[str, Any]:
     c = copy.deepcopy(load_config())
     c["paths"]["own_root"] = str(tmp_path / "own")
     c["audio"]["sample_rate"] = SR
+    c["own_corpus"]["closed"] = False
     return c
 
 

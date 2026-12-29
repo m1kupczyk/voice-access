@@ -1,7 +1,12 @@
 """CLI recorder for own-corpus collection.
 
 Example:
-    python -m src.data.record --speaker spk01 --session 1 --device laptop_mic --consent
+    python -m src.data.record --series multi1 --speaker spk02 --session 1 --consent
+    python -m src.data.record --series multi1 --speaker spk02 --session 2 --condition other_mic \\
+        --device ext_mic --consent
+
+A series (own_corpus.series) has its own root and index, reads the digit strings from the API
+challenge generator and needs a freeze (src.data.freeze). A rerun records only missing clips.
 """
 
 from __future__ import annotations
@@ -10,22 +15,85 @@ import argparse
 import csv
 import random
 import time
+import zlib
 from collections.abc import Callable
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 from typing import Any
 
 import numpy as np
+import pandas as pd
 import soundfile as sf
 
+from src.challenge.digits import challenge_from_config
 from src.config import load_config
-from src.data.own import INDEX_COLUMNS, OPTIONAL_COLUMNS, index_path
+from src.data.own import (
+    INDEX_COLUMNS,
+    MAIN_CONDITION,
+    OPTIONAL_COLUMNS,
+    SERIES_COLUMNS,
+    check_condition,
+    index_path,
+    load_own_manifest,
+    series_config,
+    session_times,
+)
 
 
 def make_digit_strings(seed: Any, n: int, length: int) -> list[str]:
     """Reproducible digit prompts for one (speaker, session)."""
     rng = random.Random(str(seed))
     return ["".join(rng.choice("0123456789") for _ in range(length)) for _ in range(n)]
+
+
+def make_challenge_strings(cfg: dict[str, Any], key: str, n: int) -> list[str]:
+    """`n` different digit prompts from the API challenge generator, reproducible for `key`."""
+    rng = np.random.default_rng([int(cfg["seed"]), zlib.crc32(key.encode())])
+    out: list[str] = []
+    while len(out) < n:
+        c = challenge_from_config(cfg, rng)
+        if c not in out:
+            out.append(c)
+    return out
+
+
+def input_device_name() -> str:
+    """Name of the system input device the recorder will use."""
+    import sounddevice as sd  # imported lazily: not needed for tests
+
+    return str(sd.query_devices(kind="input")["name"])
+
+
+def indexed_paths(cfg: dict[str, Any]) -> set[str]:
+    """Paths already in the recordings index (clips a rerun must not touch)."""
+    idx = index_path(cfg)
+    if not idx.is_file():
+        return set()
+    with open(idx, newline="", encoding="utf-8") as f:
+        return {r["path"] for r in csv.DictReader(f)}
+
+
+def session_error(cfg: dict[str, Any], speaker: str, session: int, now: datetime) -> str | None:
+    """Why this session of a series must not be recorded now; None if it may."""
+    s = cfg["own_corpus"]["active_series"]
+    if session not in s["digit_strings"]:
+        return f"series {s['id']} has sessions {sorted(s['digit_strings'])}, got {session}"
+    df, _ = load_own_manifest(cfg)
+    t = session_times(df) if len(df) else pd.DataFrame(columns=["speaker_id", "session"])
+    t = t[t["speaker_id"] == speaker]
+    begun = t[t["session"] == session]
+    if len(begun) and begun["start"].iloc[0].date() != now.date():
+        return f"session {session} of {speaker} was begun on another day"
+    if session == 1:
+        return None
+    first = t[t["session"] == 1]
+    if len(first) == 0:
+        return f"{speaker} has no session 1 (enrollment) in {index_path(cfg)}"
+    gap = (now - first["end"].iloc[0]).total_seconds() / 3600
+    if gap < float(s["min_session_gap_hours"]):
+        return (f"session 1 of {speaker} ended {gap:.2f} h ago, "
+                f"need {s['min_session_gap_hours']} h")
+    return None
 
 
 def record_clip(seconds: float, sample_rate: int) -> np.ndarray:
@@ -50,7 +118,7 @@ def append_index(cfg: dict[str, Any], row: dict[str, Any]) -> None:
         with open(idx, newline="", encoding="utf-8") as f:
             header = next(csv.reader(f), [])
     needed = set(header) | set(row)
-    fields = [c for c in (*INDEX_COLUMNS, *OPTIONAL_COLUMNS) if c in needed]
+    fields = [c for c in (*INDEX_COLUMNS, *OPTIONAL_COLUMNS, *SERIES_COLUMNS) if c in needed]
     if header and fields != header:
         with open(idx, newline="", encoding="utf-8") as f:
             old_rows = list(csv.DictReader(f))
@@ -65,13 +133,31 @@ def append_index(cfg: dict[str, Any], row: dict[str, Any]) -> None:
         w.writerow(row)
 
 
-def _save(cfg, speaker, session, kind, n, prompt, device, wav) -> None:
+def series_fields(cfg: dict[str, Any], condition: str, mic: str, room: str) -> dict[str, str]:
+    """SERIES_COLUMNS of one index row; empty for the first corpus."""
+    s = cfg["own_corpus"].get("active_series")
+    if s is None:
+        return {}
+    return {"series": s["id"], "recorded_at": datetime.now().astimezone().isoformat(timespec="seconds"),
+            "condition": condition, "mic": mic, "room": room}
+
+
+def clip_rel_path(speaker: str, session: int, kind: str, n: int,
+                  condition: str = MAIN_CONDITION) -> Path:
+    """Index path of one live clip; clips outside the main condition carry it in the name."""
+    tag = "" if condition == MAIN_CONDITION else f"_{condition}"
+    return Path(speaker) / f"s{session}" / f"{kind}{tag}_{n:02d}.wav"
+
+
+def _save(cfg, speaker, session, kind, n, prompt, device, wav,
+          condition: str = MAIN_CONDITION, room: str = "") -> None:
     root = Path(cfg["paths"]["own_root"])
-    rel = Path(speaker) / f"s{session}" / f"{kind}_{n:02d}.wav"
+    rel = clip_rel_path(speaker, session, kind, n, condition)
     (root / rel).parent.mkdir(parents=True, exist_ok=True)
     sf.write(root / rel, wav, int(cfg["audio"]["sample_rate"]))
     append_index(cfg, {"speaker_id": speaker, "session": session, "date": date.today().isoformat(),
-                       "kind": kind, "prompt": prompt, "device": device, "path": str(rel)})
+                       "kind": kind, "prompt": prompt, "device": device, "path": str(rel),
+                       **series_fields(cfg, condition, device, room)})
 
 
 def _record_with_retry(seconds: float, sr: int, countdown: int,
@@ -93,42 +179,86 @@ def _record_with_retry(seconds: float, sr: int, countdown: int,
         return None if ans == "s" else wav
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Record one own-corpus session.")
+    ap.add_argument("--series", default=None, help="own_corpus.series id, e.g. multi1")
     ap.add_argument("--speaker", required=True, help="Pseudonymized ID, e.g. spk01")
     ap.add_argument("--session", required=True, type=int)
     ap.add_argument("--device", default=None, help="Recording device label for the manifest")
+    ap.add_argument("--condition", default=MAIN_CONDITION,
+                    help="series only: main | other_mic | other_room")
+    ap.add_argument("--room", default=None, help="series only: room label (default: main room)")
     ap.add_argument("--consent", action="store_true",
-                    help="Confirm a signed consent form exists for this speaker")
+                    help="Confirm an adult speaker signed the consent form")
     ap.add_argument("--config", default=None)
-    args = ap.parse_args()
+    args = ap.parse_args(argv)
     if not args.consent:
         print("Refusing to record: pass --consent after the speaker signed the consent form.")
         return 2
 
     cfg = load_config(args.config) if args.config else load_config()
-    oc, sr = cfg["own_corpus"], int(cfg["audio"]["sample_rate"])
-    rec = oc["recording"]
-    device = args.device or rec["devices"][0]
-    if not args.speaker.startswith(oc["speaker_id_prefix"]):
-        print(f"Speaker ID must start with '{oc['speaker_id_prefix']}' (pseudonymized).")
+    if not args.speaker.startswith(cfg["own_corpus"]["speaker_id_prefix"]):
+        print(f"Speaker ID must start with '{cfg['own_corpus']['speaker_id_prefix']}' "
+              "(pseudonymized).")
         return 2
+    if args.series is None and cfg["own_corpus"]["closed"]:
+        print("The first corpus is closed; pass --series <id> (own_corpus.series).")
+        return 2
+    room = args.room or ""
+    try:
+        cfg = series_config(cfg, args.series)
+        s = cfg["own_corpus"].get("active_series")
+        device = args.device or (s["main_mic"] if s else cfg["own_corpus"]["recording"]["devices"][0])
+        if s:
+            from src.data.freeze import check_freeze
+
+            room = args.room or s["main_room"]
+            check_condition(s, args.condition, device, room)
+            err = session_error(cfg, args.speaker, args.session, datetime.now().astimezone())
+            if err is None and args.condition not in s["digit_strings"][args.session]:
+                err = f"session {args.session} has no '{args.condition}' recordings"
+            if err:
+                raise ValueError(err)
+            check_freeze(cfg)
+    except ValueError as e:
+        print(f"Refusing to record: {e}")
+        return 2
+    rec, sr = cfg["own_corpus"]["recording"], int(cfg["audio"]["sample_rate"])
 
     print(f"Speaker {args.speaker}, session {args.session}, device {device}")
-    print("Free speech: talk about anything for "
-          f"{rec['seconds_free_speech']} s (enrollment material).")
-    wav = _record_with_retry(rec["seconds_free_speech"], sr, rec["countdown_seconds"])
-    if wav is not None:
-        _save(cfg, args.speaker, args.session, "free", 1, "", device, wav)
+    print(f"System input: {input_device_name()}")
+    if s:
+        n_free = int(args.session in s["free_speech_sessions"] and args.condition == MAIN_CONDITION)
+        prompts = make_challenge_strings(
+            cfg, f"{s['id']}-{args.speaker}-{args.session}-{args.condition}",
+            int(s["digit_strings"][args.session][args.condition]))
+        print(f"Series {s['id']}, condition {args.condition}, room {room}")
+    else:
+        n_free = 1
+        prompts = make_digit_strings(f"{cfg['seed']}-{args.speaker}-{args.session}",
+                                     rec["n_digit_strings"], rec["digit_string_length"])
+    done = indexed_paths(cfg)
 
-    prompts = make_digit_strings(f"{cfg['seed']}-{args.speaker}-{args.session}",
-                                 rec["n_digit_strings"], rec["digit_string_length"])
+    def is_done(kind: str, n: int) -> bool:
+        return str(clip_rel_path(args.speaker, args.session, kind, n, args.condition)) in done
+
+    if n_free and not is_done("free", 1):
+        print("Free speech: talk about anything for "
+              f"{rec['seconds_free_speech']} s (enrollment material).")
+        wav = _record_with_retry(rec["seconds_free_speech"], sr, rec["countdown_seconds"])
+        if wav is not None:
+            _save(cfg, args.speaker, args.session, "free", 1, "", device, wav,
+                  args.condition, room)
+
     for n, p in enumerate(prompts, 1):
+        if is_done("digits", n):
+            continue
         print(f"Digits {n}/{len(prompts)}: read aloud in Polish:  {' '.join(p)}")
         secs = len(p) * rec["seconds_per_digit"] + rec["digit_extra_seconds"]
         wav = _record_with_retry(secs, sr, rec["countdown_seconds"])
         if wav is not None:
-            _save(cfg, args.speaker, args.session, "digits", n, p, device, wav)
+            _save(cfg, args.speaker, args.session, "digits", n, p, device, wav,
+                  args.condition, room)
     print(f"Done. Index: {index_path(cfg)}")
     return 0
 

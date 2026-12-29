@@ -6,8 +6,13 @@ system microphone. Default: playback through the default audio output while reco
 after pressing Enter.
 
 Example:
-    python -m src.data.record_replay --speaker spk01 --session 1 --device laptop_speaker --distance 20
-    python -m src.data.record_replay --speaker spk01 --session 1 --device phone --distance 100 --manual
+    python -m src.data.record_replay --series multi1 --speaker spk02 --session 2 \\
+        --device bt_speaker --distance 20
+    python -m src.data.record_replay --series multi1 --speaker spk02 --session 2 \\
+        --device phone --distance 100 --manual
+
+In a series only the first `replay_source_strings` digit clips of the chosen condition are replayed
+and the devices and distances must be in its `replay_plan`.
 """
 
 from __future__ import annotations
@@ -23,8 +28,20 @@ import pandas as pd
 import soundfile as sf
 
 from src.config import load_config
-from src.data.own import BONAFIDE_KINDS, REPLAY_KIND, index_path
-from src.data.record import _record_with_retry, append_index, record_clip
+from src.data.own import (
+    BONAFIDE_KINDS,
+    MAIN_CONDITION,
+    REPLAY_KIND,
+    index_path,
+    series_config,
+)
+from src.data.record import (
+    _record_with_retry,
+    append_index,
+    input_device_name,
+    record_clip,
+    series_fields,
+)
 
 LABEL_RE = re.compile(r"^[a-z0-9]+(?:_[a-z0-9]+)*$")
 
@@ -46,14 +63,23 @@ def play_and_record(wav: np.ndarray, sample_rate: int, gain: float,
     return data[:, 0]
 
 
-def session_sources(cfg: dict[str, Any], speaker: str, session: int) -> pd.DataFrame:
-    """Bona fide index rows of one (speaker, session), in index order; `path` stays relative."""
+def session_sources(cfg: dict[str, Any], speaker: str, session: int,
+                    condition: str = MAIN_CONDITION) -> pd.DataFrame:
+    """Bona fide index rows of one (speaker, session), in index order; `path` stays relative.
+
+    In a series: the first `replay_source_strings` digit clips of `condition`.
+    """
     idx = index_path(cfg)
     if not idx.is_file():
         return pd.DataFrame()
     df = pd.read_csv(idx, dtype=str, keep_default_na=False)
     keep = ((df["speaker_id"] == speaker) & (df["session"].astype(int) == session)
             & df["kind"].isin(BONAFIDE_KINDS))
+    s = cfg["own_corpus"].get("active_series")
+    if s is not None:
+        keep &= (df["condition"] == condition) & (df["kind"] == "digits")
+        return df[keep].sort_values("path").head(int(s["replay_source_strings"])).reset_index(
+            drop=True)
     return df[keep].reset_index(drop=True)
 
 
@@ -69,9 +95,11 @@ def done_sources(cfg: dict[str, Any], device: str, distance: str) -> set[str]:
     return set(df.loc[m, "source_clip"])
 
 
-def replay_rel_path(speaker: str, session: int, device: str, distance: str, n: int) -> Path:
+def replay_rel_path(speaker: str, session: int, device: str, distance: str, n: int,
+                    condition: str = MAIN_CONDITION) -> Path:
     """Index path (relative to own_root) of one replay clip."""
-    return Path(speaker) / f"s{session}" / f"{REPLAY_KIND}_{device}_{distance}_{n:02d}.wav"
+    tag = "" if condition == MAIN_CONDITION else f"_{condition}"
+    return Path(speaker) / f"s{session}" / f"{REPLAY_KIND}{tag}_{device}_{distance}_{n:02d}.wav"
 
 
 def save_replay(cfg: dict[str, Any], src: pd.Series, device: str, distance: str, n: int,
@@ -79,18 +107,23 @@ def save_replay(cfg: dict[str, Any], src: pd.Series, device: str, distance: str,
     """Write the replay clip and append its index row (format read by own.replay_corpus)."""
     root = Path(cfg["paths"]["own_root"])
     session = int(src["session"])
-    rel = replay_rel_path(src["speaker_id"], session, device, distance, n)
+    condition = src.get("condition") or MAIN_CONDITION
+    rel = replay_rel_path(src["speaker_id"], session, device, distance, n, condition)
     (root / rel).parent.mkdir(parents=True, exist_ok=True)
     sf.write(root / rel, wav, int(cfg["audio"]["sample_rate"]))
     append_index(cfg, {"speaker_id": src["speaker_id"], "session": session,
                        "date": date.today().isoformat(), "kind": REPLAY_KIND,
                        "prompt": src["prompt"], "device": device, "path": str(rel),
-                       "distance": distance, "source_clip": src["path"]})
+                       "distance": distance, "source_clip": src["path"],
+                       **series_fields(cfg, condition, src.get("mic", ""), src.get("room", ""))})
     return rel
 
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Re-record one own-corpus session as replays.")
+    ap.add_argument("--series", default=None, help="own_corpus.series id, e.g. multi1")
+    ap.add_argument("--condition", default=MAIN_CONDITION,
+                    help="series only: recording condition of the source clips")
     ap.add_argument("--speaker", required=True, help="Pseudonymized ID, e.g. spk01")
     ap.add_argument("--session", required=True, type=int)
     ap.add_argument("--device", required=True, help="Playback device label, e.g. laptop_speaker")
@@ -101,6 +134,26 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
 
     cfg = load_config(args.config) if args.config else load_config()
+    if args.series is None and cfg["own_corpus"]["closed"]:
+        print("The first corpus is closed; pass --series <id> (own_corpus.series).")
+        return 2
+    try:
+        cfg = series_config(cfg, args.series)
+        if args.series:
+            from src.data.freeze import check_freeze
+
+            s = cfg["own_corpus"]["active_series"]
+            plan = s["replay_plan"].get(args.condition)
+            if plan is None or args.device not in plan["devices"] \
+                    or args.distance not in plan["distances_cm"]:
+                raise ValueError(f"not in replay_plan: condition '{args.condition}', "
+                                 f"{args.device} at {args.distance} cm")
+            if args.session != int(s["replay_session"]):
+                raise ValueError(f"series {s['id']} replays session {s['replay_session']} only")
+            check_freeze(cfg)
+    except ValueError as e:
+        print(f"Refusing to record: {e}")
+        return 2
     sr = int(cfg["audio"]["sample_rate"])
     rc, countdown = cfg["own_corpus"]["replay"], cfg["own_corpus"]["recording"]["countdown_seconds"]
     if not LABEL_RE.match(args.device):
@@ -116,7 +169,7 @@ def main(argv: list[str] | None = None) -> int:
               f"{rc['distances_cm']}")
     distance = str(args.distance)
 
-    src = session_sources(cfg, args.speaker, args.session)
+    src = session_sources(cfg, args.speaker, args.session, args.condition)
     if src.empty:
         print(f"No bona fide clips for {args.speaker} session {args.session} in {index_path(cfg)}")
         return 1
@@ -124,12 +177,15 @@ def main(argv: list[str] | None = None) -> int:
     if set(src["date"]) != {today}:
         print(f"warning: session {args.session} was recorded on {sorted(set(src['date']))}, "
               f"today is {today}; replays should be recorded the same day in the same room")
+        if args.series:
+            return 2
 
     root = Path(cfg["paths"]["own_root"])
     done = done_sources(cfg, args.device, distance)
     print(f"Speaker {args.speaker}, session {args.session}, playback {args.device} at "
           f"{distance} cm, {'manual' if args.manual else 'default output'}; "
           f"{len(src)} clips, {len(done & set(src['path']))} already done")
+    print(f"System input: {input_device_name()}")
     n_saved = 0
     for n, row in src.iterrows():
         if row["path"] in done:
