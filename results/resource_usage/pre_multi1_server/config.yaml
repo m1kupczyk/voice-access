@@ -1,0 +1,714 @@
+antispoof:
+  replay:
+    align:
+      highpass_hz: 120.0
+      highpass_order: 4
+      max_lag_disagreement_ms: 100
+    align_crop: none
+    bonafide_kinds:
+    - free
+    - digits
+    detectors:
+    - gmm
+    - svm
+    dev_fraction: 0.5
+    far_target: 0.01
+    gmm:
+      em_tol: 0.001
+      init_params: kmeans
+      max_frames_per_utt: 1000
+      max_iter: 100
+      n_components: 64
+      reg_covar: 0.001
+      score_chunk_frames: 8192
+    highpass_hz: null
+    highpass_order: 4
+    level_stats:
+      noise_percentile: 10
+    results_experiment: replay
+    rotation:
+      enabled: true
+      max_assignments: 100
+    shortcut:
+      C: 1.0
+      class_weight: balanced
+      energy_percentiles:
+      - 10
+      - 50
+      - 90
+      max_iter: 1000
+      std_floor: 1.0e-08
+    svm:
+      C: 1.0
+      class_weight: balanced
+      gamma: scale
+      kernel: rbf
+      std_floor: 1.0e-08
+    threshold_cv_folds: 5
+    threshold_method: eer
+    vad: true
+api:
+  audio_bits_per_second: 128000
+  challenge_ttl_seconds: 60
+  client_timing_max_seconds: 300
+  db_path: data/e2e_tmp/e2e/live.db
+  default_scenario: genuine
+  docs_enabled: false
+  enroll_quality:
+    clip_level: 0.99
+    error:
+      max_clip_fraction: 0.05
+      min_consistency: 0.7133745169834385
+      min_snr_db: 6.0
+      min_speech_dbfs: -60.0
+    max_segments: 6
+    noise_percentile: 5
+    segment_speech_seconds: 5.0
+    warning:
+      max_clip_fraction: 0.001
+      min_consistency: 0.7595411708699404
+      min_snr_db: 15.0
+      min_speech_dbfs: -45.0
+  eval_tables_json: results/thesis/tables_v5/tables.json
+  ffmpeg_bin: ffmpeg
+  ffmpeg_timeout_seconds: 30
+  frontend_dist: frontend/dist
+  host: 127.0.0.1
+  max_name_length: 64
+  max_upload_bytes: 10485760
+  min_audio_seconds: 1.0
+  min_enroll_speech_seconds: 15.0
+  nonce_bytes: 16
+  port: 8123
+  quality_hints:
+    clip_level: 0.99
+    max_clip_fraction: 0.001
+    min_rms_dbfs: -45.0
+    min_seconds_challenge: 1.5
+    min_seconds_enroll: 20.0
+  replay:
+    detector: gmm
+    enabled: true
+    model_path: results/replay/own_spk01_ctrl_hp_noc0_seed1234
+    split: unseen_device
+    threshold: null
+  scenarios:
+  - genuine
+  - wrong_digits
+  - impostor
+  - replay
+  speaker_model: ecapa
+  template_encryption:
+    key_file: data/e2e_tmp/e2e/live.key
+  threshold_file: results/challenge/cv_full_seed1234/metrics.json
+  threshold_key: threshold_transfer.threshold
+  warmup_at_start: true
+asr:
+  condition_on_previous_text: false
+  fp16: false
+  initial_prompt: null
+  language: pl
+  model: small
+  temperature: 0.0
+audio:
+  eps: 1.0e-08
+  mono: true
+  normalize: true
+  peak_target: 0.95
+  sample_rate: 16000
+  vad:
+    enabled: true
+    frame_ms: 25
+    hop_ms: 10
+    min_speech_ms: 100
+    pad_ms: 50
+    threshold_db: -35.0
+auth:
+  admin:
+    lock_minutes: 15
+    max_attempts: 5
+    password_min_length: 12
+  admin_create_max_body_bytes: 14680064
+  attempts_page_default: 50
+  attempts_page_max: 500
+  audit_page_default: 50
+  audit_page_max: 500
+  csrf_header: X-Voice-Access
+  daily_sources:
+  - login
+  - operator
+  - all
+  enroll_requests:
+    expire_hours: 72
+    max_per_day: 3
+    note_max_length: 500
+    page_default: 50
+    page_max: 500
+    user_history: 5
+  password_hash:
+    hash_len: 32
+    memory_cost_kib: 65536
+    parallelism: 4
+    salt_len: 16
+    time_cost: 3
+  pin:
+    reject_repeated: false
+    reject_sequential: false
+    rejected: []
+  rate_min_n: 10
+  session:
+    admin_cookie: va_admin_session
+    cookie_path: /
+    cookie_secure: false
+    token_bytes: 32
+    user_cookie: va_session
+  settings:
+    lock_minutes:
+      default: 15
+      max: 10080
+      min: 0
+    pin_length_max:
+      default: 8
+      max: 12
+      min: 4
+    pin_length_min:
+      default: 6
+      max: 12
+      min: 4
+    pin_max_attempts:
+      default: 3
+      max: 10
+      min: 1
+    session_ttl_minutes:
+      default: 30
+      max: 1440
+      min: 1
+    voice_max_attempts:
+      default: 3
+      max: 10
+      min: 1
+  stats_days_default: 14
+  stats_days_max: 90
+  stats_histogram_bins: 20
+  test_series:
+    targets:
+      genuine: 20
+      impostor: 9
+      replay: 15
+      wrong_digits: 5
+challenge:
+  digit_string_length: 4
+  unique_digits: true
+challenge_eval:
+  own_enroll_kind: free
+  own_test_kind: digits
+  results_experiment: challenge
+common_voice:
+  clips_subdir: clips
+  enroll_clips: 5
+  impostor_speakers_for_own: 20
+  min_digits_per_speaker: 9
+  root: data/raw/common_voice_sw/cv-corpus-7.0-singleword/pl
+  silence_ms:
+  - 150
+  - 400
+  strings_per_speaker: 5
+  tsv: validated.tsv
+criteria:
+  confidence: 0.95
+  icc: 0.1
+  icc_sensitivity:
+  - 0.05
+  - 0.1
+  - 0.2
+  latency_limit_seconds: 5.0
+  limits:
+    WN-01:
+      limit: 0.05
+      metric: FAR offline
+      n_per_speaker: 30
+      per_other_account: true
+    WN-02:
+      limit: 0.1
+      metric: FAR live
+      n_per_speaker: 9
+    WN-03:
+      limit: 0.1
+      metric: FRR offline
+      n_per_speaker: 30
+    WN-04:
+      limit: 0.1
+      metric: FRR live
+      n_per_speaker: 20
+    WN-05:
+      limit: 0.1
+      metric: APCER offline, one device (worst device decides)
+      n_per_speaker: 20
+    WN-06:
+      limit: 0.2
+      metric: APCER detector, live replay of the current challenge
+      n_per_speaker: 10
+    WN-07:
+      limit: 0.1
+      metric: Attacks accepted by the whole system, live replay of the current challenge
+      n_per_speaker: 10
+    WN-08:
+      limit: 0.1
+      metric: BPCER offline
+      n_per_speaker: 30
+    WN-09:
+      limit: 0.05
+      metric: Share of live attempts slower than latency_limit_seconds
+      n_per_speaker: 49
+  new_speakers:
+  - 2
+  - 3
+  - 4
+  - 5
+  - 6
+  - 7
+  results_experiment: series_design
+delete_person:
+  attempt_time_tolerance_seconds: 2.0
+  public_result_files:
+  - metrics.json
+  - config.yaml
+  - run_info.json
+  - table.md
+  reports_dir: data/deletion_reports
+device: cpu
+ecapa:
+  cache_flush_every: 500
+  model_source: speechbrain/spkrec-ecapa-voxceleb
+  results_experiment: ecapa
+  savedir: pretrained_models/spkrec-ecapa-voxceleb
+  vad: false
+enroll_quality_eval:
+  dev_fraction: 0.5
+  durations_s:
+  - 20
+  - 40
+  false_reject_error: 0.01
+  false_reject_warning: 0.05
+  faults:
+    clip_gain_db:
+    - 6
+    - 12
+    - 18
+    - 24
+    - 30
+    gain_db:
+    - -10
+    - -20
+    - -25
+    - -30
+    - -40
+    noise_db:
+    - -20
+    - -10
+    - -5
+    - 0
+    - 5
+  results_experiment: enroll_quality
+  second_voice_fractions:
+  - 0.5
+  - 0.25
+  single_repeats: 2
+  workers: 3
+eval:
+  bootstrap:
+    ci_level: 0.95
+    n_resamples: 1000
+  dev_eval_split:
+    dev_fraction: 0.5
+  min_dcf:
+    c_fa: 1.0
+    c_miss: 1.0
+    p_target: 0.01
+  plots:
+    det_limits:
+    - 0.001
+    - 0.5
+    det_ticks:
+    - 0.001
+    - 0.005
+    - 0.01
+    - 0.02
+    - 0.05
+    - 0.1
+    - 0.2
+    - 0.4
+    dpi: 300
+    figsize_in:
+    - 3.5
+    - 3.5
+    font_size: 8
+    formats:
+    - png
+    - pdf
+    line_width: 1.2
+  rate_ci:
+    level: 0.95
+  report:
+    dcf_decimals: 4
+    experiment: eval
+    figure_stem: gmm_vs_ecapa
+    language: pl
+    pct_decimals: 2
+    run_id: sv_report
+    systems:
+    - name: GMM-UBM
+      runs:
+      - results/gmm/gmm_seed1
+      - results/gmm/gmm_seed2
+      - results/gmm/gmm_seed3
+      - results/gmm/gmm_seed4
+      - results/gmm/gmm_seed5
+    - name: ECAPA-TDNN
+      runs:
+      - results/ecapa/full_seed1234
+  threshold:
+    far_target: 0.01
+    method: eer
+features:
+  lfcc:
+    cmvn_mean: false
+    cmvn_var: false
+    delta_width: 3
+    deltas: true
+    drop_c0: false
+    fmax_hz: null
+    fmin_hz: 0.0
+    frame_ms: 20
+    hop_ms: 10
+    log_floor: 1.0e-10
+    n_fft: 512
+    n_filters: 60
+    n_lfcc: 20
+    pre_emphasis: 0.97
+    window: hann
+  mfcc:
+    cmvn_mean: true
+    cmvn_var: true
+    delta_width: 9
+    deltas: true
+    fmax_hz: null
+    fmin_hz: 20.0
+    frame_ms: 25
+    hop_ms: 10
+    n_mels: 40
+    n_mfcc: 20
+gmm:
+  audio_extension: .flac
+  covariance_type: diag
+  em_tol: 0.001
+  init_params: kmeans
+  librispeech_root: data/librispeech/LibriSpeech/train-clean-100
+  map_iters: 2
+  max_iter: 200
+  n_components: 256
+  reg_covar: 0.001
+  relevance_factor: 16.0
+  results_experiment: gmm
+  score_chunk_frames: 8192
+  ubm_frames_per_utt: 500
+  ubm_max_hours: 5.0
+  ubm_max_utts: 2000
+  ubm_source: librispeech_train_clean_100
+own_corpus:
+  closed: true
+  index_file: recordings.csv
+  language: pl
+  manifest_file: own_manifest.csv
+  min_speakers_disjoint: 3
+  protocol_file: RECORDING_PROTOCOL.md
+  recording:
+    countdown_seconds: 3
+    devices:
+    - laptop_mic
+    digit_extra_seconds: 2.0
+    digit_string_length: 6
+    n_digit_strings: 30
+    seconds_free_speech: 60
+    seconds_per_digit: 1.0
+  replay:
+    devices:
+    - bt_speaker
+    - phone
+    - tablet
+    distances_cm:
+    - 20
+    - 100
+    manual_extra_seconds: 3.0
+    playback_gain: 1.0
+    post_margin_seconds: 1.0
+    pre_margin_seconds: 0.5
+  series:
+    multi1:
+      conditions:
+      - main
+      - other_mic
+      - other_room
+      digit_strings:
+        1:
+          main: 10
+        2:
+          main: 30
+          other_mic: 10
+          other_room: 10
+      free_speech_sessions:
+      - 1
+      freeze_dir: results/series/multi1
+      frozen:
+        cm_model_sha256: f8211fbc68958cd94c67da4d03171dc935f27d96c9859bd5e6238a3a133b2dad
+        cm_threshold: 1.9910572112891252
+        speaker_threshold: 0.46715521812438965
+      live:
+        blocks:
+          genuine: genuine
+          impostor: impostor
+          replay_challenge: replay
+          replay_old: replay
+          wrong_digits: wrong_digits
+        groups:
+        - - spk01
+          - spk02
+          - spk03
+          - spk04
+        - - spk05
+          - spk06
+          - spk07
+          - spk08
+        impostor_accounts: 3
+        impostor_per_account: 3
+        invalid_reasons:
+        - expired
+        - no_audio
+        - wrong_setup
+        - interruption
+        - technical
+        log_file: live_log.csv
+      main_mic: laptop_mic
+      main_room: room_a
+      min_session_gap_hours: 3.0
+      recording:
+        countdown_seconds: 3
+        digit_extra_seconds: 2.0
+        seconds_free_speech: 60
+        seconds_per_digit: 1.0
+      replay_plan:
+        main:
+          devices:
+          - bt_speaker
+          - phone
+          - tablet
+          distances_cm:
+          - 20
+          - 100
+        other_mic:
+          devices:
+          - phone
+          distances_cm:
+          - 20
+        other_room:
+          devices:
+          - phone
+          distances_cm:
+          - 20
+      replay_session: 2
+      replay_source_strings: 10
+      root: data/raw/own_multi1
+      start_approved: false
+  sessions_min: 2
+  speaker_id_prefix: spk
+paths:
+  data_dir: data
+  embeddings_dir: data/embeddings
+  manifests_dir: data/manifests
+  own_root: data/raw/own
+  results_dir: results
+  voxceleb1_root: data/raw/voxceleb1
+  voxceleb1_trials: data/raw/voxceleb1/veri_test2.txt
+resource_usage:
+  interval_seconds: 0.5
+  results_experiment: resource_usage
+  session_log: data/manifests/multi1_resources.csv
+runtime:
+  num_threads: 1
+score_snapshot:
+  asr_replays_per_set: 5
+  enroll_clip: spk01/s1/free_01.wav
+  local_dir: data/regression
+  results_experiment: regression
+  upload_sample_rate: 48000
+seed: 1234
+slow_attempts:
+  clip: spk01/s2/digits_05.wav
+  loop_clip: spk01/s1/replay_phone_100_03.wav
+  repeats: 8
+  results_experiment: slow_attempts
+system_eval:
+  results_experiment: system
+thesis_tables:
+  challenge_cv_run: results/challenge/cv_full_ci_seed1234
+  challenge_own_run: results/challenge/own_spk01_seed1234
+  consistency_tol: 1.0e-09
+  dcf_decimals: 4
+  decimal_separator: .
+  decimal_separator_by_language:
+    en: .
+    pl: ','
+  docx:
+    font_pt: 9
+    note_font_pt: 7.5
+    table_style: Table Grid
+  highlights:
+  - col: eer
+    label:
+      en: ECAPA-TDNN EER, VoxCeleb1-O
+      pl: EER ECAPA-TDNN, VoxCeleb1-O
+    row: ecapa-tdnn
+    table: T1
+  - col: accept_combined
+    label:
+      en: Genuine user accepted, own corpus (speaker + digits)
+      pl: "Akceptacja prawowitego u\u017Cytkownika, korpus w\u0142asny (m\xF3wca +\
+        \ cyfry)"
+    row: genuine
+    table: T3a
+  - col: accept_combined
+    label:
+      en: Impostor accepted, own corpus (speaker + digits)
+      pl: "Akceptacja podszywania si\u0119, korpus w\u0142asny (m\xF3wca + cyfry)"
+    row: impostor
+    table: T3a
+  - col: cm_on
+    label:
+      en: Replays accepted by the system, deployed CM on
+      pl: "Akceptacja odtworze\u0144 przez system, wdro\u017Cony CM w\u0142\u0105\
+        czony"
+    row: hp_noc0/replay
+    table: T5
+  - col: accepted
+    label:
+      en: 'Live test 2: replay B accepted by the system'
+      pl: "Test na \u017Cywo 2: odtworzenia B zaakceptowane przez system"
+    row: test2/replay_B
+    table: T6
+  - col: accepted
+    label:
+      en: 'Live test 2: genuine user accepted'
+      pl: "Test na \u017Cywo 2: akceptacja prawowitego u\u017Cytkownika"
+    row: test2/genuine
+    table: T6
+  language: pl
+  latency_decimals: 2
+  live:
+  - blocks: null
+    label: test1
+    label_pl: test 1
+    stats: results/live/test1/stats.json
+  - blocks:
+    - genuine
+    - wrong_digits
+    - replay_A
+    - replay_B
+    label: test2
+    label_pl: test 2
+    stats: results/live/test2/stats.json
+  - blocks:
+    - replay_B
+    label: test2 excl33
+    label_pl: test 2 bez 33
+    stats: results/live/test2/excl33/stats.json
+  - blocks:
+    - replay_B
+    label: test2 excl41
+    label_pl: test 2 bez 41
+    stats: results/live/test2/excl41/stats.json
+  pct_decimals: 2
+  replay:
+    quoted_run: results/replay/own_spk01_ctrl_hp_speech_aligned_seed1234
+    runs:
+    - detectors:
+      - gmm
+      - svm
+      label: primary
+      label_pl: podstawowy
+      run: results/replay/own_spk01_primary_seed1234
+    - detectors:
+      - gmm
+      - svm
+      label: highpass
+      label_pl: "g\xF3rnoprzepustowy"
+      run: results/replay/own_spk01_ctrl_highpass_seed1234
+    - detectors:
+      - gmm
+      - svm
+      label: speech_aligned
+      label_pl: "tylko mowa (wyr\xF3wnany wycinek)"
+      run: results/replay/own_spk01_ctrl_speech_aligned_seed1234
+    - detectors:
+      - gmm
+      - svm
+      - shortcut
+      label: hp_speech_aligned
+      label_pl: "g\xF3rnoprzepustowy + tylko mowa"
+      run: results/replay/own_spk01_ctrl_hp_speech_aligned_seed1234
+    - detectors:
+      - gmm
+      - svm
+      label: hp_noc0
+      label_pl: "g\xF3rnoprzepustowy bez c0"
+      run: results/replay/own_spk01_ctrl_hp_noc0_seed1234
+    - detectors:
+      - gmm
+      - svm
+      label: hp_speech_aligned_noc0
+      label_pl: "g\xF3rnoprzepustowy + tylko mowa bez c0"
+      run: results/replay/own_spk01_ctrl_hp_speech_aligned_noc0_seed1234
+    - detectors:
+      - shortcut
+      label: shortcut
+      label_pl: "pe\u0142ne nagrania (kontrola trywialna)"
+      run: results/replay/own_spk01_ctrl_shortcut_seed1234
+    - detectors:
+      - gmm
+      - svm
+      - shortcut
+      label: nonspeech
+      label_pl: "tylko poza mow\u0105"
+      run: results/replay/own_spk01_ctrl_nonspeech_seed1234
+    split: unseen_device
+  score_decimals: 3
+  sd_ddof: 1
+  sv:
+    ecapa_run: results/ecapa/full_seed1234
+    gmm_runs:
+    - results/gmm/gmm_seed1
+    - results/gmm/gmm_seed2
+    - results/gmm/gmm_seed3
+    - results/gmm/gmm_seed4
+    - results/gmm/gmm_seed5
+    report_dir: results/eval/sv_report
+  system:
+    replay_by: distance
+    runs:
+    - label: primary
+      label_pl: podstawowy
+      run: results/system/own_spk01_cm_primary_seed1234
+    - label: hp_speech_aligned
+      label_pl: "g\xF3rnoprzepustowy + tylko mowa"
+      run: results/system/own_spk01_cm_hp_speech_aligned_seed1234
+    - label: hp_noc0
+      label_pl: "g\xF3rnoprzepustowy bez c0"
+      run: results/system/own_spk01_cm_hp_noc0_seed1234
+voxceleb1:
+  audio_extension: .wav
+  manifest_file: voxceleb1_manifest.csv
+  missing_report_file: voxceleb1_o_missing.txt
+  test_speaker_id_range:
+  - 10270
+  - 10309
+  trials_file: voxceleb1_o_trials.csv
+  wav_subdir: ''

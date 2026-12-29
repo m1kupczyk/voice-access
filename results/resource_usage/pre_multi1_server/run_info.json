@@ -1,0 +1,9 @@
+{
+  "experiment": "resource_usage",
+  "run_id": "pre_multi1_server",
+  "seed": 1234,
+  "num_threads": 1,
+  "git_commit": "abbad1340d9eceb434be7a7a8d17fbb3bade1fa3",
+  "git_dirty": false,
+  "git_dirty_files": []
+}
