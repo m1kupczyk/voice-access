@@ -469,7 +469,7 @@ Checklist:
   - [x] Deletion of one person's data (`src/data/delete_person.py`)
   - [x] API documentation off by default (`api.docs_enabled`), `--config` for the API and its tools
   - [x] Scores, digits and decisions identical before and after on the existing recordings (`results/regression/pre_multi1_after/`)
-- [ ] Real database migrated (`encrypt-db`), key copied offline
+- [x] Real database migrated (`encrypt-db`), key copied offline
 - [ ] Analysis script for `docs/ANALYSIS_PLAN.md` (before the freeze: code in `src/` must not change during the series)
 - [ ] Rehearsal, `start_approved: true`, freeze committed (`results/series/multi1/`)
 - [ ] Recordings and live test
