@@ -15,7 +15,7 @@ from src.eval import series_analysis as sa
 from src.eval.series_data import KEPT, _exclusion
 from src.eval.series_report import file_text, privacy_errors
 from src.repro import REPO_ROOT
-from tests.synthetic_series import FIRST_ID, Series, config, full_series
+from tests.synthetic_series import FIRST_ID, Series, config, full_series, shorten
 
 TEXT = {".json", ".yaml", ".md", ".csv", ".docx"}
 
@@ -207,6 +207,20 @@ def test_only_the_author(tmp_path):
     assert m["people"]["n_new"] == 0
     assert {c["verdict"] for c in m["criteria"].values()} == {"not_assessed"}
     assert (out / "report.md").is_file()
+
+
+@pytest.mark.parametrize("n", [1, 8])
+def test_shortened_rehearsal_numbers(tmp_path, n):
+    s = full_series(tmp_path, n, shorten(config(tmp_path)))
+    s.errors["spk01/s2/digits_01.wav"] = "cm"
+    _, m, d = analyse(s)
+    assert m["author_missing"]["clips"] == {} and d["missing_clips"] == []
+    a = m["author"]
+    assert kn(a["frr_offline"]) == (1, 5) and kn(a["bpcer_offline"]) == (1, 5)
+    assert kn(a["apcer_offline/phone/20"]) == (0, 5) and kn(a["apcer_offline/phone"]) == (0, 10)
+    if n == 8:
+        assert kn(m["main"]["far_offline"]) == (0, 7 * 7 * 5)
+        assert kn(m["extra_condition"]["apcer_offline/phone/20"]["other_mic"]) == (0, 7 * 2)
 
 
 def test_missing_clips_and_a_missing_device(tmp_path):

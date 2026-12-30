@@ -97,7 +97,8 @@ Nie nagrywaj nikogo, dopóki wszystkie punkty nie są spełnione. Programy odmaw
 3. Próba generalna na `spk01` na kopii configu, np. `data/rehearsal/rehearsal.yaml`: inne `paths.results_dir`
    i `paths.manifests_dir`, `root`, `freeze_dir` (wszystko w `data/`), `api.db_path`, `api.template_encryption.key_file` (**osobny klucz**, np.
    `~/.config/voice-access/rehearsal.key`), `resource_usage.session_log` oraz `start_approved: true`.
-   Żeby zmieścić obie sesje w jednym podejściu: `min_session_gap_hours: 0`.
+   Żeby zmieścić obie sesje w jednym podejściu: `min_session_gap_hours: 0`, sesja 1 `main` 5 ciągów, sesja 2
+   `main` 5 i `other_mic` 2, `replay_source_strings: 5` (tylko w próbie; serii to nie zmienia).
    Wszystkie programy, także API, przyjmują `--config data/rehearsal/rehearsal.yaml`. API odrzuca config z tą samą
    bazą lub tym samym kluczem co `config.yaml`. Po próbie skasuj jej bazę, klucz i dane.
 4. W `config.yaml` ustalone przed zamrożeniem: grupy (`live.groups`), etykiety mikrofonu i pokoju,

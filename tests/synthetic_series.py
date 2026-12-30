@@ -109,16 +109,18 @@ class Series:
         """Both sessions and all planned replays of one person."""
         s2 = START + (timedelta(days=1) if spk in DIFFERENT_DAY else timedelta(hours=4))
         self._clip(spk, 1, "free", f"{spk}/s1/free_01.wav", "main", START)
-        for n in range(1, 11):
+        counts = self.s["digit_strings"]
+        for n in range(1, counts[1]["main"] + 1):
             self._clip(spk, 1, "digits", f"{spk}/s1/digits_{n:02d}.wav", "main", START)
-        for cond, count in (("main", 30), *((("other_mic", 10),) if other_mic else ())):
+        for cond in ("main", *(("other_mic",) if other_mic else ())):
+            count = counts[2][cond]
             tag = "" if cond == "main" else f"_{cond}"
             for n in range(1, count + 1):
                 self._clip(spk, 2, "digits", f"{spk}/s2/digits{tag}_{n:02d}.wav", cond, s2)
             plan = self.s["replay_plan"][cond]
             for d in plan["devices"]:
                 for cm in plan["distances_cm"]:
-                    for n in range(1, 11):
+                    for n in range(1, min(self.s["replay_source_strings"], count) + 1):
                         self._clip(spk, 2, "replay", f"{spk}/s2/replay{tag}_{d}_{cm}_{n:02d}.wav",
                                    cond, s2, d, str(cm), f"{spk}/s2/digits{tag}_{n:02d}.wav")
 
@@ -185,10 +187,18 @@ class Series:
                 w.writerows(rows)
 
 
-def full_series(tmp: Path, people: int = 8) -> Series:
+def shorten(cfg: dict[str, Any]) -> dict[str, Any]:
+    """The numbers of strings of the rehearsal config."""
+    cfg["own_corpus"]["active_series"] |= {
+        "digit_strings": {1: {"main": 5}, 2: {"main": 5, "other_mic": 2}},
+        "replay_source_strings": 5}
+    return cfg
+
+
+def full_series(tmp: Path, people: int = 8, cfg: dict[str, Any] | None = None) -> Series:
     """`people` speakers with every planned clip and attempt, no errors; not written yet."""
     names = [f"spk{i:02d}" for i in range(1, people + 1)]
-    s = Series(config(tmp), names)
+    s = Series(cfg or config(tmp), names)
     for p in names:
         s.record(p)
         s.enroll(p)

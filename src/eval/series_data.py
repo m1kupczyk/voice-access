@@ -194,8 +194,9 @@ def missing_clips(cfg: dict[str, Any], index: pd.DataFrame, extra: str) -> pd.Da
                                    for x in s["free_speech_sessions"]]
     plan += [(sess, "digits", c, "", "", n) for sess, by in s["digit_strings"].items()
              for c, n in by.items() if c in (MAIN_CONDITION, extra)]
-    plan += [(test, REPLAY_KIND, c, d, str(cm), n_src) for c, p in s["replay_plan"].items()
-             if c in (MAIN_CONDITION, extra) for d in p["devices"] for cm in p["distances_cm"]]
+    strings = s["digit_strings"][test]           # a condition with fewer strings has fewer replays
+    plan += [(test, REPLAY_KIND, c, d, str(cm), min(n_src, int(strings.get(c, 0))))
+             for c, p in s["replay_plan"].items() if c in (MAIN_CONDITION, extra) for d in p["devices"] for cm in p["distances_cm"]]
     rows = []
     for spk, g in index.groupby("speaker_id"):
         for sess, kind, cond, dev, cm, n in plan:
