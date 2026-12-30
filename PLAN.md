@@ -475,7 +475,9 @@ Checklist:
 - [x] Analysis script for `docs/ANALYSIS_PLAN.md` (before the freeze: code in `src/` must not change during the series): `src/eval/series_analysis.py`, requirements table `src/eval/requirements_table.py`; tested on made-up data only (`tests/synthetic_series.py`)
 - [x] Coverage of the bounds simulated, a simulation and not a research result (`results/series_design/multi1_coverage_simulation/`); a stricter FAR rule simulated and not adopted (`results/series_design/multi1_far_rule_comparison/`)
 - [x] Command for the optional retraining written, not run (`src/eval/retrain_cm.py`)
-- [ ] Rehearsal, `start_approved: true`, freeze committed (`results/series/multi1/`)
+- [x] First rehearsal (`spk01`, data outside the repo); fixes before the freeze: microphone opened before the cue and edge warning (`src/data/mic.py`), microphone test (`src/data/mic_test.py`), live log shows each attempt before asking, black and white threshold figure, Word layout (`docs/ANALYSIS_PLAN.md`, section 13)
+- [ ] Second, short rehearsal of the fixes and of the parts left out of the first one
+- [ ] `start_approved: true`, freeze committed (`results/series/multi1/`)
 - [ ] Recordings and live test
 - [ ] Analysis with the frozen system; criteria verdicts
 - [ ] Optional: retrained CM, speaker-disjoint

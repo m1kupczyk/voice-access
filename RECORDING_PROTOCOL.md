@@ -85,8 +85,8 @@ Zakres prób B (id lub czas) oraz nazwę i wersję przeglądarki dopisz w `PLAN.
 
 Kryteria są w [`docs/REQUIREMENTS.md`](docs/REQUIREMENTS.md), analiza w
 [`docs/ANALYSIS_PLAN.md`](docs/ANALYSIS_PLAN.md). Oba dokumenty powstały przed nagraniami.
-Czasy sesji są szacunkiem: z pomiaru pochodzi tylko ok. 15 s na jeden ciąg lub jedno odtworzenie
-(znaczniki czasu plików pierwszego korpusu), resztę założono.
+Czasy sesji są szacunkiem ze znaczników czasu próby generalnej, zrobionej przez jedną, wprawioną osobę.
+Nowym osobom zajmie to dłużej, dlatego harmonogram ma zapas.
 
 ### Warunki startu
 Nie nagrywaj nikogo, dopóki wszystkie punkty nie są spełnione. Programy odmawiają pracy bez zamrożenia.
@@ -97,6 +97,7 @@ Nie nagrywaj nikogo, dopóki wszystkie punkty nie są spełnione. Programy odmaw
 3. Próba generalna na `spk01` na kopii configu, np. `data/rehearsal/rehearsal.yaml`: inne `paths.results_dir`
    i `paths.manifests_dir`, `root`, `freeze_dir` (wszystko w `data/`), `api.db_path`, `api.template_encryption.key_file` (**osobny klucz**, np.
    `~/.config/voice-access/rehearsal.key`), `resource_usage.session_log` oraz `start_approved: true`.
+   Config próby rób z aktualnego `config.yaml`; po zmianie kodu lub ustawień potrzebna jest nowa kopia i nowy katalog.
    Żeby zmieścić obie sesje w jednym podejściu: `min_session_gap_hours: 0`, sesja 1 `main` 5 ciągów, sesja 2
    `main` 5 i `other_mic` 2, `replay_source_strings: 5` (tylko w próbie; serii to nie zmienia).
    Wszystkie programy, także API, przyjmują `--config data/rehearsal/rehearsal.yaml`. API odrzuca config z tą samą
@@ -124,13 +125,13 @@ jest nieunikniona, przerwij serię i opisz to; danych sprzed zmiany i po niej ni
 
 ### Materiał na osobę
 
-| Część | Materiał | Czas |
+| Część | Materiał | Szacunek (w harmonogramie) |
 |---|---|---|
-| Sesja 1 | swobodna mowa 60 s, 10 ciągów cyfr, rejestracja konta w przeglądarce (ok. 60 s mowy) | ok. 25 min |
-| Sesja 2, warunek `main` | 30 ciągów cyfr | ok. 10 min z instrukcją |
-| Sesja 2, test na żywo | 49 prób | ok. 40 min |
-| Sesja 2, warunek dodatkowy | 10 ciągów: inny mikrofon **albo** inny pokój | ok. 10 min |
-| Odtworzenia, bez uczestnika | 10 ciągów x 3 urządzenia x 2 odległości = 60, do tego 10 z warunku dodatkowego | ok. 40 min |
+| Sesja 1 | swobodna mowa 60 s, 10 ciągów cyfr, rejestracja konta w przeglądarce (ok. 60 s mowy) | 15-20 min (25) |
+| Sesja 2, warunek `main` | 30 ciągów cyfr | ok. 10 min z instrukcją (10) |
+| Sesja 2, test na żywo | 49 prób | ok. 30 min (40) |
+| Sesja 2, warunek dodatkowy | 10 ciągów: inny mikrofon **albo** inny pokój | 5-10 min (10) |
+| Odtworzenia, bez uczestnika | 10 ciągów x 3 urządzenia x 2 odległości = 60, do tego 10 z warunku dodatkowego | ok. 35 min (40) |
 
 - Ciągi to 4 różne cyfry z tego samego generatora co wyzwania w API (`challenge.*`).
 - Rejestracja zawsze z sesji 1, test zawsze z sesji 2.
@@ -138,6 +139,11 @@ jest nieunikniona, przerwij serię i opisz to; danych sprzed zmiany i po niej ni
   wstaje, wychodzi z pokoju i zajmuje miejsce od nowa. Indeks zapisuje datę i godzinę każdego klipu
   (`recorded_at`); `python -m src.data.own --series multi1` liczy przerwę i typ dnia
   (`same_day` / `different_day`).
+- **Mów ok. pół sekundy po „SPEAK”**, nie równo z nim. „SPEAK” pojawia się dopiero wtedy, gdy mikrofon już
+  nagrywa, a dźwięk z odliczania nie trafia do klipu. Tak samo przy odtworzeniach: play dopiero po „PLAY NOW”.
+- Ostrzeżenie `the START may be cut off` lub `the END may be cut off` mówi tylko, że na brzegu klipu jest
+  głośno. Decyduje operator: **ucięty klip powtórz przez `r`, zanim go przyjmiesz**. O powtórzeniu nigdy nie decyduje
+  wynik rozpoznania mówcy, cyfr ani detektora.
 - `r` powtarza nagranie od razu, a odrzucony klip nie jest zapisywany. Klipu przyjętego nie nagrywa
   się ponownie i nie usuwa. Pomyłka uczestnika w cyfrach: `r` tylko przed przyjęciem klipu.
 
@@ -158,10 +164,16 @@ python -m src.eval.resource_usage snapshot --label spk02_s2
    Program ostrzega, gdy komputer pracuje na baterii. Duży swap po zamknięciu programów: uruchom komputer
    ponownie **przed** sesją, nigdy w jej trakcie.
 
+4. Przed pierwszą sesją dnia i po każdej zmianie mikrofonu: test mikrofonu. Niczego nie zapisuje. W każdej z 5 rund
+   powiedz krótkie słowo zaraz po „SPEAK”; wszystkie mają być `whole`:
+```
+python -m src.data.mic_test
+```
+
 ### Warunek dodatkowy
 - Zmienia się **jeden czynnik**: `other_mic` (inny mikrofon, ten sam pokój) albo `other_room` (inny
   pokój, ten sam mikrofon). Program odrzuca kombinację dwóch zmian.
-- **Wybrany warunek: `other_mic`** dla wszystkich (decyzja przed zamrożeniem). Rozdzielenie osób na dwa
+- **Wybrany warunek: `other_mic`** dla wszystkich, mikrofon USB, etykieta `ext_mic` (decyzja przed zamrożeniem). Rozdzielenie osób na dwa
   warunki dałoby za mało osób w każdym.
 - Odtworzenia: 10 ciągów z telefonu z 20 cm, nagrane tym samym mikrofonem i w tym samym pokoju co ich
   źródła. Obowiązkowo dla `spk02`, `spk03` i `spk04`, u pozostałych także, jeśli nagrali ten warunek.
@@ -201,9 +213,11 @@ kończą przed pierwszą sesją 2. Przy 3 osobach są tylko 2 inne konta, więc 
 nie robi, a WN-02 pozostaje bez oceny. Gdy ktoś zrezygnuje w trakcie, planu ataków się nie zmienia;
 podaje się faktyczne liczby prób.
 
-**Dziennik prób.** `src.eval.live_log` działa w drugim oknie terminala. Po każdej próbie, przed następną:
+**Dziennik prób.** `src.eval.live_log` działa w drugim oknie terminala. Uruchom go **przed pierwszą próbą bloku**.
+Każdą nową próbę sam pokazuje: numer, godzinę, scenariusz i konto, nigdy wynik. Wtedy, przed następną próbą:
 Enter (ważna) albo powód z listy. Dziennik zapisuje, kto mówił, blok, urządzenie, ważność i godzinę.
-Wpis zrobiony po kolejnej próbie dostaje znacznik `late` i takie wykluczenie nie jest uznawane.
+Wpis zrobiony po kolejnej próbie dostaje znacznik `late` i takie wykluczenie nie jest uznawane. Gdy pojawi się
+`ATTEMPTS NOT LOGGED`, przerwij próby i uzupełnij wpisy.
 
 **Próba nieważna** tylko z powodu z zamkniętej listy, bez względu na wynik na ekranie:
 
@@ -217,9 +231,11 @@ Wpis zrobiony po kolejnej próbie dostaje znacznik `late` i takie wykluczenie ni
 
 - Odrzucenie prawowitego uczestnika, przejęzyczenie, ciche mówienie i niski wynik **nie** są powodem.
 - Przy zupełnej ciszy (np. wyciszony mikrofon) panel pokazuje „W nagraniu nie słychać głosu”. Serwer nie zapisuje
-  takiej próby i nie liczy jej do limitu, ale zużywa cyfry. Wpisz w dzienniku `no_audio` (wpis będzie bez numeru
-  próby), sprawdź mikrofon i pobierz nowe cyfry. Gdy mikrofon nagrał sam szum, próba jest zapisana z numerem;
+  takiej próby i nie liczy jej do limitu, ale zużywa cyfry. Wpisz `no_audio`, gdy dziennik czeka na próbę (wpis bez
+  numeru), sprawdź mikrofon i pobierz nowe cyfry. Gdy mikrofon nagrał sam szum, próba jest zapisana z numerem;
   też wpisz `no_audio`.
+- `expired` przy próbie z numerem ustala baza; ręczny wpis przy ocenionej próbie program odrzuca. Gdy cyfry wygasły,
+  a nic nie wysłano, próby nie ma w bazie: wpisz `expired`, gdy dziennik czeka na próbę (wpis bez numeru).
 - Próbę nieważną powtarza się od razu w tym samym bloku, aż do planowanej liczby prób ważnych.
 - Wyniki podaje się z wykluczeniami i bez nich.
 

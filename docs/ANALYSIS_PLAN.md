@@ -238,3 +238,16 @@ analizy. Kryteria i progi bez zmian.
 | 5, 11 | Reguła sumująca korelację po osobie i koncie (WN-01, WN-02) sprawdzona symulacją i odrzucona | zmniejsza błędne oceny WN-01 z 27,1% tylko do 26,2%; za wyraźną poprawę uznano z góry spadek co najmniej o połowę |
 | 9, 10 | Pojedyncze wolne i pierwsze próby tylko lokalnie | sprzeczność: 9 kazał je wyliczyć, a 10 zabraniał podawać pojedyncze próby |
 | 10 | Najmniejsza grupa 3 osób, sprawdzana łącznie; publiczne tabele i wykresy | wynik jednej osoby dałoby się policzyć przez odjęcie dwóch zestawień |
+
+## 13. Zmiany narzędzi z 2026-12-30, po próbie generalnej
+Zapisane **przed nagraniem którejkolwiek nowej osoby i przed zamrożeniem**. Próba generalna obejmowała tylko
+`spk01`, a jej dane nie wchodzą do serii. Zmieniły się programy do nagrywania, dziennik i wygląd raportu.
+**Kryteria, progi, modele, miary i zasady wykluczania są bez zmian.**
+
+| Co | Zmiana | Powód |
+|---|---|---|
+| Nagrywanie klipów i odtworzeń | mikrofon otwiera się przed odliczaniem, a sygnał do mówienia lub odtwarzania pojawia się dopiero po odebraniu próbek; dźwięk sprzed sygnału jest odrzucany; długość i format klipu bez zmian | sygnał pojawiał się przed startem mikrofonu i początek pierwszego klipu mógł zostać ucięty |
+| Ostrzeżenie o brzegu klipu | program zgłasza głośny dźwięk w pierwszych lub ostatnich 0,2 s, zanim operator przyjmie klip; niczego nie odrzuca | ucięty klip da się powtórzyć tylko przed przyjęciem. Ostrzeżenie zależy wyłącznie od głośności, nigdy od wyniku mówcy, cyfr ani detektora |
+| Dziennik prób na żywo | pokazuje numer, godzinę, scenariusz i konto próby, bez wyniku; ostrzega o zaległych wpisach; `expired` przy próbie z numerem pochodzi tylko z bazy | powód dało się przypisać niewłaściwej próbie. Zasady z punktu 8 są te same |
+| Wykres progów i tabele Word | czerń i biel, podpisane linie, próg z configu; poprawione szerokości kolumn i przypisy | czytelność w druku; liczby są te same |
+| Kontrola danych osób w plikach publicznych | wykresy sprawdza się po rozpakowaniu ich tekstu i metadanych, a nie po skompresowanych bajtach | przypadkowe bajty mogły wyglądać jak identyfikator osoby i usunąć poprawne pliki |
