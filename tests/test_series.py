@@ -5,7 +5,9 @@ from __future__ import annotations
 import copy
 import csv
 import json
+import re
 from collections import Counter
+from collections.abc import Iterator
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -218,51 +220,125 @@ def attempt(db: Database, user: int, scenario: str, score: float | None = 0.5,
                           reject_reason=reason, source="operator")
 
 
-def test_live_log(ready: dict[str, Any], tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
-                  cipher: TemplateCipher) -> None:
+class Operator:
+    """Script of a live block: attempts reaching the database and lines typed by the operator.
+
+    A list is attempts to add, a string is a typed line, a tuple (attempts, line) is both at once.
+    """
+
+    def __init__(self, db: Database, ids: dict[str, int], steps: list[Any]) -> None:
+        self.db, self.ids, self.steps, self.prompts = db, ids, list(steps), []
+
+    def add(self, new: list[tuple[Any, ...]]) -> None:
+        for name, *rest in new:
+            attempt(self.db, self.ids[name], *rest)
+
+    def read_line(self, seconds: float) -> str | None:       # nothing waits
+        step = self.steps.pop(0)
+        if isinstance(step, str):
+            return step
+        self.add(step[0] if isinstance(step, tuple) else step)
+        return step[1] if isinstance(step, tuple) else None
+
+    def input(self, prompt: str = "") -> str:                # an attempt is shown
+        self.prompts.append(prompt)
+        while isinstance(self.steps[0], list):
+            self.add(self.steps.pop(0))
+        return self.steps.pop(0)
+
+
+@pytest.fixture
+def live_block(ready: dict[str, Any], tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+               cipher: TemplateCipher) -> Iterator[Any]:
+    """Run one live_log block with a script; returns the log rows and the operator."""
     path = tmp_path / "api.db"
     db = Database(path, cipher)
     ids = {n: db.create_user(n, 0.0) for n in ("spk01", "spk02", "spk03", "spk04")}
     attempt(db, ids["spk02"], "genuine")                   # before the block: ignored
+    out = Path(ready["own_corpus"]["series"][SERIES]["root"]) / "live_log.csv"
     args = ["--series", SERIES, "--speaker", "spk02", "--db", str(path), "--block"]
+
+    def run(steps: list[Any], *block: str) -> tuple[list[dict[str, str]], Operator]:
+        op = Operator(db, ids, steps)
+        monkeypatch.setattr(live_log, "read_line", op.read_line)
+        monkeypatch.setattr("builtins.input", op.input)
+        assert live_log.main([*args, *block]) == 0 and op.steps == []
+        with open(out, encoding="utf-8") as f:
+            return list(csv.DictReader(f)), op
+
+    run.db, run.ids, run.args = db, ids, args
+    yield run
+    db.close()
+
+
+def test_live_log(live_block: Any) -> None:
+    db, ids, args = live_block.db, live_block.ids, live_block.args
     assert live_log.main([*args, "impostor"]) == 2         # accounts not enrolled yet
     for i in ids.values():
         db.add_embedding(i, "m", np.ones(3, np.float32), 0.0)
     assert live_log.main([*args, "replay_old"]) == 2       # playback device missing
     assert live_log.main([*args, "genuine", "--playback", "phone", "--distance", "20"]) == 2
-
-    steps: list[tuple[list[tuple[Any, ...]], str]] = [
-        ([], ""),                                                        # nothing to log
-        ([], "technical"),                                               # upload failed, no attempt
-        ([("spk03", "impostor", None, "expired")], ""),                  # expired -> invalid
-        ([("spk03", "impostor")], ""),                                   # valid, still first scored
-        ([("spk02", "impostor")], ""),                                   # own account -> wrong_setup
-        ([("spk04", "impostor"), ("spk01", "impostor")], "no_audio"),    # noted late
-        ([], "typo"), ([], "q"), ([], ""), ([], "q"),                    # q refused while one waits
-    ]
-    it = iter(steps)
-
-    def fake_input(prompt: str = "") -> str:
-        new, ans = next(it)
-        for n, *rest in new:
-            attempt(db, ids[n], *rest)
-        return ans
-
-    monkeypatch.setattr("builtins.input", fake_input)
-    assert live_log.main([*args, "impostor", "--first-after-start"]) == 0
-    assert next(it, None) is None
-    out = Path(ready["own_corpus"]["series"][SERIES]["root"]) / "live_log.csv"
-    with open(out, encoding="utf-8") as f:
-        rows = list(csv.DictReader(f))
+    rows, _ = live_block([
+        "", "technical",                                   # nothing to log; upload failed
+        [("spk03", "impostor", None, "expired")], "",      # expired -> invalid
+        [("spk03", "impostor")], "",                       # valid, still the first scored one
+        [("spk02", "impostor")], "",                       # own account -> wrong_setup
+        [("spk03", "impostor", None)], "",                 # refused before scoring, not expired
+        [("spk04", "impostor"), ("spk01", "impostor")], "no_audio",      # noted late
+        "typo", "q", "", "q",                              # q refused while one waits
+    ], "impostor", "--first-after-start")
     assert [(r["claimed"], r["valid"], r["reason"], r["late"], r["first_after_start"])
             for r in rows] == [
         ("", "0", "technical", "0", "0"), ("spk03", "0", "expired", "0", "1"),
         ("spk03", "1", "", "0", "1"), ("spk02", "0", "wrong_setup", "0", "0"),
+        ("spk03", "0", "technical", "0", "0"),
         ("spk04", "0", "no_audio", "1", "0"), ("spk01", "1", "", "0", "0")]
-    db.close()
 
 
-# --------------------------------------------------------------------------- criteria
+def test_expired_with_a_number_comes_from_the_database(live_block: Any,
+                                                       capsys: pytest.CaptureFixture[str]) -> None:
+    rows, op = live_block([
+        [("spk02", "genuine")], "expired", "",             # scored: refused, then valid
+        [("spk02", "genuine", None, "expired")], "no_audio",             # really expired
+        "q"], "genuine")
+    assert [(r["valid"], r["reason"]) for r in rows] == [("1", ""), ("0", "expired")]
+    assert "refused: #2 did not expire" in capsys.readouterr().out
+    assert len(op.prompts) == 3
+
+
+def test_expired_and_silence_without_a_number(live_block: Any) -> None:
+    rows, _ = live_block(["expired", "no_audio", [("spk02", "genuine")], "", "q"], "genuine")
+    assert [(r["attempt_id"], r["attempt_at"] == "", r["valid"], r["reason"], r["late"])
+            for r in rows] == [("", True, "0", "expired", "0"), ("", True, "0", "no_audio", "0"),
+                               ("2", False, "1", "", "0")]
+
+
+def test_answer_is_never_used_for_an_attempt_not_shown(live_block: Any,
+                                                       capsys: pytest.CaptureFixture[str]) -> None:
+    rows, op = live_block([([("spk02", "genuine")], "no_audio"), "", "q"], "genuine")
+    assert [(r["attempt_id"], r["valid"]) for r in rows] == [("2", "1")]
+    assert "'no_audio' not used" in capsys.readouterr().out and "#2, " in op.prompts[0]
+
+
+def test_backlog_is_announced_and_late(live_block: Any, capsys: pytest.CaptureFixture[str]) -> None:
+    rows, op = live_block([
+        [("spk02", "genuine")], [("spk02", "genuine"), ("spk02", "genuine")], "no_audio",
+        "", "interruption", "q"], "genuine")               # two arrive while the first is shown
+    assert [(r["attempt_id"], r["reason"], r["late"]) for r in rows] == [
+        ("2", "no_audio", "1"), ("3", "", "1"), ("4", "interruption", "0")]
+    out = capsys.readouterr().out
+    assert "2 ATTEMPTS NOT LOGGED: #3, #4" in out and "#2 INVALID: no_audio (late)" in out
+    assert [p.split(",")[0].strip() for p in op.prompts] == ["#2", "#3", "#4"]
+
+
+def test_log_shows_no_result(live_block: Any, capsys: pytest.CaptureFixture[str]) -> None:
+    _, op = live_block([[("spk02", "genuine", 0.4321, "speaker")], "", "q"], "genuine")
+    shown = capsys.readouterr().out + op.prompts[0]
+    assert "scenario genuine, account spk02" in op.prompts[0]
+    assert re.search(r"#2, \d\d:\d\d:\d\d, ", op.prompts[0])
+    assert not re.search(r"0[.,]43|speaker|accept|reject", shown)
+
+
 def test_upper_bound() -> None:
     assert criteria.upper_bound(0, 59, 1, 0.1, 0.95) == pytest.approx(1 - 0.05 ** (1 / 59))
     assert criteria.upper_bound(3, 100, 10, 0.0, 0.95) == pytest.approx(0.0757, abs=1e-3)

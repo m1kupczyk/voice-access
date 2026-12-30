@@ -107,6 +107,7 @@ own_corpus:
         groups: [[spk01, spk02, spk03, spk04], [spk05, spk06, spk07, spk08]]   # impostor attempts stay inside a group
         impostor_accounts: 3     # each speaker attacks the next n accounts of the group (cyclic); all must be enrolled first
         impostor_per_account: 3
+        poll_seconds: 0.5        # how often live_log looks for a new attempt while it waits
       frozen:                    # checked by src.data.freeze: the system under test must be the one in docs/ANALYSIS_PLAN.md
         speaker_threshold: 0.46715521812438965
         cm_threshold: 1.9910572112891252

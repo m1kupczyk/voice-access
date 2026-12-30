@@ -1,8 +1,12 @@
 """Operator log of live attempts of a series: who spoke, attack block, validity.
 
 The API stores the claimed account only, so the person speaking and the validity of an attempt are
-noted here right after it. Start one log per speaker and block, then press Enter after each valid
-attempt or type a reason from the closed list (own_corpus.series.<id>.live.invalid_reasons).
+noted here right after it. Start one log per speaker and block. Every new attempt is shown with its
+number, time and scenario, never with its result; then press Enter if it was valid or type a reason
+from the closed list (own_corpus.series.<id>.live.invalid_reasons).
+
+`expired` of a numbered attempt comes from the database only. Digits that ran out before anything was
+sent, and silent recordings, leave no attempt: type `expired` or `no_audio` while nothing waits.
 
     python -m src.eval.live_log --series multi1 --speaker spk02 --block genuine --first-after-start
     python -m src.eval.live_log --series multi1 --speaker spk02 --block replay_challenge \
@@ -16,7 +20,9 @@ from __future__ import annotations
 
 import argparse
 import csv
+import select
 import sqlite3
+import sys
 from contextlib import closing
 from datetime import datetime
 from pathlib import Path
@@ -28,6 +34,7 @@ from src.data.own import series_config
 COLUMNS = ("attempt_id", "speaker", "claimed", "block", "playback", "distance", "valid", "reason",
            "late", "first_after_start", "attempt_at", "logged_at")
 EXPIRED = "expired"
+TECHNICAL = "technical"      # refused before scoring for another reason, e.g. digits already used
 
 
 def impostor_targets(live: dict[str, Any], speaker: str) -> list[str]:
@@ -94,54 +101,104 @@ def append(path: Path, row: dict[str, Any]) -> None:
         w.writerow(row)
 
 
+def read_line(seconds: float) -> str | None:
+    """One line typed by the operator, None if nothing was typed for `seconds`."""
+    if not select.select([sys.stdin], [], [], seconds)[0]:
+        return None
+    line = sys.stdin.readline()
+    if not line:
+        raise EOFError
+    return line.strip()
+
+
+def describe(a: dict[str, Any]) -> str:
+    """Number, time, scenario and account of an attempt; never a score, a decision or a reason."""
+    at = datetime.fromtimestamp(a["created_at"]).astimezone()
+    return f"#{a['id']}, {at:%H:%M:%S}, scenario {a['scenario']}, account {a['claimed']}"
+
+
+def reason_of(a: dict[str, Any], ans: str, speaker: str, block: str, live: dict[str, Any]) -> str:
+    """Reason to store for an attempt: facts of the database first, then the operator's word."""
+    if a["reject_reason"] == EXPIRED:
+        return EXPIRED
+    if a["score"] is None:
+        return ans or TECHNICAL
+    if err := setup_error(a, speaker, block, live):
+        print(f"  #{a['id']}: {err} -> wrong_setup")
+        return "wrong_setup"
+    return ans
+
+
 def run_block(db_path: str | Path, out: Path, live: dict[str, Any], speaker: str, block: str,
               playback: str, distance: str, first_after_start: bool) -> int:
     """Interactive loop over the new attempts of one block; returns the number of valid ones."""
     reasons = live["invalid_reasons"]
     seen, n_valid, first = last_id(db_path), 0, first_after_start
-    print(f"After each attempt: [Enter] valid, or {' | '.join(reasons)}; q = end of block.")
-    while True:
-        ans = input(f"{speaker}/{block} ({n_valid} valid): ").strip()
-        new = attempts_after(db_path, seen)
-        if ans == "q":
-            if not new:
-                return n_valid
-            print(f"  not logged yet: {[a['id'] for a in new]}; log them before ending")
-            continue
+    base = {"speaker": speaker, "block": block, "playback": playback, "distance": distance}
+
+    def now() -> str:
+        return datetime.now().astimezone().isoformat(timespec="seconds")
+
+    def known(ans: str) -> bool:
         if ans and ans not in reasons:
-            print(f"  unknown reason '{ans}'")
-            continue
-        if not new:
-            if not ans:
-                print("  no new attempt in the database")
+            print(f"  unknown reason '{ans}'; use {' | '.join(reasons)}")
+            return False
+        return True
+
+    print("Each new attempt is shown here. Then: [Enter] valid, or a reason: "
+          f"{' | '.join(reasons)}.")
+    print("Nothing was sent, or the panel heard no voice: type expired or no_audio while waiting. "
+          "q = end of block.")
+    while True:
+        # nothing waits: watch the database and the keyboard
+        print(f"{speaker}/{block} ({n_valid} valid), waiting for an attempt...", flush=True)
+        while not (new := attempts_after(db_path, seen)):
+            ans = read_line(live["poll_seconds"])
+            if ans is None:
                 continue
-            # failed before the API logged an attempt (e.g. an undecodable or silent upload)
-            now = datetime.now().astimezone().isoformat(timespec="seconds")
-            append(out, dict.fromkeys(COLUMNS, "") | {
-                "speaker": speaker, "block": block, "playback": playback, "distance": distance,
-                "valid": 0, "reason": ans, "late": 0, "first_after_start": 0, "logged_at": now})
-            print(f"  noted without an attempt id: {ans}")
-            continue
-        if len(new) > 1:
-            print(f"  {len(new)} attempts waiting; this answer is for #{new[0]['id']}")
+            if attempts_after(db_path, seen):
+                print(f"  '{ans}' not used: a new attempt has just arrived, see below")
+            elif ans == "q":
+                return n_valid
+            elif not ans:
+                print("  no new attempt in the database")
+            elif known(ans):
+                append(out, dict.fromkeys(COLUMNS, "") | base | {
+                    "valid": 0, "reason": ans, "late": 0, "first_after_start": 0,
+                    "logged_at": now()})
+                print(f"  noted without an attempt number: {ans}")
+
+        # the oldest attempt waits for an answer
         a = new[0]
-        reason = ans
-        if a["reject_reason"] == EXPIRED or a["score"] is None:
-            reason = reason or EXPIRED
-        elif err := setup_error(a, speaker, block, live):
-            print(f"  #{a['id']}: {err} -> wrong_setup")
-            reason = "wrong_setup"
-        append(out, {
-            "attempt_id": a["id"], "speaker": speaker, "claimed": a["claimed"], "block": block,
-            "playback": playback, "distance": distance, "valid": int(not reason),
-            "reason": reason, "late": int(len(new) > 1), "first_after_start": int(first),
+        if len(new) > 1:
+            waiting = ", ".join(f"#{x['id']}" for x in new)
+            print(f"  !!! {len(new)} ATTEMPTS NOT LOGGED: {waiting}. "
+                  "Make no new attempt until they are logged.\n"
+                  "  !!! All but the last count as late: their reasons will not exclude them.")
+        ans = input(f"  {describe(a)}: ").strip()
+        if ans == "q":
+            print(f"  not logged yet: {[x['id'] for x in attempts_after(db_path, seen)]}; "
+                  "log them before ending")
+            continue
+        if not known(ans):
+            continue
+        if ans == EXPIRED and a["reject_reason"] != EXPIRED:
+            print(f"  refused: #{a['id']} did not expire according to the database. Digits that ran "
+                  "out before sending have no number: log this attempt first, then type expired.")
+            continue
+        reason = reason_of(a, ans, speaker, block, live)
+        late = len(attempts_after(db_path, seen)) > 1
+        append(out, base | {
+            "attempt_id": a["id"], "claimed": a["claimed"], "valid": int(not reason),
+            "reason": reason, "late": int(late), "first_after_start": int(first),
             "attempt_at": datetime.fromtimestamp(a["created_at"]).astimezone().isoformat(
                 timespec="seconds"),
-            "logged_at": datetime.now().astimezone().isoformat(timespec="seconds")})
+            "logged_at": now()})
         # an unscored attempt runs no model, so the next one is still the first after the start
         first = first and a["score"] is None
         seen, n_valid = a["id"], n_valid + int(not reason)
-        print(f"  #{a['id']} {'valid' if not reason else 'INVALID: ' + reason}")
+        print(f"  #{a['id']} {'valid' if not reason else 'INVALID: ' + reason}"
+              f"{' (late)' if late else ''}")
 
 
 def main(argv: list[str] | None = None) -> int:
