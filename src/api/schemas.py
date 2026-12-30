@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from pydantic import BaseModel, SecretStr
+from pydantic import BaseModel, ConfigDict, Field, SecretStr
 
 
 class EnrollResponse(BaseModel):
@@ -12,6 +12,7 @@ class EnrollResponse(BaseModel):
     n_embeddings: int
     audio_seconds: float
     speech_seconds: float   # VAD speech in the upload (checked against api.min_enroll_speech_seconds)
+    quality_warnings: list[str]   # src.verification.enroll_quality reasons that did not reject it
 
 
 class ChallengeResponse(BaseModel):
@@ -55,6 +56,18 @@ class VerifyResponse(BaseModel):
     speaker: SpeakerResult
     replay: ReplayResult
     attempt_id: int
+
+
+class TimingRequest(BaseModel):
+    """Times measured by the browser (statistics only), all from one monotonic clock."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    nonce: str = Field(max_length=128)
+    recording_s: float = Field(ge=0, allow_inf_nan=False)
+    request_s: float = Field(ge=0, allow_inf_nan=False)            # verify request sent -> answered
+    stop_to_decision_s: float = Field(ge=0, allow_inf_nan=False)   # recording ended -> result shown
+    click_to_decision_s: float = Field(ge=0, allow_inf_nan=False)  # "record" clicked -> result shown
 
 
 class DeleteResponse(BaseModel):

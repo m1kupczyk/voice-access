@@ -20,14 +20,16 @@ import soundfile as sf
 from fastapi.testclient import TestClient
 
 from src.api.auth import create_admin
-from src.api.db import Database
+from src.api.db import Database, open_database
 from src.api.main import create_app
 from src.api.service import (
     ApiError,
     VoiceAccessService,
     decode_audio,
     load_replay_detector,
+    warm_up_signal,
 )
+from src.api.template_crypto import create_key, key_path, load_key
 from src.challenge.asr import WhisperASR
 from src.config import load_config
 
@@ -109,10 +111,14 @@ def cfg(tmp_path: Path) -> dict[str, Any]:
     metrics = tmp_path / "metrics.json"
     metrics.write_text(json.dumps({"threshold_transfer": {"threshold": THRESHOLD}}))
     c["api"].update(db_path=str(tmp_path / "api.db"), threshold_file=str(metrics))
+    c["api"]["template_encryption"]["key_file"] = str(tmp_path / "template.key")
+    create_key(key_path(c))
     c["paths"]["embeddings_dir"] = str(tmp_path / "emb")
     c["api"]["replay"].update(enabled=False, model_path=None)  # tests enable the CM explicitly
     c["auth"]["password_hash"].update(FAST_ARGON2)
     c["api"]["min_enroll_speech_seconds"] = 1.5   # test tones are 2 s of 'speech'
+    for limits in ("error", "warning"):   # a steady tone has no pauses, so its SNR is about 0 dB
+        c["api"]["enroll_quality"][limits]["min_snr_db"] = -100.0
     # Minimal SPA build, so fallback routes never depend on a local frontend/dist (absent in CI).
     dist = tmp_path / "dist"
     dist.mkdir()
@@ -128,7 +134,7 @@ def env(cfg: dict[str, Any]) -> Iterator[Env]:
     clock, reply = Clock(), {"text": ""}
     asr = WhisperASR(cfg, transcriber=lambda audio: reply["text"])
     thr, src = load_threshold(cfg)
-    service = VoiceAccessService(cfg, Database(cfg["api"]["db_path"]), FakeEmbedder(), asr, thr,
+    service = VoiceAccessService(cfg, open_database(cfg), FakeEmbedder(), asr, thr,
                                  src, clock=clock, git_commit="test")
     with TestClient(create_app(cfg, service)) as client:
         login_admin(client, service, cfg)
@@ -216,7 +222,8 @@ def test_delete_user(env: Env) -> None:
     env.challenge(uid)
     r = env.client.delete(f"/users/{uid}")
     assert r.status_code == 200
-    assert r.json()["deleted"] == {"users": 1, "embeddings": 2, "challenges": 2, "attempts": 1}
+    assert r.json()["deleted"] == {"users": 1, "embeddings": 2, "challenges": 2, "attempts": 1,
+                                       "enroll_attempts": 2}
     db = env.service.db
     assert db.get_user(uid) is None and db.get_embeddings(uid, "fake-ecapa") == []
     assert db.count("challenges") == 0 and db.count("attempts") == 0
@@ -240,7 +247,7 @@ def _spa_client(cfg: dict[str, Any], dist: Path) -> Iterator[TestClient]:
     cfg["api"]["frontend_dist"] = str(dist)
     asr = WhisperASR(cfg, transcriber=lambda audio: "")
     thr, src = load_threshold(cfg)
-    svc = VoiceAccessService(cfg, Database(cfg["api"]["db_path"]), FakeEmbedder(), asr, thr, src,
+    svc = VoiceAccessService(cfg, open_database(cfg), FakeEmbedder(), asr, thr, src,
                              clock=Clock(), git_commit="test")
     with TestClient(create_app(cfg, svc)) as client:
         yield client
@@ -409,7 +416,7 @@ def test_api_with_replay_detector_enabled(cfg: dict[str, Any], tmp_path: Path,
     clock, reply = Clock(), {"text": ""}
     asr = WhisperASR(cfg, transcriber=lambda audio: reply["text"])
     thr, src = load_threshold(cfg)
-    svc = VoiceAccessService(cfg, Database(cfg["api"]["db_path"]), FakeEmbedder(), asr, thr, src,
+    svc = VoiceAccessService(cfg, open_database(cfg), FakeEmbedder(), asr, thr, src,
                              replay=det, replay_threshold=cm_thr, clock=clock)
     with TestClient(create_app(cfg, svc)) as client:
         login_admin(client, svc, cfg)
@@ -439,7 +446,7 @@ def test_replay_detector_rejects(cfg: dict[str, Any]) -> None:
 
     reply = {"text": ""}
     asr = WhisperASR(cfg, transcriber=lambda audio: reply["text"])
-    svc = VoiceAccessService(cfg, Database(":memory:"), FakeEmbedder(), asr, THRESHOLD,
+    svc = VoiceAccessService(cfg, Database(":memory:", load_key(key_path(cfg))), FakeEmbedder(), asr, THRESHOLD,
                              replay=Spoofed(), replay_threshold=0.0)
     uid = svc.enroll("spk01", wav_bytes(SPEAKER_A_HZ))["user_id"]
     ch = svc.challenge(uid)
@@ -503,7 +510,7 @@ def test_reject_reason_replay_cm(cfg: dict[str, Any]) -> None:
 
     reply = {"text": ""}
     asr = WhisperASR(cfg, transcriber=lambda audio: reply["text"])
-    svc = VoiceAccessService(cfg, Database(":memory:"), FakeEmbedder(), asr, THRESHOLD,
+    svc = VoiceAccessService(cfg, Database(":memory:", load_key(key_path(cfg))), FakeEmbedder(), asr, THRESHOLD,
                              replay=Spoofed(), replay_threshold=0.0)
     uid = svc.enroll("spk01", wav_bytes(SPEAKER_A_HZ))["user_id"]
     ch = svc.challenge(uid)
@@ -543,6 +550,87 @@ def test_stats_endpoints(env: Env) -> None:
 def test_unsupported_speaker_model(cfg: dict[str, Any]) -> None:
     cfg["api"]["speaker_model"] = "gmm"
     with pytest.raises(ValueError):
-        VoiceAccessService(cfg, Database(":memory:"), FakeEmbedder(), WhisperASR(cfg), THRESHOLD)
+        VoiceAccessService(cfg, Database(":memory:", load_key(key_path(cfg))), FakeEmbedder(), WhisperASR(cfg), THRESHOLD)
     with pytest.raises(ApiError):
         decode_audio(b"", cfg)
+
+
+@pytest.mark.parametrize("path", ["/docs", "/redoc", "/openapi.json", "/docs/oauth2-redirect"])
+def test_api_docs_only_when_enabled(cfg: dict[str, Any], env: Env, path: str) -> None:
+    assert load_config()["api"]["docs_enabled"] is False
+    r = env.client.get(path)
+    assert r.status_code == 404 and r.json() == {"detail": "Not Found"}
+    cfg["api"]["docs_enabled"] = True
+    assert TestClient(create_app(cfg, env.service)).get(path).status_code == 200
+
+
+def test_warm_up_runs_every_model_and_stores_nothing(env: Env) -> None:
+    seen: list[str] = []
+    svc = env.service
+    embed, cm = svc.embedder.embed, svc._cm_score
+    svc.asr.warmup = lambda: seen.append("asr")
+    svc.embedder.embed = lambda a: (seen.append("speaker"), embed(a))[1]
+    svc._cm_score = lambda a: (seen.append("cm"), cm(a))[1]
+    svc.warm_up()
+    assert sorted(seen) == ["asr", "cm", "speaker"]
+    assert all(svc.db.count(t) == 0 for t in ("users", "embeddings", "challenges", "attempts"))
+
+
+def test_warm_up_signal_passes_the_real_replay_detector() -> None:
+    """Silence made the detector raise, so the server would not have started."""
+    real = load_config()
+    detector, _ = load_replay_detector(real)
+    audio = warm_up_signal(int(real["audio"]["sample_rate"]))
+    assert detector is not None and np.isfinite(detector.score(audio))
+
+
+def _silence(seconds: float = 3.0) -> bytes:
+    return wav_bytes(0.0, seconds)   # sin(0) = 0: digital silence, as from a muted microphone
+
+
+def _click(sr: int = 16000) -> bytes:
+    x = np.zeros(3 * sr, dtype=np.float32)
+    x[sr:sr + 30] = 0.5
+    buf = io.BytesIO()
+    sf.write(buf, x, sr, format="WAV", subtype="FLOAT")
+    return buf.getvalue()
+
+
+def _real_detector(env: Env) -> None:
+    env.service.replay, env.service.replay_threshold = load_replay_detector(load_config())
+    assert env.service.replay is not None
+
+
+@pytest.mark.parametrize("with_cm", [False, True])
+def test_silence_is_refused_and_not_an_attempt(env: Env, with_cm: bool) -> None:
+    if with_cm:
+        _real_detector(env)
+    uid = env.enroll("spk01")
+    webm = _encode_webm(_silence()) if shutil.which("ffmpeg") else _silence()
+    for data in (_silence(), webm):
+        ch = env.challenge(uid)
+        env.say(ch["digits"])
+        r = env.verify(uid, ch["nonce"], data=data)
+        assert (r.status_code, r.json()) == (400, {"detail": "no speech in the recording"})
+        assert env.service.db.count("attempts") == 0
+        assert env.verify(uid, ch["nonce"]).status_code == 409   # the challenge is used up
+        env.service.db.execute("DELETE FROM attempts")
+
+
+def test_recording_without_a_speech_frame_is_refused(env: Env) -> None:
+    """A click is not digital silence, but the detector has nothing to score either."""
+    uid = env.enroll("spk01")
+    _real_detector(env)
+    ch = env.challenge(uid)
+    env.say(ch["digits"])
+    r = env.verify(uid, ch["nonce"], data=_click())
+    assert (r.status_code, r.json()["detail"]) == (400, "no speech in the recording")
+    assert env.service.db.count("attempts") == 0
+
+
+def test_silent_enrollment_is_refused_and_logged(env: Env) -> None:
+    r = env.client.post("/enroll?name=spk01", content=_silence())
+    assert (r.status_code, r.json()["detail"]) == (400, "no speech in the recording")
+    assert env.service.db.count("users") == 0
+    row = env.service.db.list_enrollments()[0]
+    assert (row["accepted"], row["reasons"], row["speech_seconds"]) == (0, "no_speech", None)

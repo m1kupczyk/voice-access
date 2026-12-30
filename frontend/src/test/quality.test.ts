@@ -91,7 +91,7 @@ describe("PIN rule preview and CSV", () => {
     expect(pinChecks("1234", STRICT).find((c) => c.id === "sequential")?.ok).toBe(false);
     expect(pinChecks("582947", STRICT).every((c) => c.ok)).toBe(true);
     expect(pinChecks("123", STRICT).find((c) => c.id === "length")?.ok).toBe(false);
-    expect(pinHint(STRICT)).toBe("Unikaj powtórzeń (1111), sekwencji (1234) i popularnych PIN-ów.");
+    expect(pinHint(STRICT)).toBe("Unikaj powtórzeń (111111), sekwencji (123456) i popularnych PIN-ów.");
   });
 
   it("shows and checks only the rules enabled on the server", () => {

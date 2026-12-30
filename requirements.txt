@@ -22,3 +22,5 @@ httpx
 ruff
 python-docx
 argon2-cffi
+cryptography
+psutil

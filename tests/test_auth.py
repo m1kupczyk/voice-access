@@ -16,6 +16,8 @@ import pytest
 
 from src.api import admin as admin_cli
 from src.api.db import Database
+from src.api.security import pin_problem
+from src.config import load_config
 from tests import test_api
 from tests.test_api import ADMIN_PASSWORD, SPEAKER_A_HZ, SPEAKER_B_HZ, Env, wav_bytes
 
@@ -197,6 +199,18 @@ def test_expired_challenge_not_counted(env: Env) -> None:
     assert (row["auth_state"], row["voice_failures"]) == ("active", 0)
 
 
+def test_silent_login_not_counted(env: Env) -> None:
+    uid = create_user(env)
+    for _ in range(5):   # more than voice_max_attempts
+        ch = env.client.post("/auth/voice/start", json={"login": "spk01"}).json()
+        r = env.client.post(f"/auth/voice/verify?nonce={ch['nonce']}", content=wav_bytes(0.0))
+        assert (r.status_code, r.json()) == (400, {"detail": "no speech in the recording"})
+    row = user_row(env, uid)
+    assert (row["auth_state"], row["voice_failures"]) == ("active", 0)
+    assert env.service.db.count("attempts") == 0
+    assert voice_login(env, "spk01", ok=True).status_code == 200
+
+
 def test_operator_challenge_rejected_by_login_verify(env: Env) -> None:
     uid = create_user(env)
     ch = env.challenge(uid)  # /challenge: not a login challenge
@@ -235,18 +249,16 @@ def test_session_expiry_and_logout(env: Env) -> None:
     assert all(len(h) == 64 for h in stored)  # SHA-256 hex, never the token
 
 
-def strict_pin_rules(env: Env) -> None:
-    """Enable the production PIN policy (off in the demo config.yaml); read live by AuthService."""
-    env.service.cfg["auth"]["pin"].update(reject_repeated=True, reject_sequential=True,
-                                          rejected=["2580", "1212"])
+def disable_pin_rules(env: Env) -> None:
+    """Turn the rules off, e.g. to set up a weak PIN; read live by AuthService."""
+    env.service.cfg["auth"]["pin"].update(reject_repeated=False, reject_sequential=False, rejected=[])
 
 
 def test_pin_change(env: Env) -> None:
-    strict_pin_rules(env)
     uid = create_user(env)
     voice_login(env, "spk01", ok=True)
-    weak = env.client.post("/auth/pin/change", json={"current_pin": PIN, "new_pin": "1234"})
-    assert weak.status_code == 422 and "1234" not in weak.text
+    weak = env.client.post("/auth/pin/change", json={"current_pin": PIN, "new_pin": "123456"})
+    assert weak.status_code == 422 and "123456" not in weak.text
     r = env.client.post("/auth/pin/change", json={"current_pin": PIN, "new_pin": NEW_PIN})
     assert r.status_code == 200
     for _ in range(3):
@@ -256,21 +268,19 @@ def test_pin_change(env: Env) -> None:
     assert user_row(env, uid)["pin_failures"] == 0
 
 
-@pytest.mark.parametrize("pin", ["123", "123456789", "12a456", "0000", "111111", "123456",
-                                 "987654", "2580", "１２３４５"])
+@pytest.mark.parametrize("pin", ["58294", "123456789", "12a456", "0000", "111111", "123456",
+                                 "987654", "112233", "１２３４５６"])
 def test_pin_rules(env: Env, pin: str) -> None:
-    strict_pin_rules(env)
     r = env.client.post("/admin/users", json={
         "name": "spk09", "pin": pin, "audio_base64": base64.b64encode(wav_bytes(220.0)).decode()})
     assert r.status_code == 422 and pin not in r.text
     assert env.service.db.get_user_by_name("spk09") is None
 
 
-@pytest.mark.parametrize("pin", ["1111", "1234", "2580"])
+@pytest.mark.parametrize("pin", ["111111", "123456", "112233"])
 def test_pin_rules_strict_reject_weak(env: Env, pin: str) -> None:
-    strict_pin_rules(env)
     assert env.client.get("/health").json()["pin_policy"] == {
-        "min_length": 4, "max_length": 8, "reject_repeated": True, "reject_sequential": True,
+        "min_length": 6, "max_length": 8, "reject_repeated": True, "reject_sequential": True,
         "reject_common": True}
     r = env.client.post("/admin/users", json={
         "name": "spk09", "pin": pin, "audio_base64": base64.b64encode(wav_bytes(220.0)).decode()})
@@ -283,8 +293,9 @@ def test_pin_rules_strict_reject_weak(env: Env, pin: str) -> None:
     assert r.status_code == 422
 
 
-@pytest.mark.parametrize("pin", ["1111", "1234", "2580"])
+@pytest.mark.parametrize("pin", ["111111", "123456", "112233"])
 def test_pin_rules_disabled_accept_any_pin(env: Env, pin: str) -> None:
+    disable_pin_rules(env)
     policy = env.client.get("/health").json()["pin_policy"]
     assert not (policy["reject_repeated"] or policy["reject_sequential"] or policy["reject_common"])
     assert "rejected" not in policy
@@ -292,6 +303,7 @@ def test_pin_rules_disabled_accept_any_pin(env: Env, pin: str) -> None:
     for _ in range(3):
         voice_login(env, "spk09", ok=False)
     assert env.client.post("/auth/pin", json={"login": "spk09", "pin": pin}).status_code == 200
+    voice_login(env, "spk09", ok=True)   # a PIN session cannot change the PIN
     for cur, new in ((pin, NEW_PIN), (NEW_PIN, pin)):   # weak PIN also accepted on change
         r = env.client.post("/auth/pin/change", json={"current_pin": cur, "new_pin": new})
         assert r.status_code == 200, r.text
@@ -300,6 +312,47 @@ def test_pin_rules_disabled_accept_any_pin(env: Env, pin: str) -> None:
     # Length is still enforced with the rules off.
     r = env.client.post(f"/admin/users/{uid}/reset-pin", json={"new_pin": "123"})
     assert r.status_code == 422
+
+
+@pytest.mark.parametrize(("pin", "detail"), [
+    ("222222", "PIN must not be one repeated digit"), ("87654321", "PIN must not be a run of digits"),
+    ("121212", "PIN is too common"), ("10203040", "PIN is too common")])
+def test_weak_pin_says_why_and_an_existing_one_keeps_working(env: Env, pin: str, detail: str) -> None:
+    rules = dict(env.service.cfg["auth"]["pin"])
+    disable_pin_rules(env)
+    uid = create_user(env, pin=pin)   # set before the rules
+    env.service.cfg["auth"]["pin"].update(rules)
+    r = env.client.post(f"/admin/users/{uid}/reset-pin", json={"new_pin": pin})
+    assert r.status_code == 422 and r.json()["detail"] == detail and pin not in r.text
+    for _ in range(3):
+        voice_login(env, "spk01", ok=False)
+    assert env.client.post("/auth/pin", json={"login": "spk01", "pin": pin}).status_code == 200
+
+
+def test_configured_common_pins_are_valid_and_not_redundant() -> None:
+    rules = load_config()["auth"]["pin"]
+    for pin in rules["rejected"]:
+        assert isinstance(pin, str) and 6 <= len(pin) <= 8
+        assert pin_problem(pin, 6, 8, {**rules, "rejected": []}) is None   # listed for a reason
+    assert len(set(rules["rejected"])) == len(rules["rejected"])
+
+
+def test_shorter_existing_pin_keeps_working(env: Env) -> None:
+    """The default minimum of 6 digits applies to new PINs, not to one set before it."""
+    assert env.client.get("/admin/settings").json()["defaults"]["pin_length_min"] == 6
+    uid = create_user(env)
+    old = "5829"
+    db = env.service.db
+    db.execute("UPDATE users SET pin_hash = ? WHERE id = ?",
+               (env.client.app.state.auth.hasher.hash(old), uid))
+    for _ in range(3):
+        voice_login(env, "spk01", ok=False)
+    assert env.client.post("/auth/pin", json={"login": "spk01", "pin": old}).status_code == 200
+    voice_login(env, "spk01", ok=True)   # a PIN session cannot change the PIN
+    r = env.client.post("/auth/pin/change", json={"current_pin": old, "new_pin": "7304"})
+    assert r.status_code == 422 and r.json()["detail"] == "PIN must be 6-8 digits"
+    r = env.client.post("/auth/pin/change", json={"current_pin": old, "new_pin": NEW_PIN})
+    assert r.status_code == 200
 
 
 def test_settings_validation(env: Env) -> None:
@@ -609,7 +662,7 @@ def test_live_stats_on_migrated_db(tmp_path: Path) -> None:
 
 def test_create_admin_cli(cfg: dict[str, Any], tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
                           capsys: pytest.CaptureFixture[str]) -> None:
-    monkeypatch.setattr(admin_cli, "load_config", lambda: cfg)
+    monkeypatch.setattr(admin_cli, "load_api_config", lambda _: cfg)
     answers = iter([ADMIN_PASSWORD, ADMIN_PASSWORD])
     monkeypatch.setattr(getpass, "getpass", lambda prompt="": next(answers))
     db_path = tmp_path / "cli.db"
@@ -760,8 +813,7 @@ def _audit(env: Env, action: str) -> list[dict[str, Any]]:
     return [a for a in env.client.get("/admin/audit").json()["items"] if a["action"] == action]
 
 
-@pytest.mark.parametrize("audio", [_padded_tone(220.0, 1.0, 6.0), _padded_tone(220.0, 0.0, 6.0)],
-                         ids=["short_speech_long_file", "silence"])
+@pytest.mark.parametrize("audio", [_padded_tone(220.0, 1.0, 6.0)], ids=["short_speech_long_file"])
 def test_enroll_speech_too_short_422(env: Env, audio: bytes) -> None:
     uid = create_user(env)
     r = env.client.post("/enroll?name=spk09", content=audio)
@@ -835,22 +887,44 @@ def _admin_list(env: Env, **query: Any) -> dict[str, Any]:
     return r.json()
 
 
-def test_request_sample_pin_session_403(env: Env) -> None:
+def test_pin_session_is_limited(env: Env) -> None:
     uid = create_user(env)
     _pin_session(env)
-    assert env.client.get(REQ).json()["can_add_sample"] is False
-    r = _sample(env)
-    assert (r.status_code, r.json()["detail"]) == (403, "voice session required")
+    assert env.client.get(REQ).json()["can_request"] is False
+    before = env.service.db.get_user(uid)
+    for r in (_sample(env), env.client.post(f"{REQ}/reenroll"),
+              env.client.post("/auth/pin/change", json={"current_pin": PIN, "new_pin": NEW_PIN}),
+              env.client.post("/auth/pin/change", json={"current_pin": "000111", "new_pin": NEW_PIN})):
+        assert (r.status_code, r.json()["detail"]) == (403, "voice session required")
     assert _admin_list(env)["total"] == 0 and _n_emb(env, uid) == 1
-    r = env.client.post(f"{REQ}/reenroll")   # re-enrollment request needs no voice session
-    assert r.status_code == 200 and r.json()["status"] == "pending"
-    assert _admin_list(env)["items"][0]["session_method"] == "pin"
+    after = env.service.db.get_user(uid)   # PIN unchanged, the wrong one not counted
+    assert (after["pin_hash"], after["pin_failures"]) == (before["pin_hash"], 0)
+    assert env.client.get("/auth/me").status_code == 200   # own account and history stay readable
+    assert env.client.get("/auth/me/attempts").status_code == 200
+    env.client.post("/auth/logout")
+    voice_login(env, "spk01", ok=True)   # the same user by voice has full rights
+    assert env.client.post(f"{REQ}/reenroll").json()["status"] == "pending"
+    assert env.client.post("/auth/pin/change", json={"current_pin": PIN, "new_pin": NEW_PIN}).status_code == 200
+
+
+def test_pin_session_is_short(env: Env) -> None:
+    create_user(env)
+    _pin_session(env)
+    minutes = float(env.service.cfg["auth"]["session"]["pin_ttl_minutes"])
+    assert minutes == 5 and env.client.get("/auth/me").json()["expires_at"] == env.clock.t + 60 * minutes
+    env.clock.t += 60 * minutes - 1
+    assert env.client.get("/auth/me").status_code == 200
+    env.clock.t += 2
+    assert env.client.get("/auth/me").status_code == 401
+    env.client.put("/admin/settings", json={"session_ttl_minutes": 2})   # never longer than a voice session
+    _pin_session(env)
+    assert env.client.get("/auth/me").json()["expires_at"] == env.clock.t + 120
 
 
 def test_request_sample_below_threshold_rejected(env: Env) -> None:
     uid = create_user(env)
     assert voice_login(env, "spk01", ok=True).status_code == 200
-    assert env.client.get(REQ).json()["can_add_sample"] is True
+    assert env.client.get(REQ).json()["can_request"] is True
     r = _sample(env, SPEAKER_B_HZ)
     assert r.status_code == 200, r.text
     body = r.json()
@@ -1027,7 +1101,7 @@ def test_request_sample_rejected_by_cm(env: Env) -> None:
     assert (row["cm_threshold"], row["reject_reason"], row["embedding"]) == (0.5, "replay_cm", None)
     item = _admin_list(env)["items"][0]
     assert item["reject_reason"] == "replay_cm" and item["cm_score"] == pytest.approx(0.1)
-    assert _hides_reason(env.client.get(REQ).text.replace("can_add_sample", ""))
+    assert _hides_reason(env.client.get(REQ).text.replace("can_request", ""))
     _enable_cm(env, score=0.9)
     r = _sample(env)
     assert r.json()["status"] == "pending" and _req_row(env, r.json()["id"])["reject_reason"] is None

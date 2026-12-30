@@ -26,6 +26,9 @@ export interface Recording {
   blob: Blob;
   seconds: number;
   hints: QualityHint[];
+  /** performance.now() at the click on "record" and at the end of the recording (statistics only). */
+  clickedAt: number;
+  stoppedAt: number;
 }
 
 export interface RecorderOptions {
@@ -50,6 +53,7 @@ interface Session {
   recorder: MediaRecorder;
   chunks: Blob[];
   stats: LevelStats;
+  clickedAt: number;
   startedAt: number;
   raf: number;
   timer: number;
@@ -90,6 +94,7 @@ export function useRecorder(opts: RecorderOptions) {
 
   const start = useCallback(async () => {
     if (session.current) return;
+    const clickedAt = performance.now();
     setError(null);
     setElapsed(0);
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
@@ -115,7 +120,7 @@ export function useRecorder(opts: RecorderOptions) {
       audioBitsPerSecond: optsRef.current.bitsPerSecond,
       ...(mime ? { mimeType: mime } : {}),
     });
-    const s: Session = { stream, ctx, recorder, chunks: [], stats: emptyStats(), startedAt: performance.now(), raf: 0, timer: 0, cancelled: false };
+    const s: Session = { stream, ctx, recorder, chunks: [], stats: emptyStats(), clickedAt, startedAt: performance.now(), raf: 0, timer: 0, cancelled: false };
     recorder.ondataavailable = (e) => {
       if (e.data.size) s.chunks.push(e.data);
     };
@@ -138,7 +143,8 @@ export function useRecorder(opts: RecorderOptions) {
     const s = session.current;
     if (!s || s.recorder.state === "inactive") return null;
     setStatus("stopping");
-    const seconds = (performance.now() - s.startedAt) / 1000;
+    const stoppedAt = performance.now();
+    const seconds = (stoppedAt - s.startedAt) / 1000;
     const blob = await new Promise<Blob>((resolve) => {
       s.recorder.onstop = () => resolve(new Blob(s.chunks, { type: s.recorder.mimeType }));
       s.recorder.stop();
@@ -147,7 +153,7 @@ export function useRecorder(opts: RecorderOptions) {
     setElapsed(seconds);
     setStatus("idle");
     const o = optsRef.current;
-    return { blob, seconds, hints: qualityHints(s.stats, seconds, o.minSeconds, o.thresholds) };
+    return { blob, seconds, hints: qualityHints(s.stats, seconds, o.minSeconds, o.thresholds), clickedAt: s.clickedAt, stoppedAt };
   }, [teardown]);
 
   const cancel = useCallback(() => {

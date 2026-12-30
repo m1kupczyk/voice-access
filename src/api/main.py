@@ -3,12 +3,14 @@
 Audio is sent as the raw request body (any format ffmpeg or libsndfile can decode) and is read
 into memory only; multipart uploads are not used because Starlette spools large parts to disk.
 
-Run: python -m src.api.main
+Run: python -m src.api.main [--config data/rehearsal.yaml]
 """
 
 from __future__ import annotations
 
-from collections.abc import AsyncIterator
+import argparse
+import time
+from collections.abc import AsyncIterator, Sequence
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
@@ -19,7 +21,8 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 
 from src.api.admin_ops import AdminOps
-from src.api.auth import AuthError, AuthService
+from src.api.auth import AuthService
+from src.api.db import open_database
 from src.api.routes_auth import AdminDep, build_router, csrf_guard
 from src.api.schemas import (
     ChallengeResponse,
@@ -27,15 +30,16 @@ from src.api.schemas import (
     EnrollResponse,
     HealthResponse,
     StatsResponse,
+    TimingRequest,
     VerifyResponse,
 )
 from src.api.service import ApiError, VoiceAccessService, build_service
-from src.config import load_config
+from src.config import DEFAULT_CONFIG_PATH, load_api_config, load_config
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 # First path segments owned by the API: never answered with the SPA's index.html.
 API_SEGMENTS = frozenset({"auth", "admin", "health", "challenge", "verify", "stats", "stats.csv",
-                          "users", "enroll", "docs", "redoc", "openapi.json"})
+                          "users", "enroll", "attempt-timing", "docs", "redoc", "openapi.json"})
 NOT_BUILT_HTML = """<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
 <title>voice-access: frontend not built</title></head><body style="font-family:system-ui;
 max-width:40rem;margin:3rem auto;padding:0 1rem"><h1>Frontend not built</h1>
@@ -50,6 +54,13 @@ def frontend_dist(cfg: dict[str, Any]) -> Path:
     """api.frontend_dist, relative to the project root unless absolute."""
     p = Path(cfg["api"]["frontend_dist"])
     return p if p.is_absolute() else PROJECT_ROOT / p
+
+
+async def timed_audio_body(request: Request, max_bytes: int) -> tuple[bytes, float]:
+    """Body and the seconds spent reading it (upload time as the server sees it)."""
+    t0 = time.perf_counter()
+    data = await read_audio_body(request, max_bytes)
+    return data, time.perf_counter() - t0
 
 
 async def read_audio_body(request: Request, max_bytes: int) -> bytes:
@@ -82,17 +93,15 @@ def create_app(
         finally:
             app.state.service.db.close()
 
-    app = FastAPI(title="voice-access", lifespan=lifespan)
+    docs = {} if cfg["api"]["docs_enabled"] else {"docs_url": None, "redoc_url": None,
+                                                  "openapi_url": None}
+    app = FastAPI(title="voice-access", lifespan=lifespan, **docs)
 
     def svc(request: Request) -> VoiceAccessService:
         return request.app.state.service
 
     @app.exception_handler(ApiError)
     async def _api_error(_: Request, exc: ApiError) -> JSONResponse:
-        return JSONResponse(status_code=exc.status_code, content={"detail": exc.detail})
-
-    @app.exception_handler(AuthError)
-    async def _auth_error(_: Request, exc: AuthError) -> JSONResponse:
         return JSONResponse(status_code=exc.status_code, content={"detail": exc.detail, **exc.extra})
 
     @app.exception_handler(RequestValidationError)
@@ -102,7 +111,7 @@ def create_app(
                 for e in exc.errors()]
         return JSONResponse(status_code=422, content={"detail": errs})
 
-    app.include_router(build_router(cfg, read_audio_body))
+    app.include_router(build_router(cfg, read_audio_body, timed_audio_body))
     admin_write = [Depends(csrf_guard)]
     dist = frontend_dist(cfg).resolve()
 
@@ -131,8 +140,17 @@ def create_app(
         request: Request, _: AdminDep, user_id: int = Query(...), nonce: str = Query(...),
         scenario: str | None = Query(None),
     ) -> dict[str, Any]:
-        data = await read_audio_body(request, max_bytes)
-        return await run_in_threadpool(svc(request).verify, user_id, nonce, data, scenario)
+        data, receive_s = await timed_audio_body(request, max_bytes)
+        return await run_in_threadpool(svc(request).verify, user_id, nonce, data, scenario,
+                                       receive_s=receive_s)
+
+    # Sent by the page after the result is shown. The one-time nonce identifies the attempt, so a
+    # rejected user needs no session; the answer is the same whether or not anything was stored.
+    @app.post("/attempt-timing", status_code=204, dependencies=admin_write)
+    async def attempt_timing(request: Request, body: TimingRequest) -> Response:
+        await run_in_threadpool(svc(request).report_timing, body.nonce,
+                                body.model_dump(exclude={"nonce"}))
+        return Response(status_code=204)
 
     @app.get("/stats", response_model=StatsResponse)
     async def stats(request: Request, _: AdminDep,
@@ -176,10 +194,18 @@ def create_app(
     return app
 
 
-def main() -> None:
+def main(argv: Sequence[str] | None = None) -> None:
     import uvicorn
 
-    cfg = load_config()
+    p = argparse.ArgumentParser(description="Voice access API")
+    p.add_argument("--config", default=DEFAULT_CONFIG_PATH, help="e.g. a rehearsal config")
+    args = p.parse_args(argv)
+    try:
+        cfg = load_api_config(args.config)
+        open_database(cfg).close()   # wrong key or unmigrated database: plain message, no models
+    except ValueError as e:
+        raise SystemExit(str(e)) from None
+    print(f"config: {args.config}\ndatabase: {cfg['api']['db_path']}")
     uvicorn.run(create_app(cfg), host=cfg["api"]["host"], port=int(cfg["api"]["port"]))
 
 

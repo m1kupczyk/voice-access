@@ -18,7 +18,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { useHealth } from "@/hooks/useHealth";
 import type { Recording } from "@/hooks/useRecorder";
 import { api } from "@/lib/api";
-import { errorMessage } from "@/lib/errors";
+import { enrollHints, errorMessage } from "@/lib/errors";
 import { TONE_BADGE } from "@/lib/colors";
 import { fmtNumber, fmtTime, METHOD_PL } from "@/lib/format";
 import { pinHint } from "@/lib/pinRules";
@@ -249,6 +249,7 @@ export function SampleDialog({ target, onClose, onDone }: { target: { user: Admi
       toast.success(reenroll
         ? `Zarejestrowano ${user?.name} od nowa (usunięto: ${count(r.removed ?? 0, PROBKA)}, mowa ${fmtNumber(r.speech_seconds, 1)} s).`
         : `Dodano próbkę dla ${user?.name}: teraz ${count(r.n_embeddings, PROBKA)} (mowa ${fmtNumber(r.speech_seconds, 1)} s).`);
+      for (const hint of enrollHints(r.quality_warnings)) toast.warning(`Zapisano, ale zwróć uwagę. ${hint}`);
       close();
       onDone();
     },

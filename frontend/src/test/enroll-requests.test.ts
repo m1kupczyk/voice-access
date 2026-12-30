@@ -19,7 +19,7 @@ describe("enrollment requests", () => {
   });
 
   it("maps request errors to Polish", () => {
-    expect(errorMessage(new ApiError(403, "voice session required"))).toMatch(/zalogowaniu głosem/);
+    expect(errorMessage(new ApiError(403, "voice session required"))).toMatch(/zalogowania głosem/);
     expect(errorMessage(new ApiError(409, "a request is already pending"))).toMatch(/oczekujący wniosek/);
     expect(errorMessage(new ApiError(422, "note longer than 500 characters"))).toBe("Notatka może mieć najwyżej 500 znaków.");
     expect(count(2, WNIOSEK)).toBe("2 wnioski");

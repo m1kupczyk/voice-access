@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api, ApiError, detailText, resetHealthCache } from "@/lib/api";
-import { errorMessage, isUnauthorized, loginFailure } from "@/lib/errors";
+import { enrollHints, errorMessage, isUnauthorized, loginFailure } from "@/lib/errors";
 
 const HEALTH = {
   status: "ok", speaker_model: "m", threshold: 0.5, threshold_source: "x", asr_model: "small",
@@ -17,6 +17,7 @@ describe("errorMessage", () => {
     expect(errorMessage(new ApiError(401, "authentication failed"))).toBe("Uwierzytelnienie nie powiodło się.");
     expect(errorMessage(new ApiError(403, "voice login not available"))).toMatch(/niedostępne/);
     expect(errorMessage(new ApiError(410, "challenge expired"))).toMatch(/wygasło/);
+    expect(errorMessage(new ApiError(400, "no speech in the recording"))).toMatch(/mikrofon nie jest wyciszony/);
     expect(errorMessage(new ApiError(0, "network error"))).toBe("Brak połączenia z serwerem.");
   });
 
@@ -117,5 +118,21 @@ describe("api client", () => {
     const [first, second] = fetchMock.mock.calls.slice(1).map(([u]) => new URL(String(u), "http://x").searchParams);
     expect(first!.has("daily_source")).toBe(false);
     expect(second!.get("daily_source")).toBe("operator");
+  });
+});
+
+describe("enrollment quality", () => {
+  it("says what to improve for every reason", () => {
+    const err = new ApiError(422, "enrollment recording rejected", { detail: "enrollment recording rejected", reasons: ["noisy", "mixed_voices", "future_code"] });
+    const msg = errorMessage(err);
+    expect(msg).toMatch(/^Nagranie odrzucone\./);
+    expect(msg).toContain("szum w tle");
+    expect(msg).toContain("tylko jedna osoba");
+    expect(msg).not.toContain("future_code");
+  });
+
+  it("ignores missing warnings", () => {
+    expect(enrollHints(undefined)).toEqual([]);
+    expect(enrollHints(["too_quiet"])).toHaveLength(1);
   });
 });

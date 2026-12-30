@@ -11,7 +11,7 @@ progów się nie zmienia. Definicje miar i sposób liczenia: [`ANALYSIS_PLAN.md`
 | WF-01 | Administrator rejestruje użytkownika na podstawie swobodnej mowy; zbyt krótka mowa jest odrzucana | `test_enroll_speech_too_short_422` |
 | WF-02 | Każda próba dostaje losowe wyzwanie z 4 różnych cyfr, jednorazowe i ważne 60 s | `test_challenge_expiry`, `test_challenge_reuse`, `test_challenge_bound_to_user` |
 | WF-03 | Dostęp wymaga jednocześnie zgodnych cyfr, wyniku mówcy nie niższego niż próg i zgody detektora odtworzeń | `test_wrong_digits`, `test_impostor_rejected`, `test_replay_detector_rejects`; blok `wrong_digits` na żywo |
-| WF-04 | Po wyczerpaniu prób głosowych system wymaga PIN-u, a po błędnych PIN-ach blokuje konto | `test_full_flow_voice_fails_then_pin`, `test_pin_fails_lock_then_admin_unlock` |
+| WF-04 | Po wyczerpaniu prób głosowych system wymaga PIN-u, a po błędnych PIN-ach blokuje konto; sesja po PIN-ie jest krótka i ograniczona | `test_full_flow_voice_fails_then_pin`, `test_pin_fails_lock_then_admin_unlock`, `test_pin_session_is_limited` |
 | WF-05 | System nie zapisuje dźwięku; przechowuje tylko wzorce głosu i wyniki prób | `test_no_audio_written` |
 | WF-06 | Każda oceniona próba jest zapisana z wynikami trzech kontroli, progami i czasem odpowiedzi | `test_reject_reasons_logged`, `test_admin_attempts_and_stats` |
 | WF-07 | Usunięcie użytkownika usuwa jego wzorce i próby na jego konto | `test_delete_user`, `test_admin_delete_warns_cascade` |
@@ -52,6 +52,20 @@ Progi to decyzje projektowe dla prototypu, a nie wartości z normy.
 - **WN-08.** Detektor nie może sam zużyć całego limitu z WN-03. Znane wcześniej: 0 na 31.
 - **WN-09.** Użytkownik czeka przy wejściu. Znane wcześniej: mediana 1,77 s, p95 4,73 s i maksimum
   12,76 s w teście 2 (`latency_s` w `results/live/test2/attempts.csv`); maksimum to pierwsza próba po starcie serwera, liczona teraz osobno.
+  Dłuższe niż 5 s były jeszcze dwie próby, obie po przerwie, ale z **różnych przyczyn**. Dźwięku z prób się nie
+  zapisuje, więc można tylko odtworzyć podobne warunki (`results/slow_attempts/pre_multi1_short/`):
+  - **Test 1, nr 23 (6,31 s): zapętlenie ASR.** Whisper powtórzył jedną frazę, razem 378 znaków. Nagranie
+    z korpusu, które wywołuje takie samo zapętlenie (364 znaki), trwa 5,79 s zamiast 1,39 s (mediany z 8 prób
+    bez przerw). Przerwa nie jest do tego potrzebna.
+  - **Test 2, nr 27 (10,42 s): przyczyna nieustalona, hipoteza swapu.** Tekst miał 8 znaków, więc to nie
+    zapętlenie. Podczas przerwy system wyrzuca modele z pamięci: po 47 s zostawało najmniej 10 MB z ponad
+    1 GB. Próba po takiej przerwie trwała jednak 1,88 s (mediana z 5, najdłuższa 2,31 s) wobec 1,35 s
+    zaraz po niej, a z dysku odczytano najwyżej 68 MB. Kierunek się zgadza, skala nie: 10 s nie odtworzono.
+
+  Modele są teraz rozgrzewane przy starcie serwera (pierwsza próba 1,60 s zamiast 2,71 s, po jednym
+  pomiarze). Zapętlenia nie usunięto, bo zmieniłoby to działanie ASR. Próg zostaje bez zmian. WN-09
+  dopuszcza zero prób dłuższych niż 5 s, więc jedno zapętlenie wystarczy, by kryterium nie było spełnione;
+  realny wynik to "nie wykazano".
 
 ### Czy liczba prób pozwala wykazać kryterium
 Górna granica przy **zerze błędów** dla 7 nowych osób oraz największa liczba błędów, przy której kryterium

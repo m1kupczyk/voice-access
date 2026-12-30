@@ -34,14 +34,16 @@ def impostor_targets(live: dict[str, Any], speaker: str) -> list[str]:
     """Accounts `speaker` attacks: the next `impostor_accounts` of the group, cyclically.
 
     Within a group every account is attacked equally often, by that many different speakers.
+    Accounts in live["not_enrolled"] (failed enrollment) are left out and not replaced.
     """
+    out = live.get("not_enrolled", ())
     n = int(live["impostor_accounts"])
     for g in live["groups"]:
         if speaker in g:
             if len(g) <= n:
                 raise ValueError(f"group of {speaker} needs more than {n} speakers, has {len(g)}")
             i = g.index(speaker)
-            return [g[(i + k) % len(g)] for k in range(1, n + 1)]
+            return [t for k in range(1, n + 1) if (t := g[(i + k) % len(g)]) not in out]
     raise ValueError(f"{speaker} is in no group (own_corpus.series.*.live.groups)")
 
 
@@ -113,7 +115,7 @@ def run_block(db_path: str | Path, out: Path, live: dict[str, Any], speaker: str
             if not ans:
                 print("  no new attempt in the database")
                 continue
-            # failed before the API logged an attempt (e.g. an undecodable upload)
+            # failed before the API logged an attempt (e.g. an undecodable or silent upload)
             now = datetime.now().astimezone().isoformat(timespec="seconds")
             append(out, dict.fromkeys(COLUMNS, "") | {
                 "speaker": speaker, "block": block, "playback": playback, "distance": distance,
@@ -151,6 +153,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--distance", type=int, default=None, help="playback distance in cm")
     ap.add_argument("--first-after-start", action="store_true",
                     help="the next attempt is the first one since the server was started")
+    ap.add_argument("--not-enrolled", action="append", default=[], metavar="SPEAKER",
+                    help="impostor block: person whose enrollment failed, so has no account")
     ap.add_argument("--db", default=None, help="default: api.db_path")
     ap.add_argument("--config", default=DEFAULT_CONFIG_PATH, help="e.g. a rehearsal config")
     args = ap.parse_args(argv)
@@ -170,8 +174,12 @@ def main(argv: list[str] | None = None) -> int:
         if not Path(db).is_file():
             raise ValueError(f"database not found: {db}")
         if args.block == "impostor":
+            live["not_enrolled"] = args.not_enrolled
+            enrolled = enrolled_accounts(db)
+            if wrong := sorted(set(args.not_enrolled) & enrolled):
+                raise ValueError(f"--not-enrolled names enrolled accounts: {wrong}")
             targets = impostor_targets(live, args.speaker)
-            if missing := sorted(set(targets) - enrolled_accounts(db)):
+            if missing := sorted(set(targets) - enrolled):
                 raise ValueError(f"impostor block needs enrolled accounts first: {missing}")
             print(f"Attack {live['impostor_per_account']} times each: {', '.join(targets)}")
         check_freeze(cfg)

@@ -12,7 +12,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useHealth } from "@/hooks/useHealth";
 import type { Recording } from "@/hooks/useRecorder";
 import { api } from "@/lib/api";
-import { errorMessage } from "@/lib/errors";
+import { enrollHints, errorMessage } from "@/lib/errors";
 import { fmtNumber } from "@/lib/format";
 import { pinChecks } from "@/lib/pinRules";
 import { count, CYFRA, WSKAZOWKA } from "@/lib/plural";
@@ -70,6 +70,9 @@ export function NewUserPage() {
             <div>
               <h2 className="text-xl font-semibold">Zarejestrowano {done.name}</h2>
               <p className="mt-1 text-sm text-muted-foreground">ID {done.user_id} · nagranie {fmtNumber(done.audio_seconds, 1)} s · nagrań wzorcowych: {done.n_embeddings} · PIN ustawiony</p>
+              {enrollHints(done.quality_warnings).map((hint) => (
+                <p key={hint} className="mt-2 text-sm text-amber-700 dark:text-warning">Zapisano, ale zwróć uwagę. {hint}</p>
+              ))}
             </div>
             <div className="flex flex-wrap justify-center gap-2">
               <Button onClick={reset}><UserPlus /> Kolejny użytkownik</Button>
@@ -116,7 +119,7 @@ export function NewUserPage() {
               <CardTitle>Nagranie swobodnej wypowiedzi</CardTitle>
               <CardDescription>
                 Poproś użytkownika, aby mówił naturalnie (np. o swoim dniu)
-                {health.data ? `: zalecane ok. ${fmtNumber(health.data.quality_hints.min_seconds_enroll, 0)} s mówienia, minimum ${fmtNumber(health.data.min_enroll_speech_seconds, 0)} s mowy (liczonej bez ciszy i pauz; krótsze nagranie serwer odrzuci)` : ""}. Pozostałe wskazówki jakości są tylko poradą.
+                {health.data ? `: zalecane ok. ${fmtNumber(health.data.quality_hints.min_seconds_enroll, 0)} s mówienia, minimum ${fmtNumber(health.data.min_enroll_speech_seconds, 0)} s mowy (liczonej bez ciszy i pauz; krótsze nagranie serwer odrzuci)` : ""}. Serwer sprawdza też głośność, przesterowanie, szum i to, czy mówi jedna osoba; wskazówki poniżej są tylko poradą.
               </CardDescription>
             </CardHeader>
             <CardContent className="flex flex-col gap-4">

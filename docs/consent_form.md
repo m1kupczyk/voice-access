@@ -31,7 +31,10 @@ ani udostępniane podmiotom trzecim. W badaniu biorą udział wyłącznie osoby 
   na jego konto. Wszyscy mówią własnym głosem i znają tylko pseudonimowe identyfikatory.
 - Nagrania głosu uczestnika, w tym odczyt bieżących cyfr nagrany telefonem, są odtwarzane, aby sprawdzić,
   czy system je odrzuci.
-- Dla każdej próby zapisywane są: identyfikatory, godzina, rozpoznany tekst, wyniki liczbowe i decyzja.
+- Dla każdej próby zapisywane są: identyfikatory, godzina, rozpoznany tekst, wyniki liczbowe, decyzja i
+  czasy poszczególnych etapów.
+- Dla każdego nagrania rejestracyjnego zapisywany jest wynik kontroli jakości (bez dźwięku). Jeśli trzy
+  nagrania zostaną odrzucone, konto nie powstaje; uczestnik może dalej brać udział w pozostałych częściach.
 
 Głos jest daną biometryczną, czyli szczególną kategorią danych osobowych w rozumieniu RODO
 (art. 9). Podstawą przetwarzania jest niniejsza wyraźna zgoda.
@@ -39,6 +42,8 @@ Głos jest daną biometryczną, czyli szczególną kategorią danych osobowych w
 ## 3. Przechowywanie
 - Surowe nagrania audio przechowywane są wyłącznie lokalnie, na komputerze osoby prowadzącej
   badanie. Nie są publikowane, wysyłane do usług zewnętrznych ani udostępniane nikomu.
+- Wzorce głosu są w bazie zaszyfrowane; klucz jest przechowywany osobno. Same nagrania nie są szyfrowane
+  przez program.
 - Wzorce głosu, wyniki pojedynczych prób i modele wyuczone na nagraniach również pozostają wyłącznie
   na tym komputerze.
 - **Do publicznego repozytorium i pracy trafiają tylko metryki zbiorcze** (np. odsetek błędów dla całej

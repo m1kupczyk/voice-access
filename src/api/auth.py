@@ -8,7 +8,7 @@ This layer only counts its outcomes and keeps a server-side account state machin
     locked        --lock_minutes elapsed (0: never) or admin unlock-->  active
     voice or PIN success: session created, counters reset, state active
 
-Expired challenges, undecodable uploads and reused nonces are not counted as failures.
+Expired challenges, undecodable or silent uploads and reused nonces are not counted as failures.
 Errors are generic and never reveal whether a login exists. A counted failure (or a voice
 refusal to the client holding a login challenge) carries only the next step, the attempts left
 and, when locked, locked_until; never a score.
@@ -32,6 +32,8 @@ ACTIVE, PIN_REQUIRED, LOCKED = "active", "pin_required", "locked"
 LOGIN = "login"                    # challenges.purpose and attempts.source of the login flow
 FAILED = "authentication failed"
 VOICE_UNAVAILABLE = "voice login not available"
+VOICE_METHOD, PIN_METHOD = "voice", "pin"
+VOICE_SESSION_REQUIRED = "voice session required"
 PIN_EVENTS = ("pin_ok", "pin_fail", "pin_change_ok", "pin_change_fail")
 # auth_events of login attempts -> (method, granted) for GET /auth/me/attempts
 LOGIN_EVENTS = {"voice_ok": ("voice", True), "voice_fail": ("voice", False),
@@ -40,11 +42,7 @@ STEP_VOICE, STEP_PIN, STEP_LOCKED = "voice", "pin_required", "locked"
 
 
 class AuthError(ApiError):
-    """ApiError with extra JSON fields (e.g. next_step) for the client."""
-
-    def __init__(self, status_code: int, detail: str, **extra: Any) -> None:
-        super().__init__(status_code, detail)
-        self.extra = extra
+    """Refusal of the login policy; extra fields (e.g. next_step) tell the client what to do."""
 
 
 @dataclass(frozen=True)
@@ -204,11 +202,20 @@ class AuthService:
                         admin_id: int | None = None) -> tuple[str, float]:
         token = new_token(int(self.cfg["auth"]["session"]["token_bytes"]))
         now = self.clock()
-        expires = now + 60.0 * self.settings.get("session_ttl_minutes")
+        minutes = float(self.settings.get("session_ttl_minutes"))
+        if method == PIN_METHOD:   # the PIN bypasses the voice check: short, limited session
+            minutes = min(minutes, float(self.cfg["auth"]["session"]["pin_ttl_minutes"]))
+        expires = now + 60.0 * minutes
         self.db.execute("INSERT INTO sessions (token_hash, user_id, admin_id, method, created_at, "
                         "expires_at) VALUES (?, ?, ?, ?, ?, ?)",
                         (token_digest(token), user_id, admin_id, method, now, expires))
         return token, expires
+
+    @staticmethod
+    def require_voice_session(user: Principal) -> None:
+        """403 for a session opened with a PIN (PIN change, enrollment requests)."""
+        if user.method != VOICE_METHOD:
+            raise ApiError(403, VOICE_SESSION_REQUIRED)
 
     def session(self, token: str | None, kind: str) -> Principal | None:
         """Valid (not expired, not revoked) session of `kind` for this token, else None."""
@@ -252,13 +259,14 @@ class AuthService:
         with self.user_lock(uid):
             row = self.normalize(uid)
             if row is None or row["auth_state"] != ACTIVE \
-                    or not self.db.get_embeddings(uid, self.svc.model_name):
+                    or not self.db.count_embeddings(uid, self.svc.model_name):
                 raise AuthError(403, VOICE_UNAVAILABLE)
             ch = self.svc.challenge(uid, purpose=LOGIN)
         return {k: ch[k] for k in ("nonce", "digits", "expires_at", "ttl_seconds")}
 
     def voice_verify(self, nonce: str, data: bytes,
-                     scenario: str | None = None) -> tuple[str, dict[str, Any]]:
+                     scenario: str | None = None,
+                     receive_s: float | None = None) -> tuple[str, dict[str, Any]]:
         """Existing verify on a login challenge; returns (session token, body) on acceptance."""
         ch = self.db.get_challenge(nonce)
         if ch is None or ch.purpose != LOGIN:
@@ -271,7 +279,7 @@ class AuthService:
             if row["auth_state"] != ACTIVE:
                 raise AuthError(401, FAILED, **self.next_step(row))
             try:
-                res = self.svc.verify(uid, nonce, data, scenario, source=LOGIN)
+                res = self.svc.verify(uid, nonce, data, scenario, source=LOGIN, receive_s=receive_s)
             except ApiError as e:
                 if e.status_code == 410:  # expired: not a failed attempt
                     self.event(uid, "voice_expired")
@@ -283,7 +291,7 @@ class AuthService:
             if res["accepted"]:
                 self.set_state(uid, ACTIVE, 0, 0, None)
                 self.event(uid, "voice_ok", attempt_id)
-                token, expires = self._create_session("voice", user_id=uid)
+                token, expires = self._create_session(VOICE_METHOD, user_id=uid)
                 return token, {"authenticated": True, "user_id": uid, "name": row["name"],
                                "method": "voice", "expires_at": expires}
             n = int(row["voice_failures"]) + 1
@@ -317,12 +325,13 @@ class AuthService:
                                 (self.hasher.hash(pin), uid))
             self.set_state(uid, ACTIVE, 0, 0, None)
             self.event(uid, "pin_ok")
-            token, expires = self._create_session("pin", user_id=uid)
+            token, expires = self._create_session(PIN_METHOD, user_id=uid)
         return token, {"authenticated": True, "user_id": uid, "name": row["name"],
                        "method": "pin", "expires_at": expires}
 
     def change_pin(self, user: Principal, current_pin: str, new_pin: str) -> None:
-        """Logged-in user changes the PIN; a wrong current PIN counts as a PIN failure."""
+        """User logged in by voice changes the PIN; a wrong current PIN counts as a PIN failure."""
+        self.require_voice_session(user)   # before the PIN is checked, so nothing is counted
         with self.user_lock(user.id):
             row = self.normalize(user.id)
             if row is None or row["auth_state"] == LOCKED:

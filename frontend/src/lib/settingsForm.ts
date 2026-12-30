@@ -4,7 +4,7 @@ export const SETTING_FIELDS: { key: SettingKey; label: string; help: string; uni
   { key: "voice_max_attempts", label: "Limit prób głosowych", help: "Odrzucone próby głosowe, po których wymagany jest PIN." },
   { key: "pin_max_attempts", label: "Limit prób PIN", help: "Błędne PIN-y, po których konto jest blokowane." },
   { key: "lock_minutes", label: "Czas blokady", help: "0 = do odblokowania przez administratora.", unit: "min" },
-  { key: "session_ttl_minutes", label: "Czas sesji", help: "Bezwzględny czas ważności sesji.", unit: "min" },
+  { key: "session_ttl_minutes", label: "Czas sesji", help: "Bezwzględny czas ważności sesji. Sesja po PIN-ie jest krótsza (auth.session.pin_ttl_minutes w config.yaml).", unit: "min" },
   { key: "pin_length_min", label: "Minimalna długość PIN-u", help: "Dotyczy nowych PIN-ów; istniejące pozostają ważne.", unit: "cyfr" },
   { key: "pin_length_max", label: "Maksymalna długość PIN-u", help: "Dotyczy nowych PIN-ów.", unit: "cyfr" },
 ];

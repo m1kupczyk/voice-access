@@ -1,0 +1,719 @@
+{
+  "consistency": {
+    "thresholds_from_dev": {
+      "error": 0.7133745169834385,
+      "warning": 0.7595411708699404
+    },
+    "n_dev_one_voice": 501,
+    "n_unscored": 5,
+    "eval": {
+      "one_voice": {
+        "n": 499,
+        "n_speakers": 125,
+        "consistency_quantiles": {
+          "min": 0.6424667766070526,
+          "p05": 0.7592798242408602,
+          "p50": 0.8461200528248749,
+          "p95": 0.8948673534258836,
+          "max": 0.9411369897475845
+        },
+        "below_error": {
+          "k": 7,
+          "n": 499,
+          "rate": 0.014028056112224449,
+          "ci": [
+            0.005658113649992845,
+            0.028688565737712758
+          ]
+        },
+        "below_warning": {
+          "k": 25,
+          "n": 499,
+          "rate": 0.050100200400801605,
+          "ci": [
+            0.03268106872669446,
+            0.07307199019971189
+          ]
+        }
+      },
+      "one_voice/20s": {
+        "n": 249,
+        "n_speakers": 125,
+        "consistency_quantiles": {
+          "min": 0.6851133178122374,
+          "p05": 0.7511556824992331,
+          "p50": 0.8403586800740037,
+          "p95": 0.8953391598427092,
+          "max": 0.9411369897475845
+        },
+        "below_error": {
+          "k": 4,
+          "n": 249,
+          "rate": 0.01606425702811245,
+          "ci": [
+            0.004393869767372394,
+            0.040617817521352136
+          ]
+        },
+        "below_warning": {
+          "k": 15,
+          "n": 249,
+          "rate": 0.060240963855421686,
+          "ci": [
+            0.034104966844496334,
+            0.09741266929948118
+          ]
+        }
+      },
+      "one_voice/40s": {
+        "n": 250,
+        "n_speakers": 125,
+        "consistency_quantiles": {
+          "min": 0.6424667766070526,
+          "p05": 0.774074444990555,
+          "p50": 0.8509361323000937,
+          "p95": 0.8945728388967342,
+          "max": 0.9303815568260678
+        },
+        "below_error": {
+          "k": 3,
+          "n": 250,
+          "rate": 0.012,
+          "ci": [
+            0.0024815582547030404,
+            0.034666614574743924
+          ]
+        },
+        "below_warning": {
+          "k": 10,
+          "n": 250,
+          "rate": 0.04,
+          "ci": [
+            0.019345498505264534,
+            0.0723293554903805
+          ]
+        }
+      },
+      "two_voices": {
+        "n": 499,
+        "n_speakers": 125,
+        "consistency_quantiles": {
+          "min": -0.11632300455529203,
+          "p05": 0.03191067570379282,
+          "p50": 0.2636526631476484,
+          "p95": 0.5622634356123163,
+          "max": 0.7209836671744558
+        },
+        "below_error": {
+          "k": 497,
+          "n": 499,
+          "rate": 0.9959919839679359,
+          "ci": [
+            0.9855972664718916,
+            0.9995142415690678
+          ]
+        },
+        "below_warning": {
+          "k": 499,
+          "n": 499,
+          "rate": 1.0,
+          "ci": [
+            0.9926347136480117,
+            1.0
+          ]
+        }
+      },
+      "two_voices/other_sex": {
+        "n": 253,
+        "n_speakers": 120,
+        "consistency_quantiles": {
+          "min": -0.07600960721722648,
+          "p05": -0.0008924906433801368,
+          "p50": 0.20650454791693035,
+          "p95": 0.5148189625794082,
+          "max": 0.6821746929246125
+        },
+        "below_error": {
+          "k": 253,
+          "n": 253,
+          "rate": 1.0,
+          "ci": [
+            0.9855252302930758,
+            1.0
+          ]
+        },
+        "below_warning": {
+          "k": 253,
+          "n": 253,
+          "rate": 1.0,
+          "ci": [
+            0.9855252302930758,
+            1.0
+          ]
+        }
+      },
+      "two_voices/same_sex": {
+        "n": 246,
+        "n_speakers": 120,
+        "consistency_quantiles": {
+          "min": -0.11632300455529203,
+          "p05": 0.08251061888502242,
+          "p50": 0.33205889183869564,
+          "p95": 0.584064943155943,
+          "max": 0.7209836671744558
+        },
+        "below_error": {
+          "k": 244,
+          "n": 246,
+          "rate": 0.991869918699187,
+          "ci": [
+            0.9709415767452915,
+            0.9990138884771572
+          ]
+        },
+        "below_warning": {
+          "k": 246,
+          "n": 246,
+          "rate": 1.0,
+          "ci": [
+            0.9851164268617835,
+            1.0
+          ]
+        }
+      },
+      "two_voices_0.25": {
+        "n": 249,
+        "n_speakers": 125,
+        "consistency_quantiles": {
+          "min": -0.11632300455529203,
+          "p05": 0.003112652325258449,
+          "p50": 0.19202723143624612,
+          "p95": 0.5832473296794533,
+          "max": 0.7209836671744558
+        },
+        "below_error": {
+          "k": 247,
+          "n": 249,
+          "rate": 0.9919678714859438,
+          "ci": [
+            0.9712880049070269,
+            0.9990257874956304
+          ]
+        },
+        "below_warning": {
+          "k": 249,
+          "n": 249,
+          "rate": 1.0,
+          "ci": [
+            0.9852944219660208,
+            1.0
+          ]
+        }
+      },
+      "two_voices_0.25/20s": {
+        "n": 124,
+        "n_speakers": 124,
+        "consistency_quantiles": {
+          "min": -0.07600960721722648,
+          "p05": -0.0028277221716627135,
+          "p50": 0.2289741236488158,
+          "p95": 0.6609455939337618,
+          "max": 0.7209836671744558
+        },
+        "below_error": {
+          "k": 122,
+          "n": 124,
+          "rate": 0.9838709677419355,
+          "ci": [
+            0.9429510278613527,
+            0.9980406958430829
+          ]
+        },
+        "below_warning": {
+          "k": 124,
+          "n": 124,
+          "rate": 1.0,
+          "ci": [
+            0.970689118910225,
+            1.0
+          ]
+        }
+      },
+      "two_voices_0.25/40s": {
+        "n": 125,
+        "n_speakers": 125,
+        "consistency_quantiles": {
+          "min": -0.11632300455529203,
+          "p05": 0.03165747654825561,
+          "p50": 0.18019845998190018,
+          "p95": 0.3444804978755014,
+          "max": 0.377057240374677
+        },
+        "below_error": {
+          "k": 125,
+          "n": 125,
+          "rate": 1.0,
+          "ci": [
+            0.9709201628635685,
+            1.0
+          ]
+        },
+        "below_warning": {
+          "k": 125,
+          "n": 125,
+          "rate": 1.0,
+          "ci": [
+            0.9709201628635685,
+            1.0
+          ]
+        }
+      },
+      "two_voices_0.5": {
+        "n": 250,
+        "n_speakers": 125,
+        "consistency_quantiles": {
+          "min": -0.05537941387456331,
+          "p05": 0.07705730717069181,
+          "p50": 0.3761960623942645,
+          "p95": 0.5571367754820529,
+          "max": 0.6458589004118453
+        },
+        "below_error": {
+          "k": 250,
+          "n": 250,
+          "rate": 1.0,
+          "ci": [
+            0.9853528113643196,
+            1.0
+          ]
+        },
+        "below_warning": {
+          "k": 250,
+          "n": 250,
+          "rate": 1.0,
+          "ci": [
+            0.9853528113643196,
+            1.0
+          ]
+        }
+      },
+      "two_voices_0.5/20s": {
+        "n": 125,
+        "n_speakers": 125,
+        "consistency_quantiles": {
+          "min": -0.05537941387456331,
+          "p05": 0.049091487313862994,
+          "p50": 0.22687196279185207,
+          "p95": 0.4374094293407714,
+          "max": 0.5114644103255819
+        },
+        "below_error": {
+          "k": 125,
+          "n": 125,
+          "rate": 1.0,
+          "ci": [
+            0.9709201628635685,
+            1.0
+          ]
+        },
+        "below_warning": {
+          "k": 125,
+          "n": 125,
+          "rate": 1.0,
+          "ci": [
+            0.9709201628635685,
+            1.0
+          ]
+        }
+      },
+      "two_voices_0.5/40s": {
+        "n": 125,
+        "n_speakers": 125,
+        "consistency_quantiles": {
+          "min": 0.17411190808276159,
+          "p05": 0.31658002086202025,
+          "p50": 0.46744327505599287,
+          "p95": 0.5664475407391821,
+          "max": 0.6458589004118453
+        },
+        "below_error": {
+          "k": 125,
+          "n": 125,
+          "rate": 1.0,
+          "ci": [
+            0.9709201628635685,
+            1.0
+          ]
+        },
+        "below_warning": {
+          "k": 125,
+          "n": 125,
+          "rate": 1.0,
+          "ci": [
+            0.9709201628635685,
+            1.0
+          ]
+        }
+      }
+    },
+    "note": "rate CIs assume independent recordings; each reader appears several times"
+  },
+  "signal": {
+    "n_recordings": 2,
+    "n_speakers": 1,
+    "rows": [
+      {
+        "recording": 1,
+        "fault": "none",
+        "value": 0.0,
+        "speech_seconds": 48.245,
+        "speech_dbfs": -29.81942322711695,
+        "snr_db": 39.31116478479765,
+        "clip_fraction": 0.0,
+        "consistency": 0.8954820150614082,
+        "cosine_to_other_session": 0.8985774484817782
+      },
+      {
+        "recording": 1,
+        "fault": "gain_db",
+        "value": -10.0,
+        "speech_seconds": 48.245,
+        "speech_dbfs": -39.819435760048194,
+        "snr_db": 39.26191213893537,
+        "clip_fraction": 0.0,
+        "consistency": 0.8965214561190646,
+        "cosine_to_other_session": 0.8977364746072993
+      },
+      {
+        "recording": 1,
+        "fault": "gain_db",
+        "value": -20.0,
+        "speech_seconds": 48.235,
+        "speech_dbfs": -49.82101070403543,
+        "snr_db": 39.31980373497166,
+        "clip_fraction": 0.0,
+        "consistency": 0.892052009208514,
+        "cosine_to_other_session": 0.8950571138476843
+      },
+      {
+        "recording": 1,
+        "fault": "gain_db",
+        "value": -25.0,
+        "speech_seconds": 48.235,
+        "speech_dbfs": -54.81841697685454,
+        "snr_db": 38.458387400186375,
+        "clip_fraction": 0.0,
+        "consistency": 0.8898642064019714,
+        "cosine_to_other_session": 0.8883160152461574
+      },
+      {
+        "recording": 1,
+        "fault": "gain_db",
+        "value": -30.0,
+        "speech_seconds": 48.265,
+        "speech_dbfs": -59.82088115414281,
+        "snr_db": 38.29319153602472,
+        "clip_fraction": 0.0,
+        "consistency": 0.8909431439047667,
+        "cosine_to_other_session": 0.8662187336019237
+      },
+      {
+        "recording": 1,
+        "fault": "gain_db",
+        "value": -40.0,
+        "speech_seconds": 48.5,
+        "speech_dbfs": -69.84280117190772,
+        "snr_db": 61.63884260827756,
+        "clip_fraction": 0.0,
+        "consistency": 0.8862622781774961,
+        "cosine_to_other_session": 0.80590721038489
+      },
+      {
+        "recording": 1,
+        "fault": "clip_gain_db",
+        "value": 6.0,
+        "speech_seconds": 48.245,
+        "speech_dbfs": -23.819423873351752,
+        "snr_db": 39.31116465746135,
+        "clip_fraction": 0.0,
+        "consistency": 0.8954820807817133,
+        "cosine_to_other_session": 0.8985773853772495
+      },
+      {
+        "recording": 1,
+        "fault": "clip_gain_db",
+        "value": 12.0,
+        "speech_seconds": 48.245,
+        "speech_dbfs": -17.819426132585367,
+        "snr_db": 39.3113254794833,
+        "clip_fraction": 2.0833333333333334e-06,
+        "consistency": 0.8954831631531565,
+        "cosine_to_other_session": 0.8985767961112184
+      },
+      {
+        "recording": 1,
+        "fault": "clip_gain_db",
+        "value": 18.0,
+        "speech_seconds": 48.645,
+        "speech_dbfs": -11.969359544536125,
+        "snr_db": 39.18004414861335,
+        "clip_fraction": 0.004319791666666667,
+        "consistency": 0.8916838985354147,
+        "cosine_to_other_session": 0.8954138910442243
+      },
+      {
+        "recording": 1,
+        "fault": "clip_gain_db",
+        "value": 24.0,
+        "speech_seconds": 51.35,
+        "speech_dbfs": -7.529293110377788,
+        "snr_db": 37.624807906472775,
+        "clip_fraction": 0.055969791666666664,
+        "consistency": 0.8740651568387263,
+        "cosine_to_other_session": 0.7982289927942512
+      },
+      {
+        "recording": 1,
+        "fault": "clip_gain_db",
+        "value": 30.0,
+        "speech_seconds": 55.14,
+        "speech_dbfs": -4.789808726226411,
+        "snr_db": 34.36547334237897,
+        "clip_fraction": 0.18626666666666666,
+        "consistency": 0.8554728286147227,
+        "cosine_to_other_session": 0.628060180329717
+      },
+      {
+        "recording": 1,
+        "fault": "noise_db",
+        "value": -20.0,
+        "speech_seconds": 59.995,
+        "speech_dbfs": -30.770549356721286,
+        "snr_db": 20.01392986949339,
+        "clip_fraction": 0.0,
+        "consistency": 0.8764735535919573,
+        "cosine_to_other_session": 0.7743483721988775
+      },
+      {
+        "recording": 1,
+        "fault": "noise_db",
+        "value": -10.0,
+        "speech_seconds": 59.995,
+        "speech_dbfs": -30.40264410760284,
+        "snr_db": 10.588407744710391,
+        "clip_fraction": 0.0,
+        "consistency": 0.8317416087224623,
+        "cosine_to_other_session": 0.6367536957737095
+      },
+      {
+        "recording": 1,
+        "fault": "noise_db",
+        "value": -5.0,
+        "speech_seconds": 59.995,
+        "speech_dbfs": -29.624225422888312,
+        "snr_db": 6.407307464894863,
+        "clip_fraction": 0.0,
+        "consistency": 0.8107390768721974,
+        "cosine_to_other_session": 0.5302339819561236
+      },
+      {
+        "recording": 1,
+        "fault": "noise_db",
+        "value": 0.0,
+        "speech_seconds": 59.995,
+        "speech_dbfs": -27.802087102482012,
+        "snr_db": 3.3008366912243368,
+        "clip_fraction": 0.0,
+        "consistency": 0.8369610117517869,
+        "cosine_to_other_session": 0.4113756595737054
+      },
+      {
+        "recording": 1,
+        "fault": "noise_db",
+        "value": 5.0,
+        "speech_seconds": 59.995,
+        "speech_dbfs": -24.60794327725142,
+        "snr_db": 1.5370767782273553,
+        "clip_fraction": 0.0,
+        "consistency": 0.8084950804206115,
+        "cosine_to_other_session": 0.33255728463883316
+      },
+      {
+        "recording": 2,
+        "fault": "none",
+        "value": 0.0,
+        "speech_seconds": 46.74,
+        "speech_dbfs": -29.432857942591585,
+        "snr_db": 34.75460150613935,
+        "clip_fraction": 0.0,
+        "consistency": 0.8927981382107831,
+        "cosine_to_other_session": 0.8985774484817782
+      },
+      {
+        "recording": 2,
+        "fault": "gain_db",
+        "value": -10.0,
+        "speech_seconds": 46.74,
+        "speech_dbfs": -39.432860939562644,
+        "snr_db": 34.77086822014012,
+        "clip_fraction": 0.0,
+        "consistency": 0.8918549090494087,
+        "cosine_to_other_session": 0.8988168002479581
+      },
+      {
+        "recording": 2,
+        "fault": "gain_db",
+        "value": -20.0,
+        "speech_seconds": 46.71,
+        "speech_dbfs": -49.43239382348399,
+        "snr_db": 34.814007688118934,
+        "clip_fraction": 0.0,
+        "consistency": 0.8890322467760334,
+        "cosine_to_other_session": 0.9020693207391254
+      },
+      {
+        "recording": 2,
+        "fault": "gain_db",
+        "value": -25.0,
+        "speech_seconds": 46.73,
+        "speech_dbfs": -54.43176483072663,
+        "snr_db": 34.386579223919995,
+        "clip_fraction": 0.0,
+        "consistency": 0.8900878555737398,
+        "cosine_to_other_session": 0.9011830724162039
+      },
+      {
+        "recording": 2,
+        "fault": "gain_db",
+        "value": -30.0,
+        "speech_seconds": 46.74,
+        "speech_dbfs": -59.4335003715915,
+        "snr_db": 33.86985296068905,
+        "clip_fraction": 0.0,
+        "consistency": 0.8895771409571249,
+        "cosine_to_other_session": 0.9017836025410173
+      },
+      {
+        "recording": 2,
+        "fault": "gain_db",
+        "value": -40.0,
+        "speech_seconds": 46.86,
+        "speech_dbfs": -69.44552807415437,
+        "snr_db": 40.769897023299166,
+        "clip_fraction": 0.0,
+        "consistency": 0.8612021680367639,
+        "cosine_to_other_session": 0.8916805835450794
+      },
+      {
+        "recording": 2,
+        "fault": "clip_gain_db",
+        "value": 6.0,
+        "speech_seconds": 46.74,
+        "speech_dbfs": -23.432857735899944,
+        "snr_db": 34.7546013021537,
+        "clip_fraction": 0.0,
+        "consistency": 0.8927981379398412,
+        "cosine_to_other_session": 0.8985774344924133
+      },
+      {
+        "recording": 2,
+        "fault": "clip_gain_db",
+        "value": 12.0,
+        "speech_seconds": 47.34,
+        "speech_dbfs": -17.52961426894615,
+        "snr_db": 34.67309779064663,
+        "clip_fraction": 0.0002,
+        "consistency": 0.8926244387656829,
+        "cosine_to_other_session": 0.9008793913249897
+      },
+      {
+        "recording": 2,
+        "fault": "clip_gain_db",
+        "value": 18.0,
+        "speech_seconds": 49.78,
+        "speech_dbfs": -11.993959691559542,
+        "snr_db": 34.214740792655675,
+        "clip_fraction": 0.005047916666666667,
+        "consistency": 0.8908981226797106,
+        "cosine_to_other_session": 0.9026356637154127
+      },
+      {
+        "recording": 2,
+        "fault": "clip_gain_db",
+        "value": 24.0,
+        "speech_seconds": 54.65,
+        "speech_dbfs": -7.760649120712459,
+        "snr_db": 32.449556327533344,
+        "clip_fraction": 0.0551,
+        "consistency": 0.8559573156497107,
+        "cosine_to_other_session": 0.8160545018679265
+      },
+      {
+        "recording": 2,
+        "fault": "clip_gain_db",
+        "value": 30.0,
+        "speech_seconds": 57.455,
+        "speech_dbfs": -4.880156921035625,
+        "snr_db": 29.33042698452163,
+        "clip_fraction": 0.18743854166666668,
+        "consistency": 0.8746294393650402,
+        "cosine_to_other_session": 0.6491976077909504
+      },
+      {
+        "recording": 2,
+        "fault": "noise_db",
+        "value": -20.0,
+        "speech_seconds": 48.305,
+        "speech_dbfs": -29.56124812782032,
+        "snr_db": 20.811759409129888,
+        "clip_fraction": 0.0,
+        "consistency": 0.8293203248340953,
+        "cosine_to_other_session": 0.8530343014130012
+      },
+      {
+        "recording": 2,
+        "fault": "noise_db",
+        "value": -10.0,
+        "speech_seconds": 59.995,
+        "speech_dbfs": -30.17436639814254,
+        "snr_db": 10.53859441705389,
+        "clip_fraction": 0.0,
+        "consistency": 0.8265214368701993,
+        "cosine_to_other_session": 0.7373565312209049
+      },
+      {
+        "recording": 2,
+        "fault": "noise_db",
+        "value": -5.0,
+        "speech_seconds": 59.995,
+        "speech_dbfs": -29.40338483660118,
+        "snr_db": 6.398362529902741,
+        "clip_fraction": 0.0,
+        "consistency": 0.7924376182794461,
+        "cosine_to_other_session": 0.56830093746036
+      },
+      {
+        "recording": 2,
+        "fault": "noise_db",
+        "value": 0.0,
+        "speech_seconds": 59.995,
+        "speech_dbfs": -27.57945718994109,
+        "snr_db": 3.2912262909649677,
+        "clip_fraction": 0.0,
+        "consistency": 0.8309632268426995,
+        "cosine_to_other_session": 0.4212360965935866
+      },
+      {
+        "recording": 2,
+        "fault": "noise_db",
+        "value": 5.0,
+        "speech_seconds": 59.995,
+        "speech_dbfs": -24.389986663687626,
+        "snr_db": 1.5124399602372662,
+        "clip_fraction": 0.0,
+        "consistency": 0.8093634855472074,
+        "cosine_to_other_session": 0.3384967957418415
+      }
+    ]
+  }
+}

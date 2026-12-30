@@ -1,0 +1,16 @@
+{
+  "experiment": "regression",
+  "run_id": "pre_multi1_final",
+  "seed": 1234,
+  "num_threads": 1,
+  "git_commit": "f3bc7185327f2848be3f5511146b87de0a31cbb8",
+  "git_dirty": true,
+  "git_dirty_files": [
+    "PLAN.md",
+    "README.md",
+    "RECORDING_PROTOCOL.md",
+    "docs/ANALYSIS_PLAN.md",
+    "docs/REQUIREMENTS.md",
+    "docs/SECURITY.md"
+  ]
+}

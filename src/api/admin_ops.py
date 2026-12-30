@@ -14,7 +14,7 @@ from src.api.enroll_requests import EnrollRequests
 from src.api.service import OPERATOR_SOURCE, ApiError
 from src.api.settings import SettingsError
 from src.config import DEFAULT_CONFIG_PATH
-from src.eval.live_stats import UNLABELED, aggregate
+from src.eval.live_stats import UNLABELED, aggregate, enrollment_stats
 from src.eval.metrics import rate_with_ci
 
 PROJECT_ROOT = DEFAULT_CONFIG_PATH.parent
@@ -102,7 +102,7 @@ class AdminOps:
     def add_sample(self, admin: Principal, user_id: int, audio: bytes) -> dict[str, Any]:
         """One more enrollment embedding (served model); the template stays their mean."""
         self._user(user_id)
-        before = len(self.db.get_embeddings(user_id, self.svc.model_name))
+        before = self.db.count_embeddings(user_id, self.svc.model_name)
         res = self.svc.add_sample(user_id, audio)
         self.auth.audit(admin, "add_sample", f"user:{user_id}", {"n_embeddings": before},
                         {"n_embeddings": res["n_embeddings"], "model_name": res["model_name"],
@@ -278,6 +278,7 @@ class AdminOps:
             "thresholds": {"speaker": self.svc.threshold, "cm": self.svc.replay_threshold},
             "histograms": {"speaker_score": self._histograms(rows, "score"),
                            "cm_score": self._histograms(rows, "cm_score")},
+            "enrollment": enrollment_stats(self.db.list_enrollments()),
             "daily_source": daily_source,
             "daily": self.daily(days, tz_offset_minutes, daily_source),
         }

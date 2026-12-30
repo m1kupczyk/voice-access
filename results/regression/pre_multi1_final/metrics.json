@@ -1,0 +1,59 @@
+{
+  "n_clips": 434,
+  "n_asr_clips": 120,
+  "template_sha256": {
+    "asr": "7e3e7329309dead466c4eee27244aa644c49b8cd7a2006c45aa60c8a102c7e17",
+    "scores": "7e3e7329309dead466c4eee27244aa644c49b8cd7a2006c45aa60c8a102c7e17"
+  },
+  "counts": {
+    "asr/digits": {
+      "n": 60,
+      "score_ok": 60,
+      "cm_ok": 60,
+      "digits_ok": 57,
+      "accepted": 57
+    },
+    "asr/replay": {
+      "n": 60,
+      "score_ok": 12,
+      "cm_ok": 0,
+      "digits_ok": 52,
+      "accepted": 0
+    },
+    "scores/free": {
+      "n": 2,
+      "score_ok": 2,
+      "cm_ok": 2
+    },
+    "scores/replay": {
+      "n": 312,
+      "score_ok": 84,
+      "cm_ok": 0
+    }
+  },
+  "sha256": {
+    "inputs": "7ac148ee5d5a07b9ee63111c74e31395cf87f6c0501d5c4e0c7046042948e1da",
+    "speaker_scores": "5b15b602823243ccc8f8326d0a153b860efaba7c646e71ab558554883a2d6152",
+    "cm_scores": "d7473bb84863e7cd82fb09fd6a1dfeaf10b94a49e741c3c5567f19a4581a8ccc",
+    "digits": "f007c6a79326721786c072c7f1650331670bfb557ec0f2479a7642140325ac82",
+    "decisions": "07184a1399c02aced454362e10e8a809dba40320bd7c9fdd39254a529a1b2b85"
+  },
+  "comparison": {
+    "with": "pre_multi1_before",
+    "n_common": 434,
+    "n_only_in_one": 0,
+    "same_template": true,
+    "n_clips_different": {
+      "inputs": 0,
+      "speaker_scores": 0,
+      "cm_scores": 0,
+      "digits": 0,
+      "decisions": 0
+    },
+    "max_abs_diff": {
+      "speaker_score": 0.0,
+      "cm_score": 0.0
+    },
+    "identical": true
+  }
+}

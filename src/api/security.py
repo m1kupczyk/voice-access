@@ -61,9 +61,9 @@ def pin_problem(pin: str, min_len: int, max_len: int, rules: Mapping[str, Any]) 
     if not (pin.isascii() and pin.isdigit()) or not min_len <= len(pin) <= max_len:
         return f"PIN must be {min_len}-{max_len} digits"
     if bool(rules["reject_repeated"]) and len(set(pin)) == 1:
-        return "PIN is too easy to guess"
+        return "PIN must not be one repeated digit"
     if bool(rules["reject_sequential"]) and _is_sequential(pin):
-        return "PIN is too easy to guess"
+        return "PIN must not be a run of digits"
     if pin in {str(p) for p in rules["rejected"]}:
-        return "PIN is too easy to guess"
+        return "PIN is too common"
     return None

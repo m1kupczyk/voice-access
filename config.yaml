@@ -240,13 +240,18 @@ challenge_eval:
 api:
   host: 127.0.0.1
   port: 8000
+  docs_enabled: false                       # true: serve /docs, /redoc and /openapi.json (full endpoint list, no login needed)
   db_path: data/api/voice_access.db         # SQLite; embeddings only, never audio
+  template_encryption:                      # voice templates in the database: AES-256-GCM (src/api/template_crypto.py)
+    key_file: ~/.config/voice-access/template.key   # python -m src.api.admin init-key; mode 0600, never in the repo, cloud or next to a database backup
   speaker_model: ecapa                      # only ECAPA is served; GMM-UBM stays offline
   # Speaker threshold selected on dev and transferred to eval (stage 4, Common Voice SW).
   threshold_file: results/challenge/cv_full_seed1234/metrics.json
   threshold_key: threshold_transfer.threshold   # dotted path inside threshold_file
   challenge_ttl_seconds: 60                 # nonce expiry
   nonce_bytes: 16                           # secrets.token_urlsafe entropy
+  client_timing_max_seconds: 300            # browser times (statistics only): longest accepted, and oldest attempt
+  warmup_at_start: true                     # one dummy pass of ffmpeg and every model before serving
   max_upload_bytes: 10485760                # 10 MiB per upload
   min_audio_seconds: 1.0                    # decoded audio shorter than this is rejected
   # Enrollment (/enroll, /admin/users and its add-sample / re-enroll actions): seconds of speech
@@ -257,6 +262,20 @@ api:
   # this VAD), so the bound stays well below it; 15 s is about the speech in a 20 s recording
   # (quality_hints.min_seconds_enroll) at the speech ratio of those clips.
   min_enroll_speech_seconds: 15.0
+  # Quality of an enrollment recording (src/verification/enroll_quality.py), every way of adding a
+  # template; errors reject (422), warnings only inform. Basis: results/enroll_quality/pre_multi1/.
+  # min_consistency: LibriSpeech dev quantiles (1 % / 5 % of one-reader recordings); detection and
+  # false rejection on other readers are in the same file. Level, clipping and noise rest on only
+  # 2 live recordings of ONE speaker (speech about -30 dBFS, SNR 35-39 dB, no clipping) with made-up
+  # faults, so errors are set where a recording is clearly faulty: 30 dB quieter than those two, 5 %
+  # clipped samples, noise almost as strong as the speech.
+  enroll_quality:
+    noise_percentile: 5                     # noise floor = this percentile of frame energies (dB)
+    clip_level: 0.99                        # |sample| at or above this counts as clipped
+    segment_speech_seconds: 5.0             # voice comparison: parts with at least this much VAD speech
+    max_segments: 6
+    error: {min_speech_dbfs: -60.0, max_clip_fraction: 0.05, min_snr_db: 6.0, min_consistency: 0.7133745169834385}
+    warning: {min_speech_dbfs: -45.0, max_clip_fraction: 0.001, min_snr_db: 15.0, min_consistency: 0.7595411708699404}
   max_name_length: 64
   ffmpeg_bin: ffmpeg                        # decodes browser formats (webm/opus, mp4) via pipes
   ffmpeg_timeout_seconds: 30
@@ -286,17 +305,23 @@ auth:                        # policy layer on top of /verify (roles, PIN fallba
     hash_len: 32
     salt_len: 16
   pin:                       # checked when a PIN is set or changed; lengths are admin settings below
-    # Disabled in the demo configuration; enabling them is recommended in production
-    # (reject_repeated/reject_sequential: true and a list of common PINs, e.g. 1212, 2580).
-    reject_repeated: false   # one digit repeated (0000, 111111)
-    reject_sequential: false # ascending or descending run (1234, 98765)
-    rejected: []             # common PINs to refuse; /health only says whether the list is non-empty
+    # New PINs only: a PIN set earlier keeps working.
+    reject_repeated: true    # one digit repeated (111111)
+    reject_sequential: true  # ascending or descending run (123456, 87654321)
+    # Common PINs of 6-8 digits not caught above: repeated groups, keypad patterns and round numbers.
+    # A short list chosen by hand, not a frequency ranking. Quoted, or leading zeros get lost.
+    rejected: ["112233", "121212", "123123", "123321", "131313", "101010", "100000", "123654", "147258",
+               "159357", "159753", "258000", "258456", "696969", "789456", "112358",
+               "1112222", "1231234", "1234321", "1212121", "1000000", "1472580",
+               "11223344", "12121212", "12341234", "12344321", "10101010", "10203040", "14725836", "10000000"]
   admin:
     password_min_length: 12
     max_attempts: 5          # failed admin logins before a temporary lock
     lock_minutes: 15
   session:
     token_bytes: 32          # secrets.token_urlsafe entropy; only the SHA-256 of the token is stored
+    pin_ttl_minutes: 5       # session opened with a PIN (never longer than session_ttl_minutes); it cannot
+                             # change the PIN or send enrollment requests (docs/SECURITY.md)
     user_cookie: va_session
     admin_cookie: va_admin_session
     cookie_secure: false     # true behind HTTPS; false on http://127.0.0.1
@@ -326,7 +351,7 @@ auth:                        # policy layer on top of /verify (roles, PIN fallba
     pin_max_attempts: {default: 3, min: 1, max: 10}
     lock_minutes: {default: 15, min: 0, max: 10080}   # 0 = locked until admin unlock
     session_ttl_minutes: {default: 30, min: 1, max: 1440}
-    pin_length_min: {default: 4, min: 4, max: 12}
+    pin_length_min: {default: 6, min: 4, max: 12}   # new PINs only; shorter existing PINs keep working
     pin_length_max: {default: 8, min: 4, max: 12}
 
 eval:
@@ -365,6 +390,43 @@ eval:
                results/gmm/gmm_seed4, results/gmm/gmm_seed5]
       - name: ECAPA-TDNN
         runs: [results/ecapa/full_seed1234]
+
+enroll_quality_eval:         # python -m src.eval.enroll_quality: basis of api.enroll_quality
+  results_experiment: enroll_quality
+  workers: 3                 # processes, each with its own ECAPA model
+  dev_fraction: 0.5          # LibriSpeech readers used to set the consistency thresholds
+  durations_s: [20, 40]
+  single_repeats: 2          # one-reader recordings per reader and duration
+  second_voice_fractions: [0.5, 0.25]   # share of the recording read by the second reader
+  false_reject_error: 0.01   # quantile of dev one-reader recordings below which a recording is rejected
+  false_reject_warning: 0.05
+  faults:                    # made-up faults of the own free-speech recordings
+    gain_db: [-10, -20, -25, -30, -40]
+    clip_gain_db: [6, 12, 18, 24, 30]
+    noise_db: [-20, -10, -5, 0, 5]
+
+delete_person:               # python -m src.data.delete_person (consent withdrawn)
+  reports_dir: data/deletion_reports         # gitignored; the reports do not name the person
+  attempt_time_tolerance_seconds: 2.0        # live_log.csv keeps whole seconds
+  public_result_files: [metrics.json, config.yaml, run_info.json, table.md]   # aggregates, kept in results/*/<series>_*/
+
+resource_usage:              # python -m src.eval.resource_usage (separate from the server)
+  results_experiment: resource_usage
+  interval_seconds: 0.5
+  session_log: data/manifests/multi1_resources.csv   # one row before each session; gitignored
+
+slow_attempts:               # python -m src.eval.slow_attempts: what makes an attempt slow
+  results_experiment: slow_attempts
+  clip: spk01/s2/digits_05.wav               # ordinary live digits
+  loop_clip: spk01/s1/replay_phone_100_03.wav   # Whisper repeats one phrase on it, like live test 1 attempt 23
+  repeats: 8                 # back-to-back attempts per clip
+
+score_snapshot:              # python -m src.eval.score_snapshot: API scores on the first corpus, compared between code versions
+  results_experiment: regression   # aggregate counts and checksums only
+  local_dir: data/regression       # per-clip rows (gitignored)
+  enroll_clip: spk01/s1/free_01.wav
+  asr_replays_per_set: 5     # replayed digit clips per session x device x distance that also go through Whisper
+  upload_sample_rate: 48000  # opus input rate, as in the browser
 
 criteria:                    # python -m src.eval.criteria; docs/REQUIREMENTS.md; set after the first series, before multi1
   results_experiment: series_design

@@ -18,7 +18,6 @@ from pydantic import ValidationError
 
 from src.api.admin_ops import AdminOps
 from src.api.auth import AuthService, Principal
-from src.api.enroll_requests import VOICE_METHOD, VOICE_SESSION_REQUIRED
 from src.api.schemas import (
     AdminCreateUserRequest,
     AdminLoginRequest,
@@ -36,6 +35,7 @@ from src.api.schemas import (
 from src.api.service import ApiError
 
 ReadBody = Callable[[Request, int], Awaitable[bytes]]
+ReadTimed = Callable[[Request, int], Awaitable[tuple[bytes, float]]]
 
 
 def _auth(request: Request) -> AuthService:
@@ -100,7 +100,7 @@ def _me(p: Principal) -> dict[str, Any]:
             "expires_at": p.expires_at}
 
 
-def build_router(cfg: dict[str, Any], read_body: ReadBody) -> APIRouter:
+def build_router(cfg: dict[str, Any], read_body: ReadBody, read_timed: ReadTimed) -> APIRouter:
     max_audio = int(cfg["api"]["max_upload_bytes"])
     max_create = int(cfg["auth"]["admin_create_max_body_bytes"])
 
@@ -133,8 +133,9 @@ def build_router(cfg: dict[str, Any], read_body: ReadBody) -> APIRouter:
     @r.post("/auth/voice/verify", response_model=LoginResponse, dependencies=csrf)
     async def voice_verify(request: Request, response: Response, nonce: str = Query(...),
                            scenario: str | None = Query(None)) -> dict[str, Any]:
-        data = await read_body(request, max_audio)
-        token, out = await run_in_threadpool(_auth(request).voice_verify, nonce, data, scenario)
+        data, receive_s = await read_timed(request, max_audio)
+        token, out = await run_in_threadpool(_auth(request).voice_verify, nonce, data, scenario,
+                                             receive_s)
         _set_session_cookie(request, response, _cookie_names(request)[0], token, out["expires_at"])
         return out
 
@@ -177,8 +178,7 @@ def build_router(cfg: dict[str, Any], read_body: ReadBody) -> APIRouter:
 
     @r.post("/auth/me/enroll-requests/sample", dependencies=csrf)
     async def my_sample_request(request: Request, user: UserDep) -> dict[str, Any]:
-        if user.method != VOICE_METHOD:   # before reading the upload
-            raise ApiError(403, VOICE_SESSION_REQUIRED)
+        _auth(request).require_voice_session(user)   # before reading the upload
         audio = await _sample_body(request)
         return await run_in_threadpool(_ops(request).requests.request_sample, user, audio)
 

@@ -15,11 +15,14 @@ const DETAIL_PL: Record<string, string> = {
   "user already exists": "Użytkownik o tej nazwie już istnieje.",
   "empty audio upload": "Nagranie jest puste.",
   "audio decoding timed out": "Nie udało się odczytać nagrania (przekroczony czas).",
-  "PIN is too easy to guess": "PIN jest zbyt łatwy do odgadnięcia.",
+  "no speech in the recording": "W nagraniu nie słychać głosu. Sprawdź, czy mikrofon nie jest wyciszony i czy wybrano właściwy, a potem nagraj ponownie.",
+  "PIN must not be one repeated digit": "PIN nie może być jedną powtórzoną cyfrą (np. 111111). Wybierz inny.",
+  "PIN must not be a run of digits": "PIN nie może być ciągiem kolejnych cyfr (np. 123456 lub 654321). Wybierz inny.",
+  "PIN is too common": "Ten PIN jest zbyt popularny i łatwy do odgadnięcia. Wybierz inny, np. losowe cyfry.",
   "no PIN set; ask the administrator": "Konto nie ma ustawionego PIN-u. Skontaktuj się z administratorem.",
   "audio_base64 is not valid base64": "Nieprawidłowe dane nagrania.",
   "network error": "Brak połączenia z serwerem.",
-  "voice session required": "Dogranie próbki jest możliwe tylko po zalogowaniu głosem (nie PIN-em).",
+  "voice session required": "Ta czynność wymaga zalogowania głosem. Sesja otwarta PIN-em ma ograniczone uprawnienia.",
   "too many requests today": "Wykorzystano dzienny limit wniosków. Spróbuj jutro.",
   "a request is already pending": "Masz już oczekujący wniosek. Poczekaj na decyzję administratora.",
   "request is not pending": "Wniosek nie oczekuje już na decyzję (rozpatrzony lub wygasły).",
@@ -56,9 +59,27 @@ const STATUS_PL: Record<number, string> = {
   422: "Nieprawidłowe dane.",
 };
 
+/** What to improve, for every reason of src/verification/enroll_quality.py. */
+const ENROLL_REASON_PL: Record<string, string> = {
+  speech_too_short: "Za mało mowy: mów dłużej, bez długich przerw.",
+  too_quiet: "Za cicho: podejdź bliżej do mikrofonu lub mów głośniej.",
+  clipping: "Dźwięk jest przesterowany: odsuń się od mikrofonu, mów ciszej lub zmniejsz poziom wejścia.",
+  noisy: "Za duży szum w tle: zamknij okna, wyłącz głośne urządzenia lub zmień pomieszczenie.",
+  mixed_voices: "Głos zmienia się w trakcie nagrania: mówić może tylko jedna osoba, cały czas do mikrofonu.",
+};
+
+/** Polish hints for enrollment quality codes; unknown codes are skipped. */
+export function enrollHints(codes: unknown): string[] {
+  if (!Array.isArray(codes)) return [];
+  return codes.map((c) => ENROLL_REASON_PL[String(c)]).filter((t): t is string => t !== undefined);
+}
+
 /** Polish message for any error thrown by the API client (or anything else). */
 export function errorMessage(err: unknown): string {
   if (err instanceof ApiError) {
+    if (err.detail === "enrollment recording rejected") {
+      return ["Nagranie odrzucone.", ...enrollHints(err.body.reasons), "Nagraj ponownie."].join(" ");
+    }
     const exact = DETAIL_PL[err.detail];
     if (exact) return exact;
     for (const [re, fmt] of PATTERNS) {

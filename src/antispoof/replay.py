@@ -88,6 +88,10 @@ def _check_training(feats: Sequence[np.ndarray], labels: Sequence[int]) -> np.nd
     return y
 
 
+class NoFramesError(ValueError):
+    """The clip has no speech frame left to score (silence, a click)."""
+
+
 class ReplayDetector(ABC):
     """Common interface: fit on per-clip LFCC matrices, score audio or features."""
 
@@ -121,7 +125,7 @@ class ReplayDetector(ABC):
                              "it cannot score raw audio")
         feats = self.features(audio)
         if feats.shape[0] == 0:
-            raise ValueError("replay CM: no frames left after VAD")
+            raise NoFramesError("replay CM: no frames left after VAD")
         return self.score_features(feats)
 
     def save(self, path: str | Path) -> None:

@@ -29,7 +29,7 @@ from src.repro import REPO_ROOT, git_commit_hash, git_dirty_files
 
 SYSTEM_PATHS = ("src", "frontend", "config.yaml", "requirements.lock.txt")  # tracked, at HEAD
 PACKAGES = ("torch", "torchaudio", "speechbrain", "openai-whisper", "numpy", "scipy", "librosa",
-            "soundfile", "sounddevice", "fastapi")
+            "soundfile", "sounddevice", "fastapi", "cryptography")
 FREEZE_FILE = "freeze.json"
 
 

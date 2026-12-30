@@ -19,6 +19,7 @@ import { GRANTED_REDIRECT_MS, LOGIN_PIN_MAX, LOGIN_PIN_MIN } from "@/lib/constan
 import { errorMessage, loginFailure } from "@/lib/errors";
 import { fmtClock, fmtTime } from "@/lib/format";
 import { attemptsLeft, GLOSOWA, PIN_ATTEMPT } from "@/lib/plural";
+import { reportTiming } from "@/lib/timing";
 
 type Step =
   | { kind: "login"; notice?: string }
@@ -79,10 +80,14 @@ export function LoginPage() {
     if (step.kind !== "challenge") return;
     const { nonce } = step;
     setStep({ kind: "verifying" });
+    const sentAt = performance.now();
+    let answeredAt = sentAt;
     try {
       await api.voiceVerify(nonce, rec.blob);
+      answeredAt = performance.now();
       await granted("voice");
     } catch (e) {
+      if (answeredAt === sentAt) answeredAt = performance.now();
       const f = loginFailure(e);
       if (e instanceof ApiError && e.status === 410) {
         setStep({ kind: "denied", message: "Wyzwanie wygasło przed wysłaniem nagrania. Ta próba nie została policzona.", attemptsLeft: f?.attempts_remaining });
@@ -99,6 +104,7 @@ export function LoginPage() {
         setStep({ kind: "denied", message: errorMessage(e) });
       }
     }
+    void reportTiming(nonce, rec, sentAt, answeredAt);
   };
 
   const onPin = async (pin: string) => {
@@ -210,6 +216,7 @@ export function LoginPage() {
               </CardHeader>
               <CardContent className="flex flex-col gap-4">
                 {step.notice && <p className="rounded-md border border-warning/40 bg-warning/10 p-3 text-sm" role="status">{step.notice}</p>}
+                <p className="text-sm text-muted-foreground">Po PIN-ie sesja jest krótka, bez zmiany PIN-u i bez składania wniosków.</p>
                 {step.error && <p className="text-center text-sm font-medium text-destructive" role="alert">{step.error}</p>}
                 {step.attemptsLeft !== undefined && (
                   <p className="text-center text-sm font-medium text-muted-foreground">{attemptsLeft(step.attemptsLeft, PIN_ATTEMPT)}</p>

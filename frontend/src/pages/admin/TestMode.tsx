@@ -19,6 +19,7 @@ import { api } from "@/lib/api";
 import { TEST_SERIES_KEY } from "@/lib/constants";
 import { errorMessage } from "@/lib/errors";
 import { fmtNumber, fmtTime, SCENARIO_PL } from "@/lib/format";
+import { reportTiming } from "@/lib/timing";
 import type { OperatorChallenge, VerifyResult } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -57,9 +58,12 @@ export function TestModePage() {
   const onRecording = async (rec: Recording) => {
     if (!active) return;
     setBusy(true);
+    const sentAt = performance.now();
     try {
       const r = await api.operatorVerify(active.user_id, active.nonce, active.scenario, rec.blob);
+      const answeredAt = performance.now();
       setResult(r);
+      void reportTiming(active.nonce, rec, sentAt, answeredAt);
       void qc.invalidateQueries({ queryKey: ["test-series"] });
       void qc.invalidateQueries({ queryKey: ["admin-stats"] });
       void qc.invalidateQueries({ queryKey: ["admin-attempts"] });

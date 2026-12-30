@@ -320,6 +320,8 @@ export interface CreateUserResult {
   n_embeddings: number;
   audio_seconds: number;
   speech_seconds: number;
+  /** Quality reasons that did not reject the recording (codes, see lib/errors.ts). */
+  quality_warnings: string[];
   pin_set: boolean;
 }
 
@@ -331,6 +333,8 @@ export interface EnrollSampleResult {
   n_embeddings: number;
   audio_seconds: number;
   speech_seconds: number;
+  /** Quality reasons that did not reject the recording (codes, see lib/errors.ts). */
+  quality_warnings: string[];
   removed?: number;
 }
 
@@ -356,7 +360,8 @@ export interface EnrollRequest {
 
 export interface MyEnrollRequests {
   /** False in a PIN session: a sample can be added only in a session opened by voice. */
-  can_add_sample: boolean;
+  /** False in a session opened with a PIN. */
+  can_request: boolean;
   expire_hours: number;
   /** Requests per user in any 24 h (both kinds); more -> 429. */
   max_per_day: number;
@@ -391,4 +396,13 @@ export interface AdminEnrollRequest extends EnrollRequest {
 export interface AdminEnrollRequests extends Page<AdminEnrollRequest> {
   /** Pending requests in total (all users), for the navigation badge. */
   pending: number;
+}
+
+/** POST /attempt-timing: seconds measured by the browser, statistics only. */
+export interface AttemptTiming {
+  nonce: string;
+  recording_s: number;
+  request_s: number;
+  stop_to_decision_s: number;
+  click_to_decision_s: number;
 }
