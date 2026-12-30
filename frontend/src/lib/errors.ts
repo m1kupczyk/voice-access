@@ -21,7 +21,7 @@ const DETAIL_PL: Record<string, string> = {
   "no PIN set; ask the administrator": "Konto nie ma ustawionego PIN-u. Skontaktuj się z administratorem.",
   "audio_base64 is not valid base64": "Nieprawidłowe dane nagrania.",
   "network error": "Brak połączenia z serwerem.",
-  "voice session required": "Dogranie próbki jest możliwe tylko po zalogowaniu głosem (nie PIN-em).",
+  "voice session required": "Ta czynność wymaga zalogowania głosem. Sesja otwarta PIN-em ma ograniczone uprawnienia.",
   "too many requests today": "Wykorzystano dzienny limit wniosków. Spróbuj jutro.",
   "a request is already pending": "Masz już oczekujący wniosek. Poczekaj na decyzję administratora.",
   "request is not pending": "Wniosek nie oczekuje już na decyzję (rozpatrzony lub wygasły).",

@@ -320,6 +320,8 @@ auth:                        # policy layer on top of /verify (roles, PIN fallba
     lock_minutes: 15
   session:
     token_bytes: 32          # secrets.token_urlsafe entropy; only the SHA-256 of the token is stored
+    pin_ttl_minutes: 5       # session opened with a PIN (never longer than session_ttl_minutes); it cannot
+                             # change the PIN or send enrollment requests (docs/SECURITY.md)
     user_cookie: va_session
     admin_cookie: va_admin_session
     cookie_secure: false     # true behind HTTPS; false on http://127.0.0.1

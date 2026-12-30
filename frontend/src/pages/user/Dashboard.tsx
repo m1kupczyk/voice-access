@@ -67,15 +67,40 @@ export function DashboardPage() {
               {LOGGED_IN_PL[me.data.method] ?? me.data.method} · sesja ważna do {fmtTime(me.data.expires_at)}
             </p>
           </div>
+          {me.data.method === "pin" && <PinSessionNotice />}
           <SinceLastLogin me={me.data} />
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] [&>*]:min-w-0">
             <AccessHistory />
-            <ChangePin onLocked={() => navigate("/")} />
+            {me.data.method === "pin" ? <ChangePinUnavailable /> : <ChangePin onLocked={() => navigate("/")} />}
           </div>
           <VoiceTemplateRequests onSessionEnded={() => navigate("/")} />
         </div>
       )}
     </UserLayout>
+  );
+}
+
+/** Why a session opened with a PIN can do less; the server enforces it (docs/SECURITY.md). */
+function PinSessionNotice() {
+  return (
+    <p className="flex items-start gap-2 rounded-md border border-warning/40 bg-warning/10 p-3 text-sm" role="status">
+      <KeyRound className="mt-0.5 size-4 shrink-0 text-amber-700 dark:text-warning" aria-hidden="true" />
+      <span>
+        Ta sesja jest krótsza i ma ograniczone uprawnienia, bo PIN nie potwierdza, że to Ty: może go użyć każdy, kto go pozna.
+        Zmiana PIN-u i wnioski o wzorzec głosu wymagają zalogowania głosem. Jeśli logowanie głosem się nie udaje, zgłoś się do administratora.
+      </span>
+    </p>
+  );
+}
+
+function ChangePinUnavailable() {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2"><KeyRound className="size-4" aria-hidden="true" /> Zmiana PIN-u</CardTitle>
+        <CardDescription>Dostępna tylko po zalogowaniu głosem. Nowy PIN może też ustawić administrator.</CardDescription>
+      </CardHeader>
+    </Card>
   );
 }
 
@@ -94,7 +119,7 @@ function SinceLastLogin({ me }: { me: Me }) {
   return (
     <p className="flex items-start gap-2 rounded-md border border-warning/40 bg-warning/10 p-3 text-sm" role="status">
       <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-700 dark:text-warning" aria-hidden="true" />
-      <span>Od ostatniego logowania {failedAttempts(n)} logowania.{prev} Jeśli to nie Ty, zmień PIN i powiadom administratora.</span>
+      <span>Od ostatniego logowania {failedAttempts(n)} logowania.{prev} Jeśli to nie Ty, {me.method === "pin" ? "" : "zmień PIN i "}powiadom administratora.</span>
     </p>
   );
 }
@@ -227,7 +252,7 @@ function ChangePin({ onLocked }: { onLocked: () => void }) {
   );
 }
 
-/** Own enrollment requests: add a voice sample (voice session only) or ask for re-enrollment in person. */
+/** Own enrollment requests (voice session only): add a voice sample or ask for re-enrollment in person. */
 function VoiceTemplateRequests({ onSessionEnded }: { onSessionEnded: () => void }) {
   const q = useQuery({ queryKey: ["my-enroll-requests"], queryFn: api.myEnrollRequests });
   const health = useHealth();
@@ -296,12 +321,13 @@ function VoiceTemplateRequests({ onSessionEnded }: { onSessionEnded: () => void 
                 </span>
               </p>
             )}
+            {!d!.can_request ? (
+              <p className="text-sm text-muted-foreground">Wnioski można składać tylko po zalogowaniu głosem. Jeśli to niemożliwe, zgłoś się do administratora przy stanowisku.</p>
+            ) : (
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2 [&>*]:min-w-0">
               <div className="flex flex-col gap-3 rounded-lg border p-4">
                 <p className="font-medium">Dograj próbkę</p>
-                {!d!.can_add_sample ? (
-                  <p className="text-sm text-muted-foreground">Dostępne tylko po zalogowaniu głosem. Ta sesja została otwarta PIN-em: wyloguj się i zaloguj głosem.</p>
-                ) : !recording ? (
+                {!recording ? (
                   <>
                     <p className="text-sm text-muted-foreground">Nagraj swobodną wypowiedź. Musi przejść te same kontrole co logowanie głosem (bez cyfr); inaczej wniosek zostanie od razu odrzucony, a próba liczy się jak nieudane logowanie głosem.{minSpeech} Limit wniosków na dobę: {d!.max_per_day}.</p>
                     <Button variant="outline" className="self-start" onClick={() => setRecording(true)} disabled={blocked}><Mic /> Dograj próbkę</Button>
@@ -342,6 +368,7 @@ function VoiceTemplateRequests({ onSessionEnded }: { onSessionEnded: () => void 
                 {reenroll.isError && <p className="text-sm text-destructive" role="alert">{errorMessage(reenroll.error)}</p>}
               </div>
             </div>
+            )}
             {d!.items.length > 0 && (
               <Table>
                 <TableHeader>

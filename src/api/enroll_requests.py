@@ -1,6 +1,6 @@
 """User enrollment requests: one more voice sample or an in-person re-enrollment.
 
-Policy (PLAN.md section 8): a sample request needs a session opened by voice and a recording
+Policy (PLAN.md section 8): requests need a session opened by voice, and a sample a recording
 that passes the speaker check against the current template; it stores the embedding only,
 never audio, and an admin approves it. A re-enrollment request carries no recording: the admin
 re-enrolls the user at the station (POST /admin/users/{id}/reenroll), which approves it.
@@ -15,6 +15,7 @@ from typing import Any
 from src.api.auth import (
     ACTIVE,
     PIN_REQUIRED,
+    VOICE_METHOD,
     VOICE_UNAVAILABLE,
     AuthError,
     AuthService,
@@ -25,9 +26,7 @@ from src.api.service import ApiError, template_errors
 ADD_SAMPLE, REENROLL = "add_sample", "reenroll"
 PENDING, APPROVED, REJECTED, EXPIRED = "pending", "approved", "rejected", "expired"
 STATUSES = (PENDING, APPROVED, REJECTED, EXPIRED)
-VOICE_METHOD = "voice"
 
-VOICE_SESSION_REQUIRED = "voice session required"
 ALREADY_PENDING = "a request is already pending"
 TOO_MANY = "too many requests today"
 DAY_SECONDS = 86400.0
@@ -126,7 +125,7 @@ class EnrollRequests:
             "SELECT * FROM enroll_requests WHERE user_id = ? ORDER BY id DESC LIMIT ?",
             (user.id, int(self.cfg["user_history"]))).fetchall()
         pending = next((r for r in rows if r["status"] == PENDING), None)
-        return {"can_add_sample": user.method == VOICE_METHOD,
+        return {"can_request": user.method == VOICE_METHOD,
                 "expire_hours": float(self.cfg["expire_hours"]),
                 "max_per_day": int(self.cfg["max_per_day"]),
                 "pending": None if pending is None else self._public(pending),
@@ -138,8 +137,7 @@ class EnrollRequests:
         request is rejected at once. A rejected sample is a failed voice attempt in the login
         lockout counter (limit -> pin_required, sessions revoked), so a request is no oracle;
         at most auth.enroll_requests.max_per_day requests per 24 h (429)."""
-        if user.method != VOICE_METHOD:
-            raise ApiError(403, VOICE_SESSION_REQUIRED)
+        self.auth.require_voice_session(user)
         self.expire_due()
         self._check_daily_limit(user.id)
         if self._pending_of(user.id) is not None:
@@ -191,7 +189,8 @@ class EnrollRequests:
         return n
 
     def request_reenroll(self, user: Principal) -> dict[str, Any]:
-        """No recording: the admin re-enrolls the user in person at the station."""
+        """Voice session only, no recording: the admin re-enrolls the user in person at the station."""
+        self.auth.require_voice_session(user)
         self.expire_due()
         self._check_daily_limit(user.id)
         rid = self._insert(user, REENROLL, PENDING)

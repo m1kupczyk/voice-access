@@ -291,6 +291,7 @@ def test_pin_rules_disabled_accept_any_pin(env: Env, pin: str) -> None:
     for _ in range(3):
         voice_login(env, "spk09", ok=False)
     assert env.client.post("/auth/pin", json={"login": "spk09", "pin": pin}).status_code == 200
+    voice_login(env, "spk09", ok=True)   # a PIN session cannot change the PIN
     for cur, new in ((pin, NEW_PIN), (NEW_PIN, pin)):   # weak PIN also accepted on change
         r = env.client.post("/auth/pin/change", json={"current_pin": cur, "new_pin": new})
         assert r.status_code == 200, r.text
@@ -335,6 +336,7 @@ def test_shorter_existing_pin_keeps_working(env: Env) -> None:
     for _ in range(3):
         voice_login(env, "spk01", ok=False)
     assert env.client.post("/auth/pin", json={"login": "spk01", "pin": old}).status_code == 200
+    voice_login(env, "spk01", ok=True)   # a PIN session cannot change the PIN
     r = env.client.post("/auth/pin/change", json={"current_pin": old, "new_pin": "7304"})
     assert r.status_code == 422 and r.json()["detail"] == "PIN must be 6-8 digits"
     r = env.client.post("/auth/pin/change", json={"current_pin": old, "new_pin": NEW_PIN})
@@ -874,22 +876,44 @@ def _admin_list(env: Env, **query: Any) -> dict[str, Any]:
     return r.json()
 
 
-def test_request_sample_pin_session_403(env: Env) -> None:
+def test_pin_session_is_limited(env: Env) -> None:
     uid = create_user(env)
     _pin_session(env)
-    assert env.client.get(REQ).json()["can_add_sample"] is False
-    r = _sample(env)
-    assert (r.status_code, r.json()["detail"]) == (403, "voice session required")
+    assert env.client.get(REQ).json()["can_request"] is False
+    before = env.service.db.get_user(uid)
+    for r in (_sample(env), env.client.post(f"{REQ}/reenroll"),
+              env.client.post("/auth/pin/change", json={"current_pin": PIN, "new_pin": NEW_PIN}),
+              env.client.post("/auth/pin/change", json={"current_pin": "000111", "new_pin": NEW_PIN})):
+        assert (r.status_code, r.json()["detail"]) == (403, "voice session required")
     assert _admin_list(env)["total"] == 0 and _n_emb(env, uid) == 1
-    r = env.client.post(f"{REQ}/reenroll")   # re-enrollment request needs no voice session
-    assert r.status_code == 200 and r.json()["status"] == "pending"
-    assert _admin_list(env)["items"][0]["session_method"] == "pin"
+    after = env.service.db.get_user(uid)   # PIN unchanged, the wrong one not counted
+    assert (after["pin_hash"], after["pin_failures"]) == (before["pin_hash"], 0)
+    assert env.client.get("/auth/me").status_code == 200   # own account and history stay readable
+    assert env.client.get("/auth/me/attempts").status_code == 200
+    env.client.post("/auth/logout")
+    voice_login(env, "spk01", ok=True)   # the same user by voice has full rights
+    assert env.client.post(f"{REQ}/reenroll").json()["status"] == "pending"
+    assert env.client.post("/auth/pin/change", json={"current_pin": PIN, "new_pin": NEW_PIN}).status_code == 200
+
+
+def test_pin_session_is_short(env: Env) -> None:
+    create_user(env)
+    _pin_session(env)
+    minutes = float(env.service.cfg["auth"]["session"]["pin_ttl_minutes"])
+    assert minutes == 5 and env.client.get("/auth/me").json()["expires_at"] == env.clock.t + 60 * minutes
+    env.clock.t += 60 * minutes - 1
+    assert env.client.get("/auth/me").status_code == 200
+    env.clock.t += 2
+    assert env.client.get("/auth/me").status_code == 401
+    env.client.put("/admin/settings", json={"session_ttl_minutes": 2})   # never longer than a voice session
+    _pin_session(env)
+    assert env.client.get("/auth/me").json()["expires_at"] == env.clock.t + 120
 
 
 def test_request_sample_below_threshold_rejected(env: Env) -> None:
     uid = create_user(env)
     assert voice_login(env, "spk01", ok=True).status_code == 200
-    assert env.client.get(REQ).json()["can_add_sample"] is True
+    assert env.client.get(REQ).json()["can_request"] is True
     r = _sample(env, SPEAKER_B_HZ)
     assert r.status_code == 200, r.text
     body = r.json()
@@ -1066,7 +1090,7 @@ def test_request_sample_rejected_by_cm(env: Env) -> None:
     assert (row["cm_threshold"], row["reject_reason"], row["embedding"]) == (0.5, "replay_cm", None)
     item = _admin_list(env)["items"][0]
     assert item["reject_reason"] == "replay_cm" and item["cm_score"] == pytest.approx(0.1)
-    assert _hides_reason(env.client.get(REQ).text.replace("can_add_sample", ""))
+    assert _hides_reason(env.client.get(REQ).text.replace("can_request", ""))
     _enable_cm(env, score=0.9)
     r = _sample(env)
     assert r.json()["status"] == "pending" and _req_row(env, r.json()["id"])["reject_reason"] is None

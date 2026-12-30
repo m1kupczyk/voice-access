@@ -360,7 +360,8 @@ export interface EnrollRequest {
 
 export interface MyEnrollRequests {
   /** False in a PIN session: a sample can be added only in a session opened by voice. */
-  can_add_sample: boolean;
+  /** False in a session opened with a PIN. */
+  can_request: boolean;
   expire_hours: number;
   /** Requests per user in any 24 h (both kinds); more -> 429. */
   max_per_day: number;

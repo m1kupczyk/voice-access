@@ -18,7 +18,6 @@ from pydantic import ValidationError
 
 from src.api.admin_ops import AdminOps
 from src.api.auth import AuthService, Principal
-from src.api.enroll_requests import VOICE_METHOD, VOICE_SESSION_REQUIRED
 from src.api.schemas import (
     AdminCreateUserRequest,
     AdminLoginRequest,
@@ -179,8 +178,7 @@ def build_router(cfg: dict[str, Any], read_body: ReadBody, read_timed: ReadTimed
 
     @r.post("/auth/me/enroll-requests/sample", dependencies=csrf)
     async def my_sample_request(request: Request, user: UserDep) -> dict[str, Any]:
-        if user.method != VOICE_METHOD:   # before reading the upload
-            raise ApiError(403, VOICE_SESSION_REQUIRED)
+        _auth(request).require_voice_session(user)   # before reading the upload
         audio = await _sample_body(request)
         return await run_in_threadpool(_ops(request).requests.request_sample, user, audio)
 

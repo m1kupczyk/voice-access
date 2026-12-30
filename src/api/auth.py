@@ -32,6 +32,8 @@ ACTIVE, PIN_REQUIRED, LOCKED = "active", "pin_required", "locked"
 LOGIN = "login"                    # challenges.purpose and attempts.source of the login flow
 FAILED = "authentication failed"
 VOICE_UNAVAILABLE = "voice login not available"
+VOICE_METHOD, PIN_METHOD = "voice", "pin"
+VOICE_SESSION_REQUIRED = "voice session required"
 PIN_EVENTS = ("pin_ok", "pin_fail", "pin_change_ok", "pin_change_fail")
 # auth_events of login attempts -> (method, granted) for GET /auth/me/attempts
 LOGIN_EVENTS = {"voice_ok": ("voice", True), "voice_fail": ("voice", False),
@@ -200,11 +202,20 @@ class AuthService:
                         admin_id: int | None = None) -> tuple[str, float]:
         token = new_token(int(self.cfg["auth"]["session"]["token_bytes"]))
         now = self.clock()
-        expires = now + 60.0 * self.settings.get("session_ttl_minutes")
+        minutes = float(self.settings.get("session_ttl_minutes"))
+        if method == PIN_METHOD:   # the PIN bypasses the voice check: short, limited session
+            minutes = min(minutes, float(self.cfg["auth"]["session"]["pin_ttl_minutes"]))
+        expires = now + 60.0 * minutes
         self.db.execute("INSERT INTO sessions (token_hash, user_id, admin_id, method, created_at, "
                         "expires_at) VALUES (?, ?, ?, ?, ?, ?)",
                         (token_digest(token), user_id, admin_id, method, now, expires))
         return token, expires
+
+    @staticmethod
+    def require_voice_session(user: Principal) -> None:
+        """403 for a session opened with a PIN (PIN change, enrollment requests)."""
+        if user.method != VOICE_METHOD:
+            raise ApiError(403, VOICE_SESSION_REQUIRED)
 
     def session(self, token: str | None, kind: str) -> Principal | None:
         """Valid (not expired, not revoked) session of `kind` for this token, else None."""
@@ -280,7 +291,7 @@ class AuthService:
             if res["accepted"]:
                 self.set_state(uid, ACTIVE, 0, 0, None)
                 self.event(uid, "voice_ok", attempt_id)
-                token, expires = self._create_session("voice", user_id=uid)
+                token, expires = self._create_session(VOICE_METHOD, user_id=uid)
                 return token, {"authenticated": True, "user_id": uid, "name": row["name"],
                                "method": "voice", "expires_at": expires}
             n = int(row["voice_failures"]) + 1
@@ -314,12 +325,13 @@ class AuthService:
                                 (self.hasher.hash(pin), uid))
             self.set_state(uid, ACTIVE, 0, 0, None)
             self.event(uid, "pin_ok")
-            token, expires = self._create_session("pin", user_id=uid)
+            token, expires = self._create_session(PIN_METHOD, user_id=uid)
         return token, {"authenticated": True, "user_id": uid, "name": row["name"],
                        "method": "pin", "expires_at": expires}
 
     def change_pin(self, user: Principal, current_pin: str, new_pin: str) -> None:
-        """Logged-in user changes the PIN; a wrong current PIN counts as a PIN failure."""
+        """User logged in by voice changes the PIN; a wrong current PIN counts as a PIN failure."""
+        self.require_voice_session(user)   # before the PIN is checked, so nothing is counted
         with self.user_lock(user.id):
             row = self.normalize(user.id)
             if row is None or row["auth_state"] == LOCKED:
