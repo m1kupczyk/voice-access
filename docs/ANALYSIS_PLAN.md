@@ -198,14 +198,22 @@ w analizie, dla 3, 5 i 7 nowych osób. Podaje, jak często górna granica wypada
 najwyżej 5%. Gdy prawdziwy odsetek jest równy progowi, za niska granica to błędna ocena "spełnione":
 - korelacja błędów jednej osoby do 0,1: najwyżej 2,8%; przy 0,2 do 6,7%, przy 0,3 do 11,2%;
 - WN-01 przy 7 osobach, gdy błędy zależą naraz od osoby i od atakowanego konta: 2,3% przy korelacji 0,1, ale
-  **27,1% przy 0,2**. Powód: reguła bierze gorsze z dwóch skupień, a nie ich sumę, i nie doszacowuje
-  korelacji z kilku osób;
+  **27,1% przy 0,2**. Z tego 19,9 punktu to serie **bez żadnego błędu**, w których korelacji nie da się oszacować
+  i zostaje założone 0,1. To przypadek skrajny: przy FAR 5% o błędzie decyduje w tym modelu niemal wyłącznie para
+  osoba-konto, która przechodzi prawie zawsze albo prawie nigdy;
 - przy 3 osobach (a dla WN-01, WN-02, WN-07 i WN-09 także przy 5) granica często nie może zejść poniżej progu, więc 0% w tabeli nie
   świadczy o jakości reguły. Przy odsetku dwa razy większym od progu i korelacji 0,1 jest to najwyżej 3,2%, a dla WN-01
   z zależnością od osoby i konta 7,7%.
 
-Reguły z punktu 5 to nie zmienia. Ocenę "spełnione", zwłaszcza WN-01, trzeba czytać razem z oszacowaną
-korelacją i z granicą dla r = 0,2 (tabela 2 raportu).
+**Sprawdzona ostrzejsza reguła dla FAR, odrzucona** (też symulacja,
+[`table.md`](../results/series_design/multi1_far_rule_comparison/table.md)): suma korelacji po osobie i po koncie,
+`n / (1 + (m_o - 1) * r_o + (m_k - 1) * r_k)`, gdzie większa korelacja to `max(0,1; oszacowanie)`, a druga
+`max(0; oszacowanie)`, nigdy poniżej obecnej granicy. Przy 7 osobach i korelacji 0,2 po osobie i koncie błędne oceny
+WN-01 spadają tylko z 27,1% do 26,2%, a WN-02 zostają na 8,9%. Przy 5 osobach obu kryteriów nie da się spełnić
+przy żadnej z reguł. Reguła z punktu 5 zostaje bez zmian.
+
+Ocenę "spełnione", zwłaszcza WN-01 przy zerze lub kilku błędach, trzeba czytać razem z oszacowaną korelacją
+i z granicą dla r = 0,2 (tabela 2 raportu).
 
 Najwyżej 7 nowych osób, dobranych z dostępnych, jeden terminal i jeden operator, który zna scenariusz.
 Podszywanie się bez naśladowania głosu. Brak syntezy mowy. Wyniki nie opisują całej populacji.
@@ -227,5 +235,6 @@ analizy. Kryteria i progi bez zmian.
 | 8 | Wykluczenie mimo `late = 1` tylko na podstawie obiektywnych danych z bazy | wygasła próba na własne konto zawyżałaby FRR, a przy ataku zaniżała FAR |
 | 8 | Klip bez głosu nie ma decyzji | tak samo działa serwer |
 | 11 | Wynik symulacji pokrycia granic wpisany do ograniczeń, reguła bez zmian | granice zakładają umiarkowaną korelację; trzeba to wiedzieć przed wynikami |
+| 5, 11 | Reguła sumująca korelację po osobie i koncie (WN-01, WN-02) sprawdzona symulacją i odrzucona | zmniejsza błędne oceny WN-01 z 27,1% tylko do 26,2%; za wyraźną poprawę uznano z góry spadek co najmniej o połowę |
 | 9, 10 | Pojedyncze wolne i pierwsze próby tylko lokalnie | sprzeczność: 9 kazał je wyliczyć, a 10 zabraniał podawać pojedyncze próby |
 | 10 | Najmniejsza grupa 3 osób, sprawdzana łącznie; publiczne tabele i wykresy | wynik jednej osoby dałoby się policzyć przez odjęcie dwóch zestawień |

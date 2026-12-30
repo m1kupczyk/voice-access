@@ -1,0 +1,9 @@
+{
+  "experiment": "series_design",
+  "run_id": "multi1_far_rule_comparison",
+  "seed": 1234,
+  "num_threads": 1,
+  "git_commit": "c5e5b752028feb79405f9e3bf8ed115f248fb610",
+  "git_dirty": false,
+  "git_dirty_files": []
+}
