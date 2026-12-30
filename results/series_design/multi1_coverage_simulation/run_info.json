@@ -1,0 +1,9 @@
+{
+  "experiment": "series_design",
+  "run_id": "multi1_coverage_simulation",
+  "seed": 1234,
+  "num_threads": 1,
+  "git_commit": "5f3d3d4a7354c5f64f477b3ccd3f2068231547b5",
+  "git_dirty": false,
+  "git_dirty_files": []
+}

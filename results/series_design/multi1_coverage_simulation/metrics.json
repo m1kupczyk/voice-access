@@ -1,0 +1,1000 @@
+{
+  "kind": "simulation",
+  "is_research_result": false,
+  "note": "SIMULATION on made-up trials, not a research result; no recordings involved",
+  "repeats": 2000,
+  "confidence": 0.95,
+  "bootstrap_resamples": 1000,
+  "rows": [
+    {
+      "id": "WN-01",
+      "limit": 0.05,
+      "true_rate": 0.05,
+      "correlated_by": "speaker",
+      "new_speakers": 3,
+      "n": 270,
+      "bound_too_low": {
+        "0.0": 0.0,
+        "0.05": 0.0,
+        "0.1": 0.0,
+        "0.2": 0.0,
+        "0.3": 0.0
+      }
+    },
+    {
+      "id": "WN-01",
+      "limit": 0.05,
+      "true_rate": 0.05,
+      "correlated_by": "speaker",
+      "new_speakers": 5,
+      "n": 750,
+      "bound_too_low": {
+        "0.0": 0.0,
+        "0.05": 0.0,
+        "0.1": 0.0,
+        "0.2": 0.0,
+        "0.3": 0.0
+      }
+    },
+    {
+      "id": "WN-01",
+      "limit": 0.05,
+      "true_rate": 0.05,
+      "correlated_by": "speaker",
+      "new_speakers": 7,
+      "n": 1470,
+      "bound_too_low": {
+        "0.0": 0.0,
+        "0.05": 0.0,
+        "0.1": 0.002,
+        "0.2": 0.03,
+        "0.3": 0.0875
+      }
+    },
+    {
+      "id": "WN-01",
+      "limit": 0.05,
+      "true_rate": 0.1,
+      "correlated_by": "speaker",
+      "new_speakers": 3,
+      "n": 270,
+      "bound_too_low": {
+        "0.0": 0.0,
+        "0.05": 0.0,
+        "0.1": 0.0,
+        "0.2": 0.0,
+        "0.3": 0.0
+      }
+    },
+    {
+      "id": "WN-01",
+      "limit": 0.05,
+      "true_rate": 0.1,
+      "correlated_by": "speaker",
+      "new_speakers": 5,
+      "n": 750,
+      "bound_too_low": {
+        "0.0": 0.0,
+        "0.05": 0.0,
+        "0.1": 0.008,
+        "0.2": 0.0645,
+        "0.3": 0.1425
+      }
+    },
+    {
+      "id": "WN-01",
+      "limit": 0.05,
+      "true_rate": 0.1,
+      "correlated_by": "speaker",
+      "new_speakers": 7,
+      "n": 1470,
+      "bound_too_low": {
+        "0.0": 0.0,
+        "0.05": 0.0015,
+        "0.1": 0.015,
+        "0.2": 0.0855,
+        "0.3": 0.141
+      }
+    },
+    {
+      "id": "WN-01",
+      "limit": 0.05,
+      "true_rate": 0.05,
+      "correlated_by": "speaker_and_account",
+      "new_speakers": 3,
+      "n": 270,
+      "bound_too_low": {
+        "0.0": 0.0,
+        "0.05": 0.0,
+        "0.1": 0.0,
+        "0.2": 0.0,
+        "0.3": null
+      }
+    },
+    {
+      "id": "WN-01",
+      "limit": 0.05,
+      "true_rate": 0.05,
+      "correlated_by": "speaker_and_account",
+      "new_speakers": 5,
+      "n": 750,
+      "bound_too_low": {
+        "0.0": 0.0,
+        "0.05": 0.0,
+        "0.1": 0.0,
+        "0.2": 0.0,
+        "0.3": null
+      }
+    },
+    {
+      "id": "WN-01",
+      "limit": 0.05,
+      "true_rate": 0.05,
+      "correlated_by": "speaker_and_account",
+      "new_speakers": 7,
+      "n": 1470,
+      "bound_too_low": {
+        "0.0": 0.0,
+        "0.05": 0.002,
+        "0.1": 0.023,
+        "0.2": 0.2705,
+        "0.3": null
+      }
+    },
+    {
+      "id": "WN-01",
+      "limit": 0.05,
+      "true_rate": 0.1,
+      "correlated_by": "speaker_and_account",
+      "new_speakers": 3,
+      "n": 270,
+      "bound_too_low": {
+        "0.0": 0.0,
+        "0.05": 0.0,
+        "0.1": 0.0,
+        "0.2": 0.0,
+        "0.3": null
+      }
+    },
+    {
+      "id": "WN-01",
+      "limit": 0.05,
+      "true_rate": 0.1,
+      "correlated_by": "speaker_and_account",
+      "new_speakers": 5,
+      "n": 750,
+      "bound_too_low": {
+        "0.0": 0.0,
+        "0.05": 0.003,
+        "0.1": 0.037,
+        "0.2": 0.193,
+        "0.3": null
+      }
+    },
+    {
+      "id": "WN-01",
+      "limit": 0.05,
+      "true_rate": 0.1,
+      "correlated_by": "speaker_and_account",
+      "new_speakers": 7,
+      "n": 1470,
+      "bound_too_low": {
+        "0.0": 0.0,
+        "0.05": 0.018,
+        "0.1": 0.077,
+        "0.2": 0.184,
+        "0.3": null
+      }
+    },
+    {
+      "id": "WN-02",
+      "limit": 0.1,
+      "true_rate": 0.1,
+      "correlated_by": "speaker",
+      "new_speakers": 3,
+      "n": 27,
+      "bound_too_low": {
+        "0.0": 0.0,
+        "0.05": 0.0,
+        "0.1": 0.0,
+        "0.2": 0.0,
+        "0.3": 0.0
+      }
+    },
+    {
+      "id": "WN-02",
+      "limit": 0.1,
+      "true_rate": 0.1,
+      "correlated_by": "speaker",
+      "new_speakers": 5,
+      "n": 45,
+      "bound_too_low": {
+        "0.0": 0.0,
+        "0.05": 0.0,
+        "0.1": 0.0,
+        "0.2": 0.0,
+        "0.3": 0.0
+      }
+    },
+    {
+      "id": "WN-02",
+      "limit": 0.1,
+      "true_rate": 0.1,
+      "correlated_by": "speaker",
+      "new_speakers": 7,
+      "n": 63,
+      "bound_too_low": {
+        "0.0": 0.0005,
+        "0.05": 0.0045,
+        "0.1": 0.008,
+        "0.2": 0.025,
+        "0.3": 0.055
+      }
+    },
+    {
+      "id": "WN-02",
+      "limit": 0.1,
+      "true_rate": 0.2,
+      "correlated_by": "speaker",
+      "new_speakers": 3,
+      "n": 27,
+      "bound_too_low": {
+        "0.0": 0.003,
+        "0.05": 0.0065,
+        "0.1": 0.013,
+        "0.2": 0.0355,
+        "0.3": 0.065
+      }
+    },
+    {
+      "id": "WN-02",
+      "limit": 0.1,
+      "true_rate": 0.2,
+      "correlated_by": "speaker",
+      "new_speakers": 5,
+      "n": 45,
+      "bound_too_low": {
+        "0.0": 0.0025,
+        "0.05": 0.0075,
+        "0.1": 0.0225,
+        "0.2": 0.042,
+        "0.3": 0.0815
+      }
+    },
+    {
+      "id": "WN-02",
+      "limit": 0.1,
+      "true_rate": 0.2,
+      "correlated_by": "speaker",
+      "new_speakers": 7,
+      "n": 63,
+      "bound_too_low": {
+        "0.0": 0.0025,
+        "0.05": 0.007,
+        "0.1": 0.0105,
+        "0.2": 0.035,
+        "0.3": 0.0555
+      }
+    },
+    {
+      "id": "WN-02",
+      "limit": 0.1,
+      "true_rate": 0.1,
+      "correlated_by": "speaker_and_account",
+      "new_speakers": 3,
+      "n": 27,
+      "bound_too_low": {
+        "0.0": 0.0,
+        "0.05": 0.0,
+        "0.1": 0.0,
+        "0.2": 0.0,
+        "0.3": null
+      }
+    },
+    {
+      "id": "WN-02",
+      "limit": 0.1,
+      "true_rate": 0.1,
+      "correlated_by": "speaker_and_account",
+      "new_speakers": 5,
+      "n": 45,
+      "bound_too_low": {
+        "0.0": 0.0,
+        "0.05": 0.0,
+        "0.1": 0.0,
+        "0.2": 0.0,
+        "0.3": null
+      }
+    },
+    {
+      "id": "WN-02",
+      "limit": 0.1,
+      "true_rate": 0.1,
+      "correlated_by": "speaker_and_account",
+      "new_speakers": 7,
+      "n": 63,
+      "bound_too_low": {
+        "0.0": 0.001,
+        "0.05": 0.0055,
+        "0.1": 0.0195,
+        "0.2": 0.0895,
+        "0.3": null
+      }
+    },
+    {
+      "id": "WN-02",
+      "limit": 0.1,
+      "true_rate": 0.2,
+      "correlated_by": "speaker_and_account",
+      "new_speakers": 3,
+      "n": 27,
+      "bound_too_low": {
+        "0.0": 0.0015,
+        "0.05": 0.011,
+        "0.1": 0.025,
+        "0.2": 0.091,
+        "0.3": null
+      }
+    },
+    {
+      "id": "WN-02",
+      "limit": 0.1,
+      "true_rate": 0.2,
+      "correlated_by": "speaker_and_account",
+      "new_speakers": 5,
+      "n": 45,
+      "bound_too_low": {
+        "0.0": 0.002,
+        "0.05": 0.012,
+        "0.1": 0.03,
+        "0.2": 0.0875,
+        "0.3": null
+      }
+    },
+    {
+      "id": "WN-02",
+      "limit": 0.1,
+      "true_rate": 0.2,
+      "correlated_by": "speaker_and_account",
+      "new_speakers": 7,
+      "n": 63,
+      "bound_too_low": {
+        "0.0": 0.0025,
+        "0.05": 0.0135,
+        "0.1": 0.0285,
+        "0.2": 0.0595,
+        "0.3": null
+      }
+    },
+    {
+      "id": "WN-03",
+      "limit": 0.1,
+      "true_rate": 0.1,
+      "correlated_by": "speaker",
+      "new_speakers": 3,
+      "n": 90,
+      "bound_too_low": {
+        "0.0": 0.0,
+        "0.05": 0.0,
+        "0.1": 0.0,
+        "0.2": 0.0,
+        "0.3": 0.0
+      }
+    },
+    {
+      "id": "WN-03",
+      "limit": 0.1,
+      "true_rate": 0.1,
+      "correlated_by": "speaker",
+      "new_speakers": 5,
+      "n": 150,
+      "bound_too_low": {
+        "0.0": 0.0,
+        "0.05": 0.002,
+        "0.1": 0.0125,
+        "0.2": 0.0505,
+        "0.3": 0.107
+      }
+    },
+    {
+      "id": "WN-03",
+      "limit": 0.1,
+      "true_rate": 0.1,
+      "correlated_by": "speaker",
+      "new_speakers": 7,
+      "n": 210,
+      "bound_too_low": {
+        "0.0": 0.0,
+        "0.05": 0.0015,
+        "0.1": 0.01,
+        "0.2": 0.054,
+        "0.3": 0.0965
+      }
+    },
+    {
+      "id": "WN-03",
+      "limit": 0.1,
+      "true_rate": 0.2,
+      "correlated_by": "speaker",
+      "new_speakers": 3,
+      "n": 90,
+      "bound_too_low": {
+        "0.0": 0.0,
+        "0.05": 0.0,
+        "0.1": 0.0185,
+        "0.2": 0.059,
+        "0.3": 0.114
+      }
+    },
+    {
+      "id": "WN-03",
+      "limit": 0.1,
+      "true_rate": 0.2,
+      "correlated_by": "speaker",
+      "new_speakers": 5,
+      "n": 150,
+      "bound_too_low": {
+        "0.0": 0.0,
+        "0.05": 0.0025,
+        "0.1": 0.018,
+        "0.2": 0.0675,
+        "0.3": 0.109
+      }
+    },
+    {
+      "id": "WN-03",
+      "limit": 0.1,
+      "true_rate": 0.2,
+      "correlated_by": "speaker",
+      "new_speakers": 7,
+      "n": 210,
+      "bound_too_low": {
+        "0.0": 0.0005,
+        "0.05": 0.0055,
+        "0.1": 0.024,
+        "0.2": 0.0575,
+        "0.3": 0.082
+      }
+    },
+    {
+      "id": "WN-04",
+      "limit": 0.1,
+      "true_rate": 0.1,
+      "correlated_by": "speaker",
+      "new_speakers": 3,
+      "n": 60,
+      "bound_too_low": {
+        "0.0": 0.0,
+        "0.05": 0.0,
+        "0.1": 0.0,
+        "0.2": 0.0,
+        "0.3": 0.0
+      }
+    },
+    {
+      "id": "WN-04",
+      "limit": 0.1,
+      "true_rate": 0.1,
+      "correlated_by": "speaker",
+      "new_speakers": 5,
+      "n": 100,
+      "bound_too_low": {
+        "0.0": 0.0,
+        "0.05": 0.002,
+        "0.1": 0.003,
+        "0.2": 0.024,
+        "0.3": 0.0535
+      }
+    },
+    {
+      "id": "WN-04",
+      "limit": 0.1,
+      "true_rate": 0.1,
+      "correlated_by": "speaker",
+      "new_speakers": 7,
+      "n": 140,
+      "bound_too_low": {
+        "0.0": 0.0,
+        "0.05": 0.003,
+        "0.1": 0.014,
+        "0.2": 0.0555,
+        "0.3": 0.1115
+      }
+    },
+    {
+      "id": "WN-04",
+      "limit": 0.1,
+      "true_rate": 0.2,
+      "correlated_by": "speaker",
+      "new_speakers": 3,
+      "n": 60,
+      "bound_too_low": {
+        "0.0": 0.0,
+        "0.05": 0.003,
+        "0.1": 0.0135,
+        "0.2": 0.045,
+        "0.3": 0.1015
+      }
+    },
+    {
+      "id": "WN-04",
+      "limit": 0.1,
+      "true_rate": 0.2,
+      "correlated_by": "speaker",
+      "new_speakers": 5,
+      "n": 100,
+      "bound_too_low": {
+        "0.0": 0.0,
+        "0.05": 0.0045,
+        "0.1": 0.0215,
+        "0.2": 0.056,
+        "0.3": 0.086
+      }
+    },
+    {
+      "id": "WN-04",
+      "limit": 0.1,
+      "true_rate": 0.2,
+      "correlated_by": "speaker",
+      "new_speakers": 7,
+      "n": 140,
+      "bound_too_low": {
+        "0.0": 0.0,
+        "0.05": 0.005,
+        "0.1": 0.0195,
+        "0.2": 0.064,
+        "0.3": 0.0915
+      }
+    },
+    {
+      "id": "WN-05",
+      "limit": 0.1,
+      "true_rate": 0.1,
+      "correlated_by": "speaker",
+      "new_speakers": 3,
+      "n": 60,
+      "bound_too_low": {
+        "0.0": 0.0,
+        "0.05": 0.0,
+        "0.1": 0.0,
+        "0.2": 0.0,
+        "0.3": 0.0
+      }
+    },
+    {
+      "id": "WN-05",
+      "limit": 0.1,
+      "true_rate": 0.1,
+      "correlated_by": "speaker",
+      "new_speakers": 5,
+      "n": 100,
+      "bound_too_low": {
+        "0.0": 0.0,
+        "0.05": 0.002,
+        "0.1": 0.003,
+        "0.2": 0.024,
+        "0.3": 0.0535
+      }
+    },
+    {
+      "id": "WN-05",
+      "limit": 0.1,
+      "true_rate": 0.1,
+      "correlated_by": "speaker",
+      "new_speakers": 7,
+      "n": 140,
+      "bound_too_low": {
+        "0.0": 0.0,
+        "0.05": 0.003,
+        "0.1": 0.014,
+        "0.2": 0.0555,
+        "0.3": 0.1115
+      }
+    },
+    {
+      "id": "WN-05",
+      "limit": 0.1,
+      "true_rate": 0.2,
+      "correlated_by": "speaker",
+      "new_speakers": 3,
+      "n": 60,
+      "bound_too_low": {
+        "0.0": 0.0,
+        "0.05": 0.003,
+        "0.1": 0.0135,
+        "0.2": 0.045,
+        "0.3": 0.1015
+      }
+    },
+    {
+      "id": "WN-05",
+      "limit": 0.1,
+      "true_rate": 0.2,
+      "correlated_by": "speaker",
+      "new_speakers": 5,
+      "n": 100,
+      "bound_too_low": {
+        "0.0": 0.0,
+        "0.05": 0.0045,
+        "0.1": 0.0215,
+        "0.2": 0.056,
+        "0.3": 0.086
+      }
+    },
+    {
+      "id": "WN-05",
+      "limit": 0.1,
+      "true_rate": 0.2,
+      "correlated_by": "speaker",
+      "new_speakers": 7,
+      "n": 140,
+      "bound_too_low": {
+        "0.0": 0.0,
+        "0.05": 0.005,
+        "0.1": 0.0195,
+        "0.2": 0.064,
+        "0.3": 0.0915
+      }
+    },
+    {
+      "id": "WN-06",
+      "limit": 0.2,
+      "true_rate": 0.2,
+      "correlated_by": "speaker",
+      "new_speakers": 3,
+      "n": 30,
+      "bound_too_low": {
+        "0.0": 0.002,
+        "0.05": 0.0035,
+        "0.1": 0.009,
+        "0.2": 0.036,
+        "0.3": 0.056
+      }
+    },
+    {
+      "id": "WN-06",
+      "limit": 0.2,
+      "true_rate": 0.2,
+      "correlated_by": "speaker",
+      "new_speakers": 5,
+      "n": 50,
+      "bound_too_low": {
+        "0.0": 0.005,
+        "0.05": 0.016,
+        "0.1": 0.0275,
+        "0.2": 0.067,
+        "0.3": 0.0985
+      }
+    },
+    {
+      "id": "WN-06",
+      "limit": 0.2,
+      "true_rate": 0.2,
+      "correlated_by": "speaker",
+      "new_speakers": 7,
+      "n": 70,
+      "bound_too_low": {
+        "0.0": 0.002,
+        "0.05": 0.013,
+        "0.1": 0.017,
+        "0.2": 0.042,
+        "0.3": 0.0765
+      }
+    },
+    {
+      "id": "WN-06",
+      "limit": 0.2,
+      "true_rate": 0.4,
+      "correlated_by": "speaker",
+      "new_speakers": 3,
+      "n": 30,
+      "bound_too_low": {
+        "0.0": 0.009,
+        "0.05": 0.0165,
+        "0.1": 0.029,
+        "0.2": 0.0615,
+        "0.3": 0.0805
+      }
+    },
+    {
+      "id": "WN-06",
+      "limit": 0.2,
+      "true_rate": 0.4,
+      "correlated_by": "speaker",
+      "new_speakers": 5,
+      "n": 50,
+      "bound_too_low": {
+        "0.0": 0.0045,
+        "0.05": 0.019,
+        "0.1": 0.032,
+        "0.2": 0.05,
+        "0.3": 0.0675
+      }
+    },
+    {
+      "id": "WN-06",
+      "limit": 0.2,
+      "true_rate": 0.4,
+      "correlated_by": "speaker",
+      "new_speakers": 7,
+      "n": 70,
+      "bound_too_low": {
+        "0.0": 0.0015,
+        "0.05": 0.0175,
+        "0.1": 0.0235,
+        "0.2": 0.0475,
+        "0.3": 0.051
+      }
+    },
+    {
+      "id": "WN-07",
+      "limit": 0.1,
+      "true_rate": 0.1,
+      "correlated_by": "speaker",
+      "new_speakers": 3,
+      "n": 30,
+      "bound_too_low": {
+        "0.0": 0.0,
+        "0.05": 0.0,
+        "0.1": 0.0,
+        "0.2": 0.0,
+        "0.3": 0.0
+      }
+    },
+    {
+      "id": "WN-07",
+      "limit": 0.1,
+      "true_rate": 0.1,
+      "correlated_by": "speaker",
+      "new_speakers": 5,
+      "n": 50,
+      "bound_too_low": {
+        "0.0": 0.0,
+        "0.05": 0.0,
+        "0.1": 0.0,
+        "0.2": 0.0,
+        "0.3": 0.0
+      }
+    },
+    {
+      "id": "WN-07",
+      "limit": 0.1,
+      "true_rate": 0.1,
+      "correlated_by": "speaker",
+      "new_speakers": 7,
+      "n": 70,
+      "bound_too_low": {
+        "0.0": 0.0005,
+        "0.05": 0.0015,
+        "0.1": 0.002,
+        "0.2": 0.02,
+        "0.3": 0.0435
+      }
+    },
+    {
+      "id": "WN-07",
+      "limit": 0.1,
+      "true_rate": 0.2,
+      "correlated_by": "speaker",
+      "new_speakers": 3,
+      "n": 30,
+      "bound_too_low": {
+        "0.0": 0.002,
+        "0.05": 0.0035,
+        "0.1": 0.009,
+        "0.2": 0.036,
+        "0.3": 0.056
+      }
+    },
+    {
+      "id": "WN-07",
+      "limit": 0.1,
+      "true_rate": 0.2,
+      "correlated_by": "speaker",
+      "new_speakers": 5,
+      "n": 50,
+      "bound_too_low": {
+        "0.0": 0.005,
+        "0.05": 0.016,
+        "0.1": 0.0275,
+        "0.2": 0.067,
+        "0.3": 0.0985
+      }
+    },
+    {
+      "id": "WN-07",
+      "limit": 0.1,
+      "true_rate": 0.2,
+      "correlated_by": "speaker",
+      "new_speakers": 7,
+      "n": 70,
+      "bound_too_low": {
+        "0.0": 0.002,
+        "0.05": 0.013,
+        "0.1": 0.017,
+        "0.2": 0.042,
+        "0.3": 0.0765
+      }
+    },
+    {
+      "id": "WN-08",
+      "limit": 0.1,
+      "true_rate": 0.1,
+      "correlated_by": "speaker",
+      "new_speakers": 3,
+      "n": 90,
+      "bound_too_low": {
+        "0.0": 0.0,
+        "0.05": 0.0,
+        "0.1": 0.0,
+        "0.2": 0.0,
+        "0.3": 0.0
+      }
+    },
+    {
+      "id": "WN-08",
+      "limit": 0.1,
+      "true_rate": 0.1,
+      "correlated_by": "speaker",
+      "new_speakers": 5,
+      "n": 150,
+      "bound_too_low": {
+        "0.0": 0.0,
+        "0.05": 0.002,
+        "0.1": 0.0125,
+        "0.2": 0.0505,
+        "0.3": 0.107
+      }
+    },
+    {
+      "id": "WN-08",
+      "limit": 0.1,
+      "true_rate": 0.1,
+      "correlated_by": "speaker",
+      "new_speakers": 7,
+      "n": 210,
+      "bound_too_low": {
+        "0.0": 0.0,
+        "0.05": 0.0015,
+        "0.1": 0.01,
+        "0.2": 0.054,
+        "0.3": 0.0965
+      }
+    },
+    {
+      "id": "WN-08",
+      "limit": 0.1,
+      "true_rate": 0.2,
+      "correlated_by": "speaker",
+      "new_speakers": 3,
+      "n": 90,
+      "bound_too_low": {
+        "0.0": 0.0,
+        "0.05": 0.0,
+        "0.1": 0.0185,
+        "0.2": 0.059,
+        "0.3": 0.114
+      }
+    },
+    {
+      "id": "WN-08",
+      "limit": 0.1,
+      "true_rate": 0.2,
+      "correlated_by": "speaker",
+      "new_speakers": 5,
+      "n": 150,
+      "bound_too_low": {
+        "0.0": 0.0,
+        "0.05": 0.0025,
+        "0.1": 0.018,
+        "0.2": 0.0675,
+        "0.3": 0.109
+      }
+    },
+    {
+      "id": "WN-08",
+      "limit": 0.1,
+      "true_rate": 0.2,
+      "correlated_by": "speaker",
+      "new_speakers": 7,
+      "n": 210,
+      "bound_too_low": {
+        "0.0": 0.0005,
+        "0.05": 0.0055,
+        "0.1": 0.024,
+        "0.2": 0.0575,
+        "0.3": 0.082
+      }
+    },
+    {
+      "id": "WN-09",
+      "limit": 0.05,
+      "true_rate": 0.05,
+      "correlated_by": "speaker",
+      "new_speakers": 3,
+      "n": 147,
+      "bound_too_low": {
+        "0.0": 0.0,
+        "0.05": 0.0,
+        "0.1": 0.0,
+        "0.2": 0.0,
+        "0.3": 0.0
+      }
+    },
+    {
+      "id": "WN-09",
+      "limit": 0.05,
+      "true_rate": 0.05,
+      "correlated_by": "speaker",
+      "new_speakers": 5,
+      "n": 245,
+      "bound_too_low": {
+        "0.0": 0.0,
+        "0.05": 0.0,
+        "0.1": 0.0,
+        "0.2": 0.0,
+        "0.3": 0.0
+      }
+    },
+    {
+      "id": "WN-09",
+      "limit": 0.05,
+      "true_rate": 0.05,
+      "correlated_by": "speaker",
+      "new_speakers": 7,
+      "n": 343,
+      "bound_too_low": {
+        "0.0": 0.0,
+        "0.05": 0.0,
+        "0.1": 0.002,
+        "0.2": 0.019,
+        "0.3": 0.061
+      }
+    },
+    {
+      "id": "WN-09",
+      "limit": 0.05,
+      "true_rate": 0.1,
+      "correlated_by": "speaker",
+      "new_speakers": 3,
+      "n": 147,
+      "bound_too_low": {
+        "0.0": 0.0,
+        "0.05": 0.0,
+        "0.1": 0.0,
+        "0.2": 0.0,
+        "0.3": 0.0
+      }
+    },
+    {
+      "id": "WN-09",
+      "limit": 0.05,
+      "true_rate": 0.1,
+      "correlated_by": "speaker",
+      "new_speakers": 5,
+      "n": 245,
+      "bound_too_low": {
+        "0.0": 0.0,
+        "0.05": 0.0015,
+        "0.1": 0.008,
+        "0.2": 0.0455,
+        "0.3": 0.122
+      }
+    },
+    {
+      "id": "WN-09",
+      "limit": 0.05,
+      "true_rate": 0.1,
+      "correlated_by": "speaker",
+      "new_speakers": 7,
+      "n": 343,
+      "bound_too_low": {
+        "0.0": 0.0,
+        "0.05": 0.003,
+        "0.1": 0.0185,
+        "0.2": 0.063,
+        "0.3": 0.121
+      }
+    }
+  ]
+}
