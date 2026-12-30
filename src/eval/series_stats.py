@@ -56,6 +56,22 @@ def bootstrap_upper(error: np.ndarray, speaker: np.ndarray, unit: np.ndarray,
     return float(np.quantile((weights @ error)[ok] / total[ok], confidence))
 
 
+def summed_bound(k: int, n: int, clusters: Iterable[Mapping[str, Any]], assumed: float,
+                 confidence: float) -> float:
+    """Exact bound with the design effects of all clusterings added: n / (1 + sum (m - 1) * icc).
+
+    The larger estimated correlation counts as at least `assumed`, the other one as estimated.
+    Never below the bound of any single clustering.
+    """
+    ranked = sorted(clusters, reverse=True,
+                    key=lambda b: (b["icc_estimated"] or 0.0, b["trials_per_cluster"]))
+    design = 1.0
+    for i, b in enumerate(ranked):
+        est = b["icc_estimated"] or 0.0
+        design += (b["trials_per_cluster"] - 1.0) * (max(assumed, est) if i == 0 else est)
+    return max(upper_bound(k, n, design, 1.0, confidence), *(b["upper"] for b in ranked))
+
+
 def primary_bound(t: pd.DataFrame, c: Mapping[str, Any], by_account: bool = False
                   ) -> dict[str, Any]:
     """Exact bound on the effective sample size; for FAR the worse of speakers and accounts."""
@@ -70,7 +86,10 @@ def primary_bound(t: pd.DataFrame, c: Mapping[str, Any], by_account: bool = Fals
         out["clusters"]["account" if name == "claimed" else name] = {
             "n": len(np.unique(cl)), "trials_per_cluster": m, "icc_estimated": est,
             "icc_used": used, "upper": upper_bound(k, n, m, used, conf)}
-    out["upper"] = max(b["upper"] for b in out["clusters"].values())
+    out["upper_single"] = max(b["upper"] for b in out["clusters"].values())
+    out["upper_summed"] = summed_bound(k, n, out["clusters"].values(), assumed, conf) \
+        if by_account else out["upper_single"]
+    out["upper"] = out["upper_single"]
     for r in c["icc_sensitivity"]:
         out["sensitivity"][str(r)] = max(
             upper_bound(k, n, b["trials_per_cluster"], float(r), conf)

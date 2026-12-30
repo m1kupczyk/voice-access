@@ -26,7 +26,8 @@ import numpy as np
 import pandas as pd
 
 from src.config import load_config
-from src.eval.series_stats import primary_bound, rate_block
+from src.eval.criteria import verdict
+from src.eval.series_stats import bootstrap_upper, primary_bound, rate_block
 from src.repro import make_run_dir
 
 NOTE = "SIMULATION on made-up trials, not a research result; no recordings involved"
@@ -108,6 +109,51 @@ def miss_rate(cfg: dict[str, Any], structure: tuple[np.ndarray, np.ndarray, np.n
 
 
 MAKERS = {"speaker": nested, "speaker_and_account": crossed}
+FAR_RULES = ("single", "summed")     # worse of two clusterings; both design effects added
+
+
+def compare_cell(cfg: dict[str, Any], cid: str, kind: str, rate: float, n_new: int, icc: float,
+                 repeats: int) -> dict[str, dict[str, float]] | None:
+    """Per FAR rule, on the same simulated data: share of bounds below the true rate and of "met"."""
+    draw = MAKERS[kind](rate, icc)
+    if draw is None:
+        return None
+    live = next(iter(cfg["own_corpus"]["series"].values()))["live"]
+    q = cfg["criteria"]["limits"][cid]
+    limit = float(q["limit"])
+    s, a, unit, _ = design(cid, q, n_new, int(live["impostor_accounts"]))
+    rng = np.random.default_rng(int(cfg["seed"]))
+    low, met = dict.fromkeys(FAR_RULES, 0), dict.fromkeys(FAR_RULES, 0)
+    for _ in range(repeats):
+        e = (rng.random(s.size) < draw(rng, s, a)).astype(int)
+        p = primary_bound(pd.DataFrame({"speaker": s, "claimed": a, "unit": unit, "error": e}),
+                          cfg["criteria"], True)
+        upper = {r: p[f"upper_{r}"] for r in FAR_RULES}
+        if p["upper_single"] <= max(limit, rate) and e.any():    # else the bootstrap cannot matter
+            b = bootstrap_upper(e, s, unit, a, int(cfg["eval"]["bootstrap"]["n_resamples"]),
+                                float(cfg["criteria"]["confidence"]), int(cfg["seed"]))
+            upper = {r: max(u, b) for r, u in upper.items()}
+        for r, u in upper.items():
+            low[r] += u < rate
+            met[r] += verdict(int(e.sum()), e.size, u, limit) == "met"
+    return {r: {"bound_too_low": low[r] / repeats, "met": met[r] / repeats} for r in FAR_RULES}
+
+
+def compare_far_rules(cfg: dict[str, Any], repeats: int) -> list[dict[str, Any]]:
+    """Both FAR rules for WN-01 and WN-02, one row per true rate, generator, people and icc."""
+    c = cfg["coverage_simulation"]["far_rules"]
+    rows = []
+    with ProcessPoolExecutor(int(cfg["coverage_simulation"]["workers"])) as pool:
+        for cid, kind, n, f, r in product(("WN-01", "WN-02"), MAKERS, c["new_speakers"],
+                                          c["rate_factors"], c["icc"]):
+            limit = float(cfg["criteria"]["limits"][cid]["limit"])
+            rows.append({"id": cid, "limit": limit, "true_rate": float(f) * limit,
+                         "correlated_by": kind, "new_speakers": int(n), "icc": float(r),
+                         "rules": pool.submit(compare_cell, cfg, cid, kind, float(f) * limit,
+                                              int(n), float(r), repeats)})
+        for row in rows:
+            row["rules"] = row["rules"].result()
+    return rows
 
 
 def cell(cfg: dict[str, Any], cid: str, kind: str, rate: float, n_new: int, icc: float,
@@ -165,9 +211,45 @@ def table_md(rows: list[dict[str, Any]], repeats: int, confidence: float) -> str
     return "\n".join(out) + "\n"
 
 
+def far_rules_md(rows: list[dict[str, Any]], repeats: int, confidence: float) -> str:
+    """Two tables, each cell "worse of the two / summed"."""
+    iccs = sorted({r["icc"] for r in rows})
+    kind = {"speaker": "osoby", "speaker_and_account": "osoby i konta"}
+    out = ["# SYMULACJA, nie wynik badań", "",
+           ("Wymyślone próby, bez żadnych nagrań. Porównanie dwóch reguł górnej granicy FAR na tych samych "
+            "danych. Każda komórka: **gorsza z dwóch / suma**. „Gorsza z dwóch”: większa z granic "
+            "liczonych osobno po osobach i po kontach. „Suma”: n / (1 + (m_o - 1) r_o + (m_k - 1) r_k), "
+            "nigdy poniżej pierwszej reguły. W obu jest też bootstrap. "
+            f"Powtórzeń: {repeats}.")]
+
+    def table(title: str, value: str, keep: list[dict[str, Any]]) -> None:
+        cells: dict[tuple[Any, ...], dict[float, str]] = {}
+        for r in keep:
+            key = (r["id"], r["limit"], r["true_rate"], kind[r["correlated_by"]], r["new_speakers"])
+            cells.setdefault(key, {})[r["icc"]] = "–" if r["rules"] is None else " / ".join(
+                f"{r['rules'][x][value]:.1%}".replace(".", ",") for x in FAR_RULES)
+        out.extend(["", f"## {title}", "",
+                    "| Wymaganie | Próg | Prawdziwy FAR | Korelacja | Nowe osoby | "
+                    + " | ".join(f"r = {i:g}".replace(".", ",") for i in iccs) + " |",
+                    "|---|---:|---:|---|---:|" + "---:|" * len(iccs)])
+        for (cid, limit, rate, k, n), by in cells.items():
+            out.append(f"| {cid} | {limit:.0%} | {rate:.1%} | {k} | {n} | ".replace(".", ",")
+                       + " | ".join(by[i] for i in iccs) + " |")
+
+    table(f"Granica poniżej prawdziwego FAR (pożądane najwyżej {1 - confidence:.0%})",
+          "bound_too_low", [r for r in rows if r["true_rate"] >= r["limit"]])
+    table("Ocena „spełnione” przy naprawdę niskim FAR (im częściej, tym lepiej)", "met",
+          [r for r in rows if r["true_rate"] < r["limit"]])
+    out += ["", ("Przy FAR równym progowi za niska granica to błędna ocena „spełnione”. "
+                 "– : takiej korelacji osób i kont naraz nie da się uzyskać w tym modelu.")]
+    return "\n".join(out) + "\n"
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--run-id", required=True)
+    ap.add_argument("--far-rules", action="store_true",
+                    help="compare the two FAR rules instead (coverage_simulation.far_rules)")
     ap.add_argument("--repeats", type=int, default=None, help="default: coverage_simulation.repeats")
     args = ap.parse_args(argv)
     cfg = load_config()
@@ -177,14 +259,15 @@ def main(argv: list[str] | None = None) -> int:
         "paths": {"results_dir": cfg["paths"]["results_dir"]},
         "eval": {"bootstrap": cfg["eval"]["bootstrap"]}}
     run_dir = make_run_dir(small, c["results_experiment"], args.run_id)
-    rows = simulate(cfg, repeats)
+    run_rows, run_md = (compare_far_rules, far_rules_md) if args.far_rules else (simulate, table_md)
+    rows = run_rows(cfg, repeats)
     with open(run_dir / "metrics.json", "w", encoding="utf-8") as f:
         json.dump({"kind": "simulation", "is_research_result": False, "note": NOTE,
                    "repeats": repeats, "confidence": cfg["criteria"]["confidence"],
                    "bootstrap_resamples": cfg["eval"]["bootstrap"]["n_resamples"],
                    "rows": rows}, f, indent=2)
     (run_dir / "table.md").write_text(
-        table_md(rows, repeats, float(cfg["criteria"]["confidence"])), encoding="utf-8")
+        run_md(rows, repeats, float(cfg["criteria"]["confidence"])), encoding="utf-8")
     return 0
 
 

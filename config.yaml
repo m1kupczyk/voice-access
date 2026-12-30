@@ -454,6 +454,10 @@ coverage_simulation:         # python -m src.eval.criteria_simulation: the bound
   rate_factors: [1, 2]               # true error rate = factor x limit of the requirement
   repeats: 2000
   workers: 4                         # processes; does not change the numbers
+  far_rules:                         # --far-rules: two ways to combine speaker and account correlation in FAR
+    new_speakers: [5, 7]
+    icc: [0.0, 0.05, 0.1, 0.2]
+    rate_factors: [0.1, 0.2, 0.4, 1, 2]   # < 1: how often a really low FAR is still "met"
 
 series_analysis:             # python -m src.eval.series_analysis --series multi1: docs/ANALYSIS_PLAN.md
   results_experiment: series_analysis

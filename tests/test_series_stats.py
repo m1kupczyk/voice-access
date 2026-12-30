@@ -9,14 +9,17 @@ from scipy.stats import beta, binom
 
 from src.config import load_config
 from src.eval import criteria_simulation as cs
+from src.eval.criteria import upper_bound
 from src.eval.series_stats import (
     NOT_ASSESSED,
     PublicationGate,
     assess,
     bootstrap_upper,
     cluster_size,
+    primary_bound,
     rate_block,
     reveals_small_group,
+    summed_bound,
     worst,
 )
 
@@ -56,6 +59,44 @@ def test_far_uses_the_worse_of_speakers_and_accounts(cfg):
     c = b["clusters"]
     assert c["account"]["upper"] > c["speaker"]["upper"]
     assert b["upper_primary"] == c["account"]["upper"]
+
+
+def cluster(m, est):
+    return {"trials_per_cluster": m, "icc_estimated": est,
+            "upper": upper_bound(5, 100, m, max(0.1, est or 0.0), 0.95)}
+
+
+@pytest.mark.parametrize(("speaker", "account", "design"), [
+    ((21, 0.2), (11, 0.05), 1 + 20 * 0.2 + 10 * 0.05),       # both as estimated
+    ((21, 0.03), (11, 0.05), 1 + 20 * 0.03 + 10 * 0.1),      # only the larger one is raised to 0.1
+    ((21, None), (11, None), 1 + 20 * 0.1),                  # no estimate: the present rule
+])
+def test_summed_bound_adds_both_design_effects(speaker, account, design):
+    b = [cluster(*speaker), cluster(*account)]
+    want = max(upper_bound(5, 100, design, 1.0, 0.95), *(x["upper"] for x in b))
+    assert summed_bound(5, 100, b, 0.1, 0.95) == pytest.approx(want)
+
+
+def test_summed_bound_is_never_below_the_worse_clustering(cfg):
+    rng = np.random.default_rng(5)
+    s, a, unit, _ = cs.design("WN-01", cfg["criteria"]["limits"]["WN-01"], 5, 3)
+    for rate in (0.0, 0.01, 0.05, 0.2):
+        for icc in (0.0, 0.1):
+            for _ in range(10):
+                e = rng.random(s.size) < cs.nested(max(rate, 1e-6), icc)(rng, s, a)
+                t = pd.DataFrame({"speaker": s, "claimed": a, "unit": unit, "error": e.astype(int)})
+                p = primary_bound(t, cfg["criteria"], True)
+                assert p["upper_summed"] >= p["upper_single"]
+                assert p["upper_single"] == max(c["upper"] for c in p["clusters"].values())
+
+
+def test_far_rules_are_compared_on_the_same_data(cfg):
+    c = copy.deepcopy(cfg)
+    c["eval"]["bootstrap"]["n_resamples"] = 100
+    r = cs.compare_cell(c, "WN-02", "speaker_and_account", 0.1, 7, 0.2, 150)
+    assert r["summed"]["bound_too_low"] <= r["single"]["bound_too_low"]
+    assert r["summed"]["met"] <= r["single"]["met"]
+    assert cs.compare_cell(c, "WN-02", "speaker_and_account", 0.01, 7, 0.2, 1) is None
 
 
 def test_unequal_clusters_weigh_the_large_one():
@@ -153,7 +194,6 @@ def test_coverage_of_independent_trials_and_of_a_bound_that_ignores_correlation(
     c["eval"]["bootstrap"]["n_resamples"] = 200
     assert cs.miss_rate(c, s, cs.nested(0.1, 0.0), 0.1, 200, 1) <= 0.05
     assert cs.miss_rate(c, s, cs.nested(0.1, 0.05), 0.1, 200, 1) <= 0.05
-    from src.eval.criteria import upper_bound
     rng, draw, missed = np.random.default_rng(1), cs.nested(0.1, 0.3), 0
     for _ in range(300):
         k = int((rng.random(210) < draw(rng, s[0], s[1])).sum())
