@@ -48,7 +48,10 @@ Głos jest daną biometryczną, czyli szczególną kategorią danych osobowych w
   na tym komputerze.
 - **Do publicznego repozytorium i pracy trafiają tylko metryki zbiorcze** (np. odsetek błędów dla całej
   grupy, liczba osób i prób). Nie ma w nich nagrań, wzorców głosu, wyników pojedynczych prób ani wyników
-  przypisanych do pojedynczego uczestnika, nawet pod pseudonimem.
+  przypisanych do pojedynczego uczestnika, nawet pod pseudonimem. Wynik grupy podaje się tylko wtedy, gdy
+  nie da się z niego wyliczyć wyniku jednej lub dwóch osób.
+- **Wyjątek: autor pracy (`spk01`).** Jego wyniki zbiorcze są publikowane osobno, pod tym identyfikatorem i bez
+  wyników pojedynczych prób. Wyjątek nie dotyczy żadnego innego uczestnika.
 - Na czas odtworzeń klipy są kopiowane na telefon i tablet osoby prowadzącej badanie, bez użycia chmury,
   i usuwane z nich tego samego dnia.
 - W pracy i repozytorium nie pojawiają się imię, nazwisko ani inne dane identyfikujące.
@@ -88,6 +91,7 @@ zgodę (proszę zaznaczyć):
 - [ ] Zgadzam się na utworzenie wzorca mojego głosu w bazie i na próby na żywo, w tym próby podszywania
       się opisane w punkcie 2a.
 - [ ] Wiem, że metryki zbiorcze trafią do publicznego repozytorium.
+- [ ] *(tylko autor pracy, `spk01`)* Zgadzam się na publikację moich wyników zbiorczych, podanych osobno.
 
 Imię i nazwisko uczestnika: ____________________________________
 

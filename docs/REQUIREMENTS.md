@@ -31,8 +31,9 @@ progów się nie zmienia. Definicje miar i sposób liczenia: [`ANALYSIS_PLAN.md`
 | WN-08 | BPCER offline | <= 10% |
 | WN-09 | Czas odpowiedzi, p95 | <= 5 s |
 
-Każde kryterium ma jeden z trzech wyników: **spełnione** (górna granica przedziału mieści się w progu),
-**nie wykazano** (mieści się tylko wynik punktowy), **niespełnione** (wynik punktowy przekracza próg).
+Każde kryterium ma jeden z czterech wyników: **spełnione** (górna granica przedziału mieści się w progu),
+**nie wykazano** (mieści się tylko wynik punktowy), **niespełnione** (wynik punktowy przekracza próg) albo
+**nie oceniano** (za mało danych; reguła w planie analizy, punkt 6).
 
 ### Uzasadnienie
 Progi to decyzje projektowe dla prototypu, a nie wartości z normy.

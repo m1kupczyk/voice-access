@@ -9,7 +9,16 @@ results/*/multi1_*/*
 !results/*/multi1_*/metrics.json
 !results/*/multi1_*/config.yaml
 !results/*/multi1_*/run_info.json
-!results/series_design/multi1_design/table.md
+!results/*/multi1_*/report.md
+!results/*/multi1_*/tables.docx
+!results/*/multi1_*/requirements.md
+!results/*/multi1_*/requirements.docx
+!results/*/multi1_*/threshold_sweep.csv
+!results/*/multi1_*/threshold_sweep.png
+!results/*/multi1_*/threshold_sweep.pdf
+!results/*/multi1_*/criteria.png
+!results/*/multi1_*/criteria.pdf
+!results/series_design/multi1_*/table.md
 
 # Models and environments
 pretrained_models/
