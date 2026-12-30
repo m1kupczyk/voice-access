@@ -11,7 +11,7 @@ progów się nie zmienia. Definicje miar i sposób liczenia: [`ANALYSIS_PLAN.md`
 | WF-01 | Administrator rejestruje użytkownika na podstawie swobodnej mowy; zbyt krótka mowa jest odrzucana | `test_enroll_speech_too_short_422` |
 | WF-02 | Każda próba dostaje losowe wyzwanie z 4 różnych cyfr, jednorazowe i ważne 60 s | `test_challenge_expiry`, `test_challenge_reuse`, `test_challenge_bound_to_user` |
 | WF-03 | Dostęp wymaga jednocześnie zgodnych cyfr, wyniku mówcy nie niższego niż próg i zgody detektora odtworzeń | `test_wrong_digits`, `test_impostor_rejected`, `test_replay_detector_rejects`; blok `wrong_digits` na żywo |
-| WF-04 | Po wyczerpaniu prób głosowych system wymaga PIN-u, a po błędnych PIN-ach blokuje konto | `test_full_flow_voice_fails_then_pin`, `test_pin_fails_lock_then_admin_unlock` |
+| WF-04 | Po wyczerpaniu prób głosowych system wymaga PIN-u, a po błędnych PIN-ach blokuje konto; sesja po PIN-ie jest krótka i ograniczona | `test_full_flow_voice_fails_then_pin`, `test_pin_fails_lock_then_admin_unlock`, `test_pin_session_is_limited` |
 | WF-05 | System nie zapisuje dźwięku; przechowuje tylko wzorce głosu i wyniki prób | `test_no_audio_written` |
 | WF-06 | Każda oceniona próba jest zapisana z wynikami trzech kontroli, progami i czasem odpowiedzi | `test_reject_reasons_logged`, `test_admin_attempts_and_stats` |
 | WF-07 | Usunięcie użytkownika usuwa jego wzorce i próby na jego konto | `test_delete_user`, `test_admin_delete_warns_cascade` |

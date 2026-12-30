@@ -57,8 +57,9 @@ Dla `wrong_digits` podaje się liczbę przyjętych prób, bez kryterium statysty
 zapisuje wynik bez dźwięku i bez wzorca (tabela `enroll_attempts`; zliczenia w `enrollment` pliku
 `stats.json` z `src.eval.live_stats`). Reguła, wspólna dla wszystkich:
 - Osoba ma **najwyżej 3 nagrania** (pierwsze i 2 powtórzenia) w sesji 1. Przed powtórzeniem poprawia się to,
-  co wskazał komunikat. Przerwane nagranie, którego nie wysłano, się nie liczy. Samo ostrzeżenie nie jest
-  powodem do powtórzenia.
+  co wskazał komunikat. Przerwane nagranie, którego nie wysłano, się nie liczy. Nie liczy się też
+  nagranie bez głosu z wyciszonego mikrofonu (powód `no_speech`): to błąd sprzętu, a nie osoby; podaje się je
+  osobno. Samo ostrzeżenie nie jest powodem do powtórzenia.
 - Po 3 odrzuceniach rejestracja jest **nieudana**: osoba nie ma konta, nie bierze udziału w testach na żywo na
   własne konto i nie jest atakowana. Progów się dla niej nie łagodzi i nikim się jej nie zastępuje.
 - Wchodzi do odsetka nieudanych rejestracji, a nie do FRR. Zostaje w wyniku offline, jeśli ma nagrania;
@@ -121,6 +122,8 @@ Jeśli zabraknie danych (np. mniej niż 4 osoby i brak bloku `impostor`), pisze 
 - Na żywo wyklucza się tylko próby z `valid = 0` i `late = 0`. Próba oznaczona jako nieważna z
   opóźnieniem (`late = 1`) zostaje w analizie. Wyniki podaje się z wykluczeniami i bez nich, z liczbą
   wykluczeń dla każdego powodu.
+- Nagrania bez głosu (zupełna cisza) serwer nie ocenia i nie zapisuje jako próby. W dzienniku ma ono wpis
+  `no_audio` bez numeru próby: wchodzi do liczby wykluczeń, a nie do wyników „bez wykluczeń”, bo nie ma decyzji.
 - Offline nie usuwa się żadnego klipu z powodu wyniku. Brakujące klipy wylicza się.
 - Osoba, która wycofała zgodę, znika z danych i z liczby osób.
 

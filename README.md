@@ -155,10 +155,10 @@ and `/admin/*` request (and admin-only `/enroll`, `DELETE /users/{id}`, `/challe
 | `POST /auth/voice/verify?nonce=` (audio body) | public | verify; accept -> session, reject -> counter; `next_step`, `attempts_remaining` (no scores) |
 | `POST /auth/pin` `{login, pin}` | public | PIN fallback, only after `voice_max_attempts` voice rejections |
 | `POST /attempt-timing` (`{nonce, recording_s, request_s, stop_to_decision_s, click_to_decision_s}`) | public + CSRF | times measured by the browser, once per attempt, range-checked; statistics only, always 204 when plausible |
-| `POST /auth/logout`, `GET /auth/me`, `GET /auth/me/attempts`, `POST /auth/pin/change` | user session | session (with failed logins since the last login), own login history (no scores), PIN change (needs current PIN) |
-| `GET /auth/me/enroll-requests` | user session | own enrollment requests (status, admin note; no scores), `can_add_sample` (voice session) |
+| `POST /auth/logout`, `GET /auth/me`, `GET /auth/me/attempts`, `POST /auth/pin/change` | user session | session (with failed logins since the last login), own login history (no scores), PIN change (needs the current PIN and a voice session) |
+| `GET /auth/me/enroll-requests` | user session | own enrollment requests (status, admin note; no scores), `can_request` (voice session) |
 | `POST /auth/me/enroll-requests/sample` (`{audio_base64}`) | user session (voice) + CSRF | request one more sample: PIN session -> 403; < `api.min_enroll_speech_seconds` -> 422; checks of `/verify` without digits (ECAPA vs the current template AND CM if enabled) failed -> rejected at once with a generic note, counted as a failed voice attempt (lockout as for login); else pending (embedding only); one pending request per user (409); `auth.enroll_requests.max_per_day` per 24 h (429) |
-| `POST /auth/me/enroll-requests/reenroll` | user session + CSRF | request an in-person re-enrollment (no recording) |
+| `POST /auth/me/enroll-requests/reenroll` | user session (voice) + CSRF | request an in-person re-enrollment (no recording) |
 | `POST /admin/login`, `/admin/logout`, `GET /admin/me` | admin | admin session |
 | `GET/POST /admin/users` (`{name, pin, audio_base64}`) | admin | list; create + enroll + set PIN |
 | `POST /admin/users/{id}/samples` (`{audio_base64}`) | admin + CSRF | add one enrollment embedding (template = mean); audited |
@@ -173,8 +173,11 @@ and `/admin/*` request (and admin-only `/enroll`, `DELETE /users/{id}`, `/challe
 
 Lockout: `voice_max_attempts` rejected voice attempts -> PIN required; `pin_max_attempts` wrong
 PINs -> locked for `lock_minutes` (0 = until admin unlock). Expired challenges do not count.
-The PIN policy (`auth.pin`: repeated digits, sequences, common PINs) is configurable and off in the
-demo config (any PIN of an allowed length is accepted); the lockout after the PIN limit still applies.
+A session opened with a PIN lasts `auth.session.pin_ttl_minutes` (5) and cannot change the PIN or send
+enrollment requests (403). New PINs must not be one repeated digit, a run of digits or on a short list of
+common PINs (`auth.pin`).
+A recording without speech (e.g. a muted microphone) gets 400 with a readable message: no attempt is
+logged or counted, but the challenge is used up. In enrollment it is logged as `no_speech`.
 Defaults and allowed ranges: `auth.settings` in `config.yaml`.
 New PINs need at least 6 digits by default; shorter ones set earlier keep working.
 Every way of adding a template (`/enroll`, `POST /admin/users`, `/samples`, `/reenroll`, a user's sample
@@ -184,7 +187,7 @@ faulty recording gets 422 with `reasons`; a doubtful one is accepted with `quali
 outcome is logged without audio or embedding (`enroll_attempts`, counts in `/admin/stats` and
 `live_stats`). The level, clipping and noise limits rest on 2 recordings of one speaker, so
 enrollment is still supervised by the admin at the station. Users can only
-request a sample (voice session, passes verification, admin approves; pending requests expire after
+request, in a voice session, a sample (passes verification, admin approves; pending requests expire after
 `auth.enroll_requests.expire_hours`) or an in-person re-enrollment. Design and security notes
 (the PIN is the weakest factor): `PLAN.md`, section 8.
 
@@ -214,7 +217,7 @@ Checks: `npm run typecheck`, `npm run lint`, `npm test` (vitest), `npm run build
 | Page | Path | Purpose |
 |---|---|---|
 | Login | `/` | microphone check; login -> challenge digits with TTL countdown -> recording -> "Dostęp przyznany / odmówiony" with attempts left; PIN pad after the voice limit; lock screen with countdown or "skontaktuj się z administratorem" |
-| Account | `/konto` | failed logins since the last login, own access history (no scores), PIN change, "Wzorzec głosu" (request a sample in a voice session, request re-enrollment, request status), logout |
+| Account | `/konto` | failed logins since the last login, own access history (no scores), PIN change and "Wzorzec głosu" (request a sample or re-enrollment, request status), both only after a voice login, with an explanation in a PIN session; logout |
 | Admin login | `/panel/login` | admin login + password |
 | Pulpit | `/panel` | KPIs (`k/n (za mało prób)` below `auth.rate_min_n`), attempts per day by outcome (source switch), speaker and CM score histograms with thresholds |
 | Użytkownicy | `/panel/uzytkownicy` | status, missing-PIN warning, unlock, reset / set PIN, delete (cascade warning) |
@@ -349,7 +352,7 @@ not available on GitHub. For those runs the saved `config.yaml` copy is the refe
 - **Live tests are acceptance tests.** Labels are set by the operator, attempts are few and the
   threshold is fixed; FAR/FRR/EER in the thesis come only from the offline runs.
 - **The PIN bypasses the biometrics.** Whoever knows a login and its PIN gets in after three failed voice
-  attempts, so FAR and APCER describe the voice path only (`docs/SECURITY.md`, with a proposal that is
-  not implemented).
+  attempts, so FAR and APCER describe the voice path only. The PIN session is short and limited, which reduces
+  the damage, not the bypass (`docs/SECURITY.md`, also what is left as further work).
 - The GMM-UBM is trained on LibriSpeech (domain mismatch with VoxCeleb1). Common Voice digit strings
   are concatenated single words. The optional cross-domain CM (ASVspoof 2019 PA) is not done.

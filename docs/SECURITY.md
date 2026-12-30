@@ -68,21 +68,43 @@ każdy, kto zna login, dowolnym nagraniem. Wynika z tego:
 | 6 cyfr | 0,029% | ok. 4 lata i 9 miesięcy |
 
   To rachunek z ustawień domyślnych, a nie pomiar. Ludzie nie wybierają PIN-ów losowo, więc prawdziwe
-  ryzyko jest większe; reguły odrzucające proste PIN-y (`auth.pin`) są w demonstracji wyłączone.
+  ryzyko jest większe; reguły odrzucające proste PIN-y zmniejszają je tylko częściowo.
 - Ta sama droga pozwala zablokować cudze konto.
 
 Domyślne minimum dla nowych PIN-ów to **6 cyfr**. Krótsze, ustawione wcześniej, nadal działają do zmiany.
 
-### Co dziś wolno po PIN-ie
-Sesja jest taka sama jak po głosie, z jednym wyjątkiem: nie można dograć próbki głosu.
+### Słabe PIN-y
+Nowy PIN nie może być jedną powtórzoną cyfrą, ciągiem kolejnych cyfr ani PIN-em z krótkiej listy popularnych
+(`auth.pin` w `config.yaml`). Listę dobrano ręcznie: powtarzane grupy, wzory z klawiatury i okrągłe liczby,
+6-8 cyfr. To nie jest ranking częstości, więc nie wyłapie wszystkich łatwych PIN-ów, np. dat urodzenia.
+Panel podaje, która reguła odrzuciła PIN. Reguły działają przy ustawianiu i zmianie PIN-u; wcześniejsze
+PIN-y nadal działają.
 
-### Propozycja, NIEWDROŻONA (wymaga decyzji)
-Zalecenie: ograniczyć sesję po PIN-ie.
-1. Krótsza sesja, np. 5 minut zamiast 30.
-2. Bez zmiany PIN-u i bez składania wniosków; potrzebna sesja głosowa albo administrator.
-3. Po 3 wejściach PIN-em pod rząd bez udanego logowania głosem: konto odblokowuje administrator.
-4. Po drugiej blokadzie z rzędu bez udanego logowania: blokada do odblokowania przez administratora.
+### Co wolno po PIN-ie
+Sesja otwarta PIN-em jest krótsza i słabsza niż po głosie. Wymusza to serwer (odpowiedź 403), a panel
+wyjaśnia dlaczego:
+- trwa 5 minut (`auth.session.pin_ttl_minutes`), nigdy dłużej niż sesja po głosie;
+- nie pozwala zmienić PIN-u: kto poznał PIN, nie przejmie konta na stałe. Odmowa pada przed sprawdzeniem
+  obecnego PIN-u, więc niczego nie zlicza;
+- nie pozwala składać wniosków o próbkę ani o ponowną rejestrację.
 
-Punkty 1-3 zmniejszają skutki poznania PIN-u, punkt 4 zgadywanie. Koszt: osoba z trwałym problemem z głosem
-(np. chrypka) częściej potrzebuje administratora, a punkt 4 ułatwia złośliwe zablokowanie konta. Dla serii
-`multi1` nie ma to znaczenia, bo próby na żywo idą trybem testowym, bez PIN-u.
+Zostaje podgląd konta i historii logowań. Kto nie może zalogować się głosem, zgłasza się do administratora,
+który ustawia nowy PIN albo rejestruje głos od nowa. To ogranicza **skutki** poznania PIN-u, a nie samo
+wejście: PIN nadal omija biometrię.
+
+### Dalszy rozwój (niewdrożone)
+1. Po 3 wejściach PIN-em pod rząd bez udanego logowania głosem: konto odblokowuje administrator. Ogranicza
+   stałe korzystanie z poznanego PIN-u. Koszt: osoba z trwałym problemem z głosem (np. chrypka) częściej
+   potrzebuje administratora.
+2. Po drugiej blokadzie z rzędu bez udanego logowania: blokada do odblokowania przez administratora.
+   Ogranicza zgadywanie PIN-u. Koszt: łatwiej złośliwie zablokować cudze konto.
+
+Dla serii `multi1` nie ma to znaczenia, bo próby na żywo idą trybem testowym, bez PIN-u.
+
+## 3. Nagranie bez głosu
+
+Zupełna cisza (np. wyciszony mikrofon) albo nagranie, w którym detektor nie znajduje żadnej ramki mowy, dostaje
+odpowiedź 400 z komunikatem, co sprawdzić. To nie jest próba: nic nie trafia do tabeli `attempts` i nic
+nie dolicza się do limitu prób głosowych. Wyzwanie jest jednak zużyte i trzeba pobrać nowe cyfry. Atakujący
+nic na tym nie zyskuje, bo nie dostaje żadnej oceny głosu. Sam szum mikrofonu to nie jest zupełna cisza: takie
+nagranie jest oceniane, zapisywane i liczone jak każda próba.

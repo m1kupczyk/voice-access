@@ -140,7 +140,7 @@ jest nieunikniona, przerwij serię i opisz to; danych sprzed zmiany i po niej ni
 
 **Nieudana rejestracja konta.** Serwer sprawdza długość mowy, poziom, przesterowanie, szum i to, czy mówi
 jedna osoba. Po odrzuceniu popraw to, co wskazuje komunikat, i nagraj ponownie: razem **najwyżej 3
-nagrania**. Po trzecim odrzuceniu osoba nie ma konta: nie robi bloków na własne konto, robi `impostor`, a
+nagrania**. Nagranie bez głosu z wyciszonego mikrofonu się nie liczy. Po trzecim odrzuceniu osoba nie ma konta: nie robi bloków na własne konto, robi `impostor`, a
 pozostali w jej grupie dodają do komendy bloku `impostor` opcję `--not-enrolled spkNN`. Samo ostrzeżenie nie
 jest powodem do powtórzenia. Pełna reguła: plan analizy, punkt 3.
 
@@ -213,6 +213,10 @@ Wpis zrobiony po kolejnej próbie dostaje znacznik `late` i takie wykluczenie ni
 | `technical` | błąd serwera, przeglądarki lub mikrofonu |
 
 - Odrzucenie prawowitego uczestnika, przejęzyczenie, ciche mówienie i niski wynik **nie** są powodem.
+- Przy zupełnej ciszy (np. wyciszony mikrofon) panel pokazuje „W nagraniu nie słychać głosu”. Serwer nie zapisuje
+  takiej próby i nie liczy jej do limitu, ale zużywa cyfry. Wpisz w dzienniku `no_audio` (wpis będzie bez numeru
+  próby), sprawdź mikrofon i pobierz nowe cyfry. Gdy mikrofon nagrał sam szum, próba jest zapisana z numerem;
+  też wpisz `no_audio`.
 - Próbę nieważną powtarza się od razu w tym samym bloku, aż do planowanej liczby prób ważnych.
 - Wyniki podaje się z wykluczeniami i bez nich.
 
