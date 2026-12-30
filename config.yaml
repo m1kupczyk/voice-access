@@ -49,6 +49,14 @@ own_corpus:
     digit_extra_seconds: 2.0
     countdown_seconds: 3
     devices: [laptop_mic]
+    mic_timeout_seconds: 5.0     # no samples from the input device for this long: stop with an error
+    edge:                        # warning before a clip is accepted (src/data/mic.py): loudness only, never blocks
+      window_seconds: 0.2        # sound this close to the start or end of the clip
+      frame_ms: 10
+      noise_percentile: 10       # noise floor of the clip
+      above_noise_db: 15         # loud = above the noise floor by this much ...
+      below_peak_db: 30          # ... and at most this far below the loudest frame
+      min_loud_ms: 60            # shorter sounds (a click when the stream starts) are ignored
   index_file: recordings.csv     # appended by the recorder, lives in own_root
   replay:                        # replay re-recording (src/data/record_replay.py), stage 5
     devices: [bt_speaker, phone, tablet]   # playback device labels (warning if other)

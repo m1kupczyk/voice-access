@@ -14,9 +14,8 @@ from __future__ import annotations
 import argparse
 import csv
 import random
-import time
 import zlib
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from datetime import date, datetime
 from pathlib import Path
 from typing import Any
@@ -27,6 +26,7 @@ import soundfile as sf
 
 from src.challenge.digits import challenge_from_config
 from src.config import load_config
+from src.data.mic import MicrophoneError, edge_warnings, record_clip
 from src.data.own import (
     INDEX_COLUMNS,
     MAIN_CONDITION,
@@ -96,15 +96,6 @@ def session_error(cfg: dict[str, Any], speaker: str, session: int, now: datetime
     return None
 
 
-def record_clip(seconds: float, sample_rate: int) -> np.ndarray:
-    """Record `seconds` of mono audio from the default input device."""
-    import sounddevice as sd  # imported lazily: not needed for tests
-
-    data = sd.rec(int(seconds * sample_rate), samplerate=sample_rate, channels=1, dtype="float32")
-    sd.wait()
-    return data[:, 0]
-
-
 def append_index(cfg: dict[str, Any], row: dict[str, Any]) -> None:
     """Append one row to the recordings index, writing the header if new.
 
@@ -160,19 +151,16 @@ def _save(cfg, speaker, session, kind, n, prompt, device, wav,
                        **series_fields(cfg, condition, device, room)})
 
 
-def _record_with_retry(seconds: float, sr: int, countdown: int,
-                       capture: Callable[[], np.ndarray] | None = None,
-                       cue: str = "SPEAK") -> np.ndarray | None:
-    """Record one clip; Enter accepts, 'r' re-records, 's' skips.
+def _record_with_retry(capture: Callable[[], np.ndarray], sr: int, edge: Mapping[str, Any],
+                       check_end: bool = True) -> np.ndarray | None:
+    """Record one clip with `capture`; Enter accepts, 'r' re-records, 's' skips.
 
-    `capture` replaces the default microphone recording of `seconds` (e.g. play + record).
+    Sound at the edge of the clip is reported before the question; the operator decides.
     """
     while True:
-        for i in range(countdown, 0, -1):
-            print(f"  {i}...", end=" ", flush=True)
-            time.sleep(1)
-        print(cue)
-        wav = capture() if capture is not None else record_clip(seconds, sr)
+        wav = capture()
+        for w in edge_warnings(wav, sr, edge, end=check_end):
+            print(f"  WARNING: {w}. If speech is missing, press r.")
         ans = input("  [Enter] keep, [r] redo, [s] skip: ").strip().lower()
         if ans == "r":
             continue
@@ -239,13 +227,19 @@ def main(argv: list[str] | None = None) -> int:
                                      rec["n_digit_strings"], rec["digit_string_length"])
     done = indexed_paths(cfg)
 
+    def take(seconds: float, check_end: bool = True) -> np.ndarray | None:
+        return _record_with_retry(
+            lambda: record_clip(seconds, sr, rec["mic_timeout_seconds"],
+                                countdown=rec["countdown_seconds"]),
+            sr, rec["edge"], check_end)
+
     def is_done(kind: str, n: int) -> bool:
         return str(clip_rel_path(args.speaker, args.session, kind, n, args.condition)) in done
 
     if n_free and not is_done("free", 1):
         print("Free speech: talk about anything for "
               f"{rec['seconds_free_speech']} s (enrollment material).")
-        wav = _record_with_retry(rec["seconds_free_speech"], sr, rec["countdown_seconds"])
+        wav = take(rec["seconds_free_speech"], check_end=False)
         if wav is not None:
             _save(cfg, args.speaker, args.session, "free", 1, "", device, wav,
                   args.condition, room)
@@ -255,7 +249,7 @@ def main(argv: list[str] | None = None) -> int:
             continue
         print(f"Digits {n}/{len(prompts)}: read aloud in Polish:  {' '.join(p)}")
         secs = len(p) * rec["seconds_per_digit"] + rec["digit_extra_seconds"]
-        wav = _record_with_retry(secs, sr, rec["countdown_seconds"])
+        wav = take(secs)
         if wav is not None:
             _save(cfg, args.speaker, args.session, "digits", n, p, device, wav,
                   args.condition, room)
@@ -264,4 +258,7 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    try:
+        raise SystemExit(main())
+    except MicrophoneError as err:
+        raise SystemExit(f"Recording stopped: {err}") from None

@@ -85,7 +85,7 @@ def test_first_corpus_is_closed(ready: dict[str, Any], sd: FakeSD) -> None:  # n
     assert record.main(["--speaker", "spk01", "--session", "3", "--consent"]) == 2
     assert record_replay.main(["--speaker", "spk01", "--session", "1", "--device", "phone",
                                "--distance", "20"]) == 2
-    assert sd.rec_frames == [] and not Path(ready["paths"]["own_root"]).exists()
+    assert sd.opened == 0 and not Path(ready["paths"]["own_root"]).exists()
     same = copy.deepcopy(ready)
     same["own_corpus"]["series"][SERIES]["root"] = same["paths"]["own_root"]
     with pytest.raises(ValueError, match="own_root"):
@@ -155,7 +155,7 @@ def test_one_factor_at_a_time(condition: str, mic: str, room: str, ok: bool) -> 
 def test_no_recording_without_freeze(cfg: dict[str, Any], sd: FakeSD,  # noqa: F811
                                      monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(record, "load_config", lambda *a: cfg)
-    assert rec() == 2 and sd.rec_frames == []
+    assert rec() == 2 and sd.opened == 0
 
 
 # --------------------------------------------------------------------------- freeze

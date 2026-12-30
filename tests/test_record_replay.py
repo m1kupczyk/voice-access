@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import copy
 import sys
+import threading
+import time
 import types
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from datetime import date
 from pathlib import Path
 from typing import Any
@@ -16,31 +18,76 @@ import pytest
 import soundfile as sf
 
 from src.config import load_config
-from src.data import record, record_replay
+from src.data import mic, record, record_replay
 from src.data.own import INDEX_COLUMNS, index_path, load_own_manifest, replay_corpus
 
 SR = 16000
+real_sleep = time.sleep
+
+
+class FakeStream:
+    """Input (and output) stream on a virtual clock: a thread feeds the callback block by block.
+
+    Input sample i is `sd.level * (i + 1)`; in a duplex stream it is half of what is played.
+    """
+
+    BLOCK = 160
+
+    def __init__(self, sd: FakeSD, duplex: bool, samplerate: int, channels: int, dtype: str,
+                 callback: Callable[..., None]) -> None:
+        assert samplerate == SR and channels == 1 and dtype == "float32"
+        self.sd, self.duplex, self.callback = sd, duplex, callback
+        self.pos, self.played, self.stop = 0, [], threading.Event()
+        self.thread = threading.Thread(target=self.feed, daemon=True)
+
+    @property
+    def time(self) -> float:
+        return 1.0 + self.pos / SR
+
+    def feed(self) -> None:
+        while not self.stop.is_set() and self.pos < self.sd.dies_after:
+            out = np.zeros((self.BLOCK, 1), np.float32)
+            t = types.SimpleNamespace(inputBufferAdcTime=self.time + self.sd.adc_offset)
+            if self.duplex:
+                self.callback(np.full_like(out, 0.01), out, self.BLOCK, t, None)
+                self.played.append(out[:, 0].copy())
+            else:
+                i = np.arange(self.pos, self.pos + self.BLOCK, dtype=np.float32)
+                self.callback((self.sd.level * (i + 1))[:, None], self.BLOCK, t, None)
+            self.pos += self.BLOCK
+            real_sleep(0)
+
+    def start(self) -> None:
+        self.thread.start()
+
+    def abort(self) -> None:
+        self.stop.set()
+        self.thread.join()
+
+    def close(self) -> None:
+        self.sd.closed += 1
+        if self.duplex:
+            self.sd.played.append(np.trim_zeros(np.concatenate(self.played)))
 
 
 class FakeSD(types.ModuleType):
-    """sounddevice stand-in: playrec returns an attenuated copy, rec returns noise."""
+    """sounddevice stand-in with working streams."""
+
+    PortAudioError = type("PortAudioError", (Exception,), {})
 
     def __init__(self) -> None:
         super().__init__("sounddevice")
-        self.played: list[np.ndarray] = []
-        self.rec_frames: list[int] = []
+        self.played: list[np.ndarray] = []     # what each duplex stream sent to the output
+        self.opened = self.closed = 0
+        self.level, self.adc_offset, self.dies_after = 1e-6, 0.0, 10**9
 
-    def playrec(self, data: np.ndarray, samplerate: int, channels: int, dtype: str) -> np.ndarray:
-        assert data.ndim == 2 and data.shape[1] == 1 and samplerate == SR and channels == 1
-        self.played.append(data[:, 0].copy())
-        return (0.5 * data).astype(np.float32)
+    def InputStream(self, **kw: Any) -> FakeStream:
+        self.opened += 1
+        return FakeStream(self, False, **kw)
 
-    def rec(self, frames: int, samplerate: int, channels: int, dtype: str) -> np.ndarray:
-        self.rec_frames.append(frames)
-        return np.full((frames, channels), 0.01, dtype=np.float32)
-
-    def wait(self) -> None:
-        pass
+    def Stream(self, **kw: Any) -> FakeStream:
+        self.opened += 1
+        return FakeStream(self, True, **kw)
 
     def query_devices(self, kind: str) -> dict[str, str]:
         return {"name": f"fake {kind}"}
@@ -59,7 +106,7 @@ def cfg(tmp_path: Path) -> dict[str, Any]:
 def sd(monkeypatch: pytest.MonkeyPatch) -> FakeSD:
     fake = FakeSD()
     monkeypatch.setitem(sys.modules, "sounddevice", fake)
-    monkeypatch.setattr(record.time, "sleep", lambda s: None)
+    monkeypatch.setattr(mic.time, "sleep", lambda s: None)
     return fake
 
 
@@ -103,7 +150,7 @@ def test_replay_rows_pass_replay_corpus(cfg: dict[str, Any], sd: FakeSD, tmp_pat
     assert run(cfg, tmp_path, "--device", "laptop_speaker", "--distance", "20") == 0
     rc = cfg["own_corpus"]["replay"]
     pad = int((rc["pre_margin_seconds"] + rc["post_margin_seconds"]) * SR)
-    assert [len(p) for p in sd.played] == [SR // 2 + pad] * 3
+    assert [len(p) for p in sd.played] == [SR // 2] * 3 and sd.closed == 3
 
     df, missing = load_own_manifest(cfg)
     assert missing == []
@@ -153,9 +200,12 @@ def test_manual_mode_records_microphone(cfg: dict[str, Any], sd: FakeSD, tmp_pat
     assert run(cfg, tmp_path, "--device", "phone", "--distance", "100", "--manual") == 0
     rc = cfg["own_corpus"]["replay"]
     secs = 0.5 + rc["manual_extra_seconds"] + rc["post_margin_seconds"]
-    assert left == [] and sd.played == [] and sd.rec_frames == [int(secs * SR)] * 2
+    assert left == [] and sd.played == [] and sd.opened == sd.closed == 2
     corpus = replay_corpus(load_own_manifest(cfg)[0], ["free"])
     assert corpus.loc[corpus["label"] == 0, "device"].tolist() == ["phone"]
+    info = sf.info(corpus.loc[corpus["label"] == 0, "path"].iloc[0])
+    assert (info.frames, info.samplerate, info.channels, info.subtype) == (
+        int(secs * SR), SR, 1, "PCM_16")
 
 
 @pytest.mark.parametrize("extra", [["--device", "Phone X", "--distance", "20"],

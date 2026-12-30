@@ -2,7 +2,7 @@
 
 Each bona fide clip of one (speaker, session) is played back and re-recorded with the
 system microphone. Default: playback through the default audio output while recording
-(sounddevice.playrec). --manual: the operator plays the clip on another device (phone)
+(one stream for both). --manual: the operator plays the clip on another device (phone)
 after pressing Enter.
 
 Example:
@@ -28,6 +28,7 @@ import pandas as pd
 import soundfile as sf
 
 from src.config import load_config
+from src.data.mic import MicrophoneError, record_clip
 from src.data.own import (
     BONAFIDE_KINDS,
     MAIN_CONDITION,
@@ -39,7 +40,6 @@ from src.data.record import (
     _record_with_retry,
     append_index,
     input_device_name,
-    record_clip,
     series_fields,
 )
 
@@ -47,20 +47,18 @@ LABEL_RE = re.compile(r"^[a-z0-9]+(?:_[a-z0-9]+)*$")
 
 
 def play_and_record(wav: np.ndarray, sample_rate: int, gain: float,
-                    pre_s: float, post_s: float) -> np.ndarray:
+                    pre_s: float, post_s: float, timeout: float, countdown: int = 0) -> np.ndarray:
     """Play `wav` on the default output and record the default input at the same time.
 
     The played signal is padded with `pre_s` s of silence before and `post_s` s after,
-    so the recording covers playback start latency and room decay.
+    so the recording covers playback start latency and room decay. Playback starts only when the
+    microphone already delivers samples.
     """
-    import sounddevice as sd  # imported lazily: not needed for tests
-
     out = np.concatenate([np.zeros(int(pre_s * sample_rate), dtype=np.float32),
                           np.clip(wav.astype(np.float32) * gain, -1.0, 1.0),
                           np.zeros(int(post_s * sample_rate), dtype=np.float32)])
-    data = sd.playrec(out[:, None], samplerate=sample_rate, channels=1, dtype="float32")
-    sd.wait()
-    return data[:, 0]
+    return record_clip(len(out) / sample_rate, sample_rate, timeout, cue="PLAYING",
+                       countdown=countdown, play=out)
 
 
 def session_sources(cfg: dict[str, Any], speaker: str, session: int,
@@ -155,7 +153,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Refusing to record: {e}")
         return 2
     sr = int(cfg["audio"]["sample_rate"])
-    rc, countdown = cfg["own_corpus"]["replay"], cfg["own_corpus"]["recording"]["countdown_seconds"]
+    rc, rec = cfg["own_corpus"]["replay"], cfg["own_corpus"]["recording"]
     if not LABEL_RE.match(args.device):
         print("Device label must be lowercase letters, digits and single underscores.")
         return 2
@@ -204,16 +202,16 @@ def main(argv: list[str] | None = None) -> int:
             def manual_capture(s: float = secs, p: str = row["path"]) -> np.ndarray:
                 input(f"  Have {p} ready on '{args.device}'. [Enter] start recording, "
                       "then play it: ")
-                print(f"  RECORDING {s:.1f} s: PLAY NOW")
-                return record_clip(s, sr)
+                return record_clip(s, sr, rec["mic_timeout_seconds"],
+                                   cue=f"  RECORDING {s:.1f} s: PLAY NOW")
 
-            wav = _record_with_retry(secs, sr, 0, capture=manual_capture, cue="")
+            capture = manual_capture
         else:
-            wav = _record_with_retry(
-                0.0, sr, countdown, cue="PLAYING",
-                capture=lambda c=clip: play_and_record(c, sr, rc["playback_gain"],
-                                                       rc["pre_margin_seconds"],
-                                                       rc["post_margin_seconds"]))
+            def capture(c: np.ndarray = clip) -> np.ndarray:
+                return play_and_record(c, sr, rc["playback_gain"], rc["pre_margin_seconds"],
+                                       rc["post_margin_seconds"], rec["mic_timeout_seconds"],
+                                       rec["countdown_seconds"])
+        wav = _record_with_retry(capture, sr, rec["edge"])
         if wav is not None:
             save_replay(cfg, row, args.device, distance, n + 1, wav)
             n_saved += 1
@@ -222,4 +220,7 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    try:
+        raise SystemExit(main())
+    except MicrophoneError as err:
+        raise SystemExit(f"Recording stopped: {err}") from None
