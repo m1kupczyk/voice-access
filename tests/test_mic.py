@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 import re
+from pathlib import Path
 from typing import Any
 
 import numpy as np
 import pytest
 
 from src.config import load_config
-from src.data import mic, record
+from src.data import mic, mic_test, record
 from tests.test_record_replay import SR, FakeSD, answers, real_sleep, sd  # noqa: F401
 
 EDGE = load_config()["own_corpus"]["recording"]["edge"]
@@ -117,3 +118,20 @@ def test_warning_never_decides(key: str, monkeypatch: pytest.MonkeyPatch,
     out = record._record_with_retry(lambda: wav, SR, EDGE)
     assert left == [] and "WARNING" in capsys.readouterr().out
     assert out is (None if key == "s" else wav)
+
+
+def test_mic_test_saves_nothing(sd: FakeSD, monkeypatch: pytest.MonkeyPatch,  # noqa: F811
+                                capsys: pytest.CaptureFixture[str], tmp_path: Path) -> None:
+    clips = iter([clip(0.3, 1.0, 2.0), clip(0.0, 1.0, 2.0), np.zeros(2 * SR)] + [clip(0.3, 1.0, 2.0)] * 2)
+    real = mic.record_clip
+
+    def fake(*args: Any, **kw: Any) -> np.ndarray:
+        real(*args, **kw)
+        return next(clips)
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(mic_test, "record_clip", fake)
+    assert mic_test.main([]) == 1                      # default config: no freeze asked for
+    out = capsys.readouterr().out
+    assert "3/5 rounds whole, 1 cut off, 1 without speech" in out and "ready after" in out
+    assert list(tmp_path.iterdir()) == []

@@ -57,6 +57,10 @@ own_corpus:
       above_noise_db: 15         # loud = above the noise floor by this much ...
       below_peak_db: 30          # ... and at most this far below the loudest frame
       min_loud_ms: 60            # shorter sounds (a click when the stream starts) are ignored
+    mic_test:                    # python -m src.data.mic_test: nothing is saved
+      rounds: 5
+      seconds: 2.0
+      min_start_seconds: 0.05    # nobody reacts to the cue this fast: earlier sound means a lost start
   index_file: recordings.csv     # appended by the recorder, lives in own_root
   replay:                        # replay re-recording (src/data/record_replay.py), stage 5
     devices: [bt_speaker, phone, tablet]   # playback device labels (warning if other)
