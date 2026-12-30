@@ -6,14 +6,16 @@ import re
 import subprocess
 from pathlib import Path
 
+import matplotlib.pyplot as plt
 import pytest
 import yaml
 from docx import Document
+from PIL import Image
 
 from src.config import DEFAULT_CONFIG_PATH, load_config
 from src.eval import series_analysis as sa
 from src.eval.series_data import KEPT, _exclusion
-from src.eval.series_report import file_text, privacy_errors
+from src.eval.series_report import file_text, plot_sweep, privacy_errors
 from src.repro import REPO_ROOT
 from tests.synthetic_series import FIRST_ID, Series, config, full_series, shorten
 
@@ -122,6 +124,23 @@ def test_sweep_contains_the_frozen_threshold_and_the_main_result(done):
     assert rows[-1]["far_offline"] == 0                          # the planted cosine is 0.707
 
 
+def test_sweep_figure_marks_the_threshold_of_the_config(done, tmp_path, monkeypatch):
+    s, _, m = done[:3]
+    assert m["speaker_threshold"] == s.s["frozen"]["speaker_threshold"]
+    seen = []
+    monkeypatch.setattr("src.eval.plots.save_figure", lambda fig, *a: seen.append(fig))
+    cfg = s.cfg["series_analysis"]["figure"]
+    assert plot_sweep({**m, "speaker_threshold": 0.612}, tmp_path / "x", cfg)
+    ax = seen[0].axes[0]
+    assert "próg zamrożony 0,612" in [t.get_text() for t in ax.texts]
+    assert [0.612, 0.612] in [list(line.get_xdata()) for line in ax.lines]
+    assert {line.get_color() for line in ax.lines} == {"black"}           # told apart in print
+    assert len({line.get_linestyle() for line in ax.lines}) == 3
+    empty = [{**r, "far_offline": None, "frr_offline": None} for r in m["threshold_sweep"]["rows"]]
+    assert not plot_sweep({**m, "threshold_sweep": {"rows": empty}}, tmp_path / "x", cfg)
+    assert len(seen) == 1
+
+
 def test_public_files_name_nobody_and_no_attempt(done):
     s, out, *_ = done
     public = [p for p in out.iterdir() if p.is_file()]
@@ -158,6 +177,24 @@ def test_a_leak_is_refused_and_the_files_removed(tmp_path, text):
 def test_an_identifier_column_is_refused(tmp_path):
     (tmp_path / "metrics.json").write_text(json.dumps({"rows": [{"attempt_id": 5}]}))
     assert privacy_errors(tmp_path, "spk01") == ["metrics.json: an identifier column"]
+
+
+@pytest.mark.parametrize("fonttype", [3, 42])
+def test_privacy_check_reads_figures_not_their_compressed_bytes(tmp_path, fonttype, monkeypatch):
+    monkeypatch.setitem(plt.rcParams, "pdf.fonttype", fonttype)
+    fig, ax = plt.subplots()
+    ax.set_title("FAR, spk02")
+    fig.savefig(tmp_path / "a.pdf", metadata={"Title": "x"})
+    fig.savefig(tmp_path / "b.png", metadata={"Title": "spk03"})
+    ax.set_title("FAR, spk01")
+    fig.savefig(tmp_path / "c.pdf")
+    plt.close(fig)
+    # pixel values that spell a name in the file, as compressed data can by chance
+    im = Image.frombytes("P", (5, 1), b"spk07")
+    im.putpalette([0, 0, 0] * 256)
+    im.save(tmp_path / "d.png", compress_level=0)
+    assert b"spk07" in (tmp_path / "d.png").read_bytes()
+    assert privacy_errors(tmp_path, "spk01") == ["a.pdf: another person", "b.png: another person"]
 
 
 def test_word_tables_use_a_decimal_comma(done):

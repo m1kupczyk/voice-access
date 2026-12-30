@@ -9,6 +9,7 @@ import csv
 import json
 import re
 import zipfile
+import zlib
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -64,6 +65,7 @@ class Table:
     rows: list[list[str]]
     notes: list[str] = field(default_factory=list)
     text_columns: tuple[int, ...] = (0,)
+    min_chars: dict[int, int] = field(default_factory=dict)   # docx: column -> least width in characters
 
 
 # numbers
@@ -208,7 +210,7 @@ def _counts(m: Mapping[str, Any]) -> list[Table]:
         ci = e.get("failure_rate")
         rows.append([who, f"{e['n_failed']}/{e['n_people']}",
                      f"{pct(ci['ci'][0])} – {pct(ci['ci'][1])}" if ci else NONE,
-                     f"{e['n_rejected']}/{e['n_recordings']}", reasons(e["reasons"])])
+                     f"{e['n_rejected']}/{e['n_recordings']}", reasons(e["reasons"]) if e["reasons"] else NONE])
     out.append(Table("Nieudane rejestracje", ["Osoby", "Bez wzorca", "Przedział 95%",
                                               "Odrzucone nagrania", "Powody"], rows,
                      ["Bez wzorca po 3 nagraniach / osoby, które próbowały. Nagrań bez głosu się nie liczy."],
@@ -293,12 +295,14 @@ def render_md(title: str, intro: Iterable[str], tables: Sequence[Table]) -> str:
     return "\n".join(out).rstrip() + "\n"
 
 
-def column_chars(rows: Sequence[Sequence[str]], c: Mapping[str, Any]) -> list[float]:
+def column_chars(rows: Sequence[Sequence[str]], c: Mapping[str, Any],
+                 min_chars: Mapping[int, int] | None = None) -> list[float]:
     """Relative column widths: the longest word fits (up to a limit), the rest goes by text length."""
     pad, line = int(c["column_padding_chars"]), int(c["line_chars"])
     cols = list(zip(*rows))
-    need = [min(max(len(w) for x in col for w in x.split() or [""]), int(c["max_word_chars"])) + pad
+    need = [min(max(len(w) for x in col for w in x.split() or [""]), int(c["max_word_chars"]))
             for col in cols]
+    need = [(min_chars or {}).get(k, n) + pad for k, n in enumerate(need)]
     want = [min(max(map(len, col)), int(c["max_column_chars"])) + pad for col in cols]
     more = [max(w - n, 0) for w, n in zip(want, need)]
     spare = max(line - sum(need), 0) / max(sum(more), 1)
@@ -306,7 +310,10 @@ def column_chars(rows: Sequence[Sequence[str]], c: Mapping[str, Any]) -> list[fl
 
 
 def render_docx(tables: Sequence[Table], path: Path, c: Mapping[str, Any]) -> None:
-    """Word tables for the thesis: caption above, header repeated on each page, notes below."""
+    """Word tables for the thesis: caption above, header repeated on each page, notes below.
+
+    The last row stays on the page of the notes. Markdown code marks are left out.
+    """
     from docx import Document
     from docx.enum.table import WD_TABLE_ALIGNMENT
     from docx.enum.text import WD_ALIGN_PARAGRAPH
@@ -327,7 +334,7 @@ def render_docx(tables: Sequence[Table], path: Path, c: Mapping[str, Any]) -> No
         table.style = c["table_style"]
         table.alignment = WD_TABLE_ALIGNMENT.CENTER
         table.autofit = False
-        lengths = column_chars([t.header, *t.rows], c)
+        lengths = column_chars([t.header, *t.rows], c, t.min_chars)
         width = sec.page_width - sec.left_margin - sec.right_margin
         for col, n in zip(table.columns, lengths):   # the grid as well: not every program reads cells
             col.width = int(width * n / sum(lengths))
@@ -338,19 +345,24 @@ def render_docx(tables: Sequence[Table], path: Path, c: Mapping[str, Any]) -> No
                 row.cells[k].width = int(width * lengths[k] / sum(lengths))
                 para = row.cells[k].paragraphs[0]
                 para.paragraph_format.space_after = Pt(0)
+                para.paragraph_format.keep_with_next = bool(t.notes) and r == len(t.rows)
                 if k not in t.text_columns:
                     para.alignment = WD_ALIGN_PARAGRAPH.RIGHT
-                run = para.add_run(text.strip())
+                run = para.add_run(text.strip().replace("`", ""))
                 run.font.size, run.bold = Pt(pt), r == 0
         table.rows[0]._tr.get_or_add_trPr().append(OxmlElement("w:tblHeader"))
-        for n in t.notes:
-            doc.add_paragraph().add_run(n).font.size = Pt(note_pt)
+        for k, n in enumerate(t.notes, 1):
+            para = doc.add_paragraph()
+            para.paragraph_format.space_after = Pt(note_pt if k == len(t.notes) else 0)
+            para.paragraph_format.keep_with_next = k < len(t.notes)
+            para.add_run(n.replace("`", "")).font.size = Pt(note_pt)
     doc.save(str(path))
 
 
 # figures
 
-BLUE, ORANGE, INK, GRID = "#257de0", "#f47230", "#191919", "0.88"
+BLUE, INK, GRID = "#257de0", "#191919", "0.88"
+SWEEP_PL = {"FAR": "mówca i cyfry, bez detektora", "FRR": "cały system"}
 
 
 def _axes(cfg: Mapping[str, Any], height: float | None = None) -> tuple[Any, Any]:
@@ -364,8 +376,11 @@ def _axes(cfg: Mapping[str, Any], height: float | None = None) -> tuple[Any, Any
     return fig, ax
 
 
-def plot_sweep(m: Mapping[str, Any], stem: Path, cfg: Mapping[str, Any]) -> None:
-    """FAR and FRR against the speaker threshold, with the frozen threshold marked."""
+def plot_sweep(m: Mapping[str, Any], stem: Path, cfg: Mapping[str, Any]) -> bool:
+    """FAR and FRR against the speaker threshold, with the frozen threshold marked.
+
+    Black and white: solid and dashed line, each named next to it. False if there is nothing to draw.
+    """
     import matplotlib.pyplot as plt
     from matplotlib.ticker import FuncFormatter
 
@@ -374,29 +389,39 @@ def plot_sweep(m: Mapping[str, Any], stem: Path, cfg: Mapping[str, Any]) -> None
     rows = [r for r in m["threshold_sweep"]["rows"]
             if r["far_offline"] is not None and r["frr_offline"] is not None]
     if not rows:
-        return
+        return False
     x = [r["threshold"] for r in rows]
     frozen = m["speaker_threshold"]
     with plt.rc_context(_rc(cfg)):
         fig, ax = _axes(cfg)
-        ax.plot(x, [100 * r["far_offline"] for r in rows], color=BLUE, ls="-",
-                label="FAR (mówca i cyfry, bez detektora)")
-        ax.plot(x, [100 * r["frr_offline"] for r in rows], color=ORANGE, ls=(0, (5, 2)),
-                label="FRR (cały system)")
-        ax.axvline(frozen, color=INK, ls=":", lw=1.2,
-                   label=f"próg zamrożony {num(frozen, 3)}")
+        ax.axvline(frozen, color="black", ls=":", lw=1.2)
+        ax.annotate(f"próg zamrożony {num(frozen, 3)}", (frozen, 1), (0, 2),
+                    xycoords=("data", "axes fraction"), textcoords="offset points",
+                    ha="center", va="bottom")
+        for name, key, ls, end in (("FAR", "far_offline", "-", x[0]),
+                                   ("FRR", "frr_offline", (0, (5, 2)), x[-1])):
+            y = [100 * r[key] for r in rows]
+            ax.plot(x, y, color="black", ls=ls, label=f"{name} ({SWEEP_PL[name]})")
+            # the name interrupts its line, halfway between the frozen threshold and the end
+            i = min(range(len(x)), key=lambda k, at=(frozen + end) / 2: abs(x[k] - at))
+            ax.annotate(name, (x[i], y[i]), ha="center", va="center", weight="bold",
+                        bbox={"fc": "white", "ec": "none", "pad": 1.5})
         ax.set(xlim=(x[0], x[-1]), ylim=(0, None), xlabel="Próg wyniku mówcy (cosinus)",
                ylabel="Odsetek błędów (%)")
         ax.xaxis.set_major_formatter(FuncFormatter(lambda v, _: num(v, 1)))
         ax.yaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{v:g}".replace(".", ",")))
         ax.grid(axis="y", color=GRID, lw=0.6)
-        ax.legend(frameon=False, loc="upper center", bbox_to_anchor=(0.46, 1.16), ncols=3,
-                  columnspacing=1.2, handlelength=2.6)
+        ax.legend(frameon=False, loc="lower center", bbox_to_anchor=(0.5, 1.06), ncols=2,
+                  handlelength=3)
         save_figure(fig, stem, dict(cfg))
+    return True
 
 
-def plot_criteria(m: Mapping[str, Any], stem: Path, cfg: Mapping[str, Any]) -> None:
-    """Rate, upper bound and limit per requirement, with the verdict written next to it."""
+def plot_criteria(m: Mapping[str, Any], stem: Path, cfg: Mapping[str, Any]) -> bool:
+    """Rate, upper bound and limit per requirement, with the verdict written next to it.
+
+    False if there is nothing to draw.
+    """
     import matplotlib.pyplot as plt
     from matplotlib.ticker import FuncFormatter
 
@@ -404,7 +429,7 @@ def plot_criteria(m: Mapping[str, Any], stem: Path, cfg: Mapping[str, Any]) -> N
 
     rows = [(c, r) for c, r in m["criteria"].items() if r.get("upper") is not None]
     if not rows:
-        return
+        return False
     with plt.rc_context(_rc(cfg)):
         fig, ax = _axes(cfg, 0.9 + 0.36 * len(rows))
         top = 100 * max(max(r["upper"], r["limit"], r["rate"]) for _, r in rows)
@@ -427,6 +452,7 @@ def plot_criteria(m: Mapping[str, Any], stem: Path, cfg: Mapping[str, Any]) -> N
         ax.grid(axis="x", color=GRID, lw=0.6)
         ax.legend(frameon=False, loc="lower center", bbox_to_anchor=(0.5, 1.0), ncols=3)
         save_figure(fig, stem, dict(cfg))
+    return True
 
 
 # writing and checking
@@ -451,8 +477,13 @@ def write_public(run_dir: Path, m: dict[str, Any], cfg: Mapping[str, Any]) -> No
             w = csv.DictWriter(f, fieldnames=list(sweep["rows"][0]))
             w.writeheader()
             w.writerows(sweep["rows"])
-        plot_sweep(m, run_dir / "threshold_sweep", a["figure"])
-    plot_criteria(m, run_dir / "criteria", a["figure"])
+        if not plot_sweep(m, run_dir / "threshold_sweep", a["figure"]):
+            print("No threshold_sweep figure: it shows new speakers only, and there are no offline "
+                  "FAR and FRR trials of new speakers.")
+    else:
+        print("No threshold_sweep figure: the group of new speakers is too small to publish.")
+    if not plot_criteria(m, run_dir / "criteria", a["figure"]):
+        print("No criteria figure: no criterion has a published result with an upper bound.")
 
 
 PERSON_RE = re.compile(r"spk\d+", re.IGNORECASE)
@@ -474,20 +505,48 @@ def _keys(node: Any) -> Iterable[str]:
             yield from _keys(v)
 
 
+def _pdf_text(data: bytes) -> str:
+    """Everything in a PDF except embedded fonts, with the compressed streams unpacked."""
+    out, pos = [], 0
+    for m in re.finditer(rb"stream\r?\n(.*?)endstream", data, re.DOTALL):
+        head = data[pos:m.start()]
+        out.append(head)
+        pos = m.end()
+        info = head[head.rfind(b" obj"):]
+        if b"/Length1" in info:                       # a font program
+            continue
+        # an object, not zlib.decompress: the line end before "endstream" follows the data
+        out.append(zlib.decompressobj().decompress(m[1]) if b"/FlateDecode" in info else m[1])
+    text = b"\n".join([*out, data[pos:]]).decode("latin-1").replace("\0", "")   # two-byte codes
+    # "[ (sp) 1.2 (k02) ] TJ": letters of one word are split by their spacing
+    return text + "\n" + re.sub(r"\)\s*-?[\d.]+\s*\(", "", text)
+
+
 def file_text(p: Path) -> str:
-    """Readable content of a public file; Word files are unpacked."""
+    """Readable content of a public file; Word files, PDF streams and image metadata are unpacked.
+
+    Compressed bytes are never searched: by chance they can spell anything, also a name.
+    """
     if p.suffix == ".docx":
         with zipfile.ZipFile(p) as z:
             xml = "\n".join(z.read(n).decode("utf-8", "ignore") for n in z.namelist())
         return re.sub(r"<[^>]+>", " ", xml) + xml
+    if p.suffix == ".pdf":
+        return _pdf_text(p.read_bytes())
+    if p.suffix == ".png":
+        from PIL import Image
+
+        with Image.open(p) as im:
+            im.load()                                 # metadata can also follow the pixels
+            return "\n".join(f"{k}: {v}" for k, v in im.info.items())
     return p.read_bytes().decode("utf-8", "ignore")
 
 
 def privacy_errors(run_dir: Path, author: str) -> list[str]:
     """Problems in the public files of a run: people other than the author, attempt numbers.
 
-    The names found are not repeated, only the file. Figures are checked as raw bytes; their texts
-    come from this module.
+    The names found are not repeated, only the file. Of a PNG only the metadata can be read; its
+    words are those of the PDF drawn by the same call, which is checked.
     """
     bad = []
     for p in sorted(q for q in run_dir.iterdir() if q.is_file()):

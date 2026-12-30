@@ -92,7 +92,7 @@ def quantitative_row(r: Mapping[str, str], limits: Mapping[str, Any],
     c = (analysis or {}).get("criteria", {}).get(r["key"])
     if r["key"] not in limits:
         raise ValueError(f"{r['key']} has no limit in config.yaml")
-    how = f"seria nagrań, kryterium {r['check']}"
+    how = f"seria nagrań, kryterium {r['check'].replace('<=', '≤')}"
     if c is None:
         return [r["key"], r["text"], how, "brak wyniku", VERDICT_PL["not_assessed"], "–"]
     if c.get("published") is False:
@@ -112,8 +112,10 @@ def build(cfg: Mapping[str, Any], text: str, outcomes: Mapping[str, str],
     wn = [quantitative_row(r, cfg["criteria"]["limits"], analysis, source) for r in rows
           if r["key"].startswith("WN")]
     every = tuple(range(len(header)))
+    longest = max((len(t) + 1 for r in rows for t in TEST.findall(r["check"])), default=0)
     return [Table("Weryfikacja wymagań funkcjonalnych", header, wf,
-                  ["Spełnione: wszystkie wskazane testy przeszły."], every),
+                  ["Spełnione: wszystkie wskazane testy przeszły."], every,
+                  {0: 7, 2: longest, 5: 12}),   # ids, names of tests and files are not broken
             Table("Weryfikacja wymagań niefunkcjonalnych", header, wn,
                   ["Nowi mówcy, z wykluczeniami. Zasady oceny: `docs/ANALYSIS_PLAN.md`, punkty 5 i 6."],
                   every)]
