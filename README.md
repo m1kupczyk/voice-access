@@ -117,7 +117,7 @@ python -m src.eval.resource_usage watch --run-id <id> --seconds 120   # CPU / RA
 python -m src.eval.score_snapshot run --run-id <id> --part asr     # and --part scores, then:
 python -m src.eval.score_snapshot report --run-id <id> --compare <earlier id>
 
-# Series multi1: whole analysis, requirements table (docs/ANALYSIS_PLAN.md); simulation of the bounds, ~5 min
+# Series multi1: whole analysis, requirements table (docs/ANALYSIS_PLAN.md); simulation of the bounds, ~2 min
 python -m src.eval.series_analysis --series multi1 --run-id multi1_main
 python -m src.eval.requirements_table --series multi1 --run-id multi1_requirements \
     --analysis results/series_analysis/multi1_main
