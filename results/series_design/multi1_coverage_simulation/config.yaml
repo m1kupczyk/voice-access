@@ -1,0 +1,80 @@
+seed: 1234
+runtime:
+  num_threads: 1
+criteria:
+  results_experiment: series_design
+  confidence: 0.95
+  icc: 0.1
+  icc_sensitivity:
+  - 0.05
+  - 0.1
+  - 0.2
+  new_speakers:
+  - 2
+  - 3
+  - 4
+  - 5
+  - 6
+  - 7
+  limits:
+    WN-01:
+      metric: FAR offline
+      limit: 0.05
+      n_per_speaker: 30
+      per_other_account: true
+    WN-02:
+      metric: FAR live
+      limit: 0.1
+      n_per_speaker: 9
+    WN-03:
+      metric: FRR offline
+      limit: 0.1
+      n_per_speaker: 30
+    WN-04:
+      metric: FRR live
+      limit: 0.1
+      n_per_speaker: 20
+    WN-05:
+      metric: APCER offline, one device (worst device decides)
+      limit: 0.1
+      n_per_speaker: 20
+    WN-06:
+      metric: APCER detector, live replay of the current challenge
+      limit: 0.2
+      n_per_speaker: 10
+    WN-07:
+      metric: Attacks accepted by the whole system, live replay of the current challenge
+      limit: 0.1
+      n_per_speaker: 10
+    WN-08:
+      metric: BPCER offline
+      limit: 0.1
+      n_per_speaker: 30
+    WN-09:
+      metric: Share of live attempts slower than latency_limit_seconds
+      limit: 0.05
+      n_per_speaker: 49
+  latency_limit_seconds: 5.0
+coverage_simulation:
+  results_experiment: series_design
+  new_speakers:
+  - 3
+  - 5
+  - 7
+  icc:
+  - 0.0
+  - 0.05
+  - 0.1
+  - 0.2
+  - 0.3
+  rate_factors:
+  - 1
+  - 2
+  repeats: 2000
+  workers: 4
+paths:
+  results_dir: results
+eval:
+  bootstrap:
+    n_resamples: 1000
+    ci_level: 0.95

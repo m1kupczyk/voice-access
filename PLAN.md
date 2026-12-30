@@ -472,7 +472,9 @@ Checklist:
   - [x] API documentation off by default (`api.docs_enabled`), `--config` for the API and its tools
   - [x] Scores, digits and decisions identical before and after on the existing recordings (`results/regression/pre_multi1_after/`, after the last changes `results/regression/pre_multi1_final/`)
 - [x] Real database migrated (`encrypt-db`), key copied offline
-- [ ] Analysis script for `docs/ANALYSIS_PLAN.md` (before the freeze: code in `src/` must not change during the series)
+- [x] Analysis script for `docs/ANALYSIS_PLAN.md` (before the freeze: code in `src/` must not change during the series): `src/eval/series_analysis.py`, requirements table `src/eval/requirements_table.py`; tested on made-up data only (`tests/synthetic_series.py`)
+- [x] Coverage of the bounds simulated, a simulation and not a research result (`results/series_design/multi1_coverage_simulation/`); a stricter FAR rule simulated and not adopted (`results/series_design/multi1_far_rule_comparison/`)
+- [x] Command for the optional retraining written, not run (`src/eval/retrain_cm.py`)
 - [ ] Rehearsal, `start_approved: true`, freeze committed (`results/series/multi1/`)
 - [ ] Recordings and live test
 - [ ] Analysis with the frozen system; criteria verdicts

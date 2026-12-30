@@ -408,7 +408,8 @@ enroll_quality_eval:         # python -m src.eval.enroll_quality: basis of api.e
 delete_person:               # python -m src.data.delete_person (consent withdrawn)
   reports_dir: data/deletion_reports         # gitignored; the reports do not name the person
   attempt_time_tolerance_seconds: 2.0        # live_log.csv keeps whole seconds
-  public_result_files: [metrics.json, config.yaml, run_info.json, table.md]   # aggregates, kept in results/*/<series>_*/
+  # aggregates, kept in results/*/<series>_*/; must cover series_analysis.public_files
+  public_result_files: [metrics.json, config.yaml, run_info.json, table.md, report.md, tables.docx, requirements.md, requirements.docx, threshold_sweep.csv, threshold_sweep.png, threshold_sweep.pdf, criteria.png, criteria.pdf]
 
 resource_usage:              # python -m src.eval.resource_usage (separate from the server)
   results_experiment: resource_usage
@@ -445,6 +446,52 @@ criteria:                    # python -m src.eval.criteria; docs/REQUIREMENTS.md
     WN-08: {metric: BPCER offline, limit: 0.10, n_per_speaker: 30}
     WN-09: {metric: Share of live attempts slower than latency_limit_seconds, limit: 0.05, n_per_speaker: 49}
   latency_limit_seconds: 5.0 # WN-09: share <= 0.05 is the same statement as p95 <= 5 s
+
+coverage_simulation:         # python -m src.eval.criteria_simulation: the bounds on made-up correlated trials
+  results_experiment: series_design
+  new_speakers: [3, 5, 7]
+  icc: [0.0, 0.05, 0.1, 0.2, 0.3]    # true correlation between trials of one speaker (FAR: also of one account)
+  rate_factors: [1, 2]               # true error rate = factor x limit of the requirement
+  repeats: 2000
+  workers: 4                         # processes; does not change the numbers
+  far_rules:                         # --far-rules: two ways to combine speaker and account correlation in FAR
+    new_speakers: [5, 7]
+    icc: [0.0, 0.05, 0.1, 0.2]
+    rate_factors: [0.1, 0.2, 0.4, 1, 2]   # < 1: how often a really low FAR is still "met"
+
+series_analysis:             # python -m src.eval.series_analysis --series multi1: docs/ANALYSIS_PLAN.md
+  results_experiment: series_analysis
+  author: spk01              # reported separately; the only person whose own results may be published
+  min_public_group: 3        # new people; no sum or difference of published results may cover fewer
+  min_people_far_live: 4     # WN-02 is not assessed in a smaller series
+  max_enroll_recordings: 3
+  log_time_tolerance_seconds: 2.0    # live log and database must agree on the time of an attempt
+  extra_condition: other_mic
+  live_targets: {genuine: 20, wrong_digits: 5, impostor: 9, replay_old: 5, replay_challenge: 10}   # valid attempts per person
+  sweep: {start: 0.2, stop: 0.8, step: 0.01}   # speaker thresholds; description only, never used to choose one
+  # the only files of results/*/<series>_*/ that .gitignore lets through
+  public_files: [metrics.json, config.yaml, run_info.json, report.md, tables.docx, requirements.md, requirements.docx, threshold_sweep.csv, threshold_sweep.png, threshold_sweep.pdf, criteria.png, criteria.pdf]
+  docx: {font_pt: 9, note_font_pt: 8, table_style: Table Grid,
+         line_chars: 90, max_column_chars: 45, max_word_chars: 14, column_padding_chars: 4}   # column widths
+  figure:                    # print: grey-safe line styles, text not smaller than 8 pt at 16 cm width
+    figsize_in: [6.3, 3.6]
+    font_size: 9
+    line_width: 1.8
+    dpi: 300
+    formats: [png, pdf]
+
+retrain_cm:                  # python -m src.eval.retrain_cm: optional, plan section 7, after the main result
+  results_experiment: replay
+  dev_fraction: 0.5
+  test_only_devices: [tablet]
+  # order = tie-break of equal dev EER; the first one is the detector in use
+  candidates:
+    - {name: highpass_no_c0_gmm, detector: gmm, highpass_hz: 120, drop_c0: true}
+    - {name: highpass_no_c0_svm, detector: svm, highpass_hz: 120, drop_c0: true}
+    - {name: highpass_gmm, detector: gmm, highpass_hz: 120, drop_c0: false}
+    - {name: highpass_svm, detector: svm, highpass_hz: 120, drop_c0: false}
+    - {name: primary_gmm, detector: gmm, highpass_hz: null, drop_c0: false}
+    - {name: primary_svm, detector: svm, highpass_hz: null, drop_c0: false}
 
 thesis_tables:               # python -m src.eval.thesis_tables --out results/thesis/<run_id>/
   pct_decimals: 2            # rates, EER, FAR/FRR, APCER/BPCER and CIs, shown in percent

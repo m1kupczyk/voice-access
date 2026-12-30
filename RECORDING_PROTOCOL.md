@@ -94,10 +94,12 @@ Nie nagrywaj nikogo, dopóki wszystkie punkty nie są spełnione. Programy odmaw
    rejestracji, PIN, pomiar czasu i zasobów. Próg mówcy, detektor i jego próg pozostają bez zmian.
    Gotowy musi być też skrypt analizy, bo leży w `src/`, które podlega zamrożeniu.
 2. `pytest -q`, `ruff check src tests` i testy frontendu przechodzą; `npm run build` wykonane.
-3. Próba generalna na `spk01` na kopii configu, np. `data/rehearsal.yaml`: inne `root`, `freeze_dir`
-   (w `data/`), `api.db_path`, `api.template_encryption.key_file` (**osobny klucz**, np.
+3. Próba generalna na `spk01` na kopii configu, np. `data/rehearsal/rehearsal.yaml`: inne `paths.results_dir`
+   i `paths.manifests_dir`, `root`, `freeze_dir` (wszystko w `data/`), `api.db_path`, `api.template_encryption.key_file` (**osobny klucz**, np.
    `~/.config/voice-access/rehearsal.key`), `resource_usage.session_log` oraz `start_approved: true`.
-   Wszystkie programy, także API, przyjmują `--config data/rehearsal.yaml`. API odrzuca config z tą samą
+   Żeby zmieścić obie sesje w jednym podejściu: `min_session_gap_hours: 0`, sesja 1 `main` 5 ciągów, sesja 2
+   `main` 5 i `other_mic` 2, `replay_source_strings: 5` (tylko w próbie; serii to nie zmienia).
+   Wszystkie programy, także API, przyjmują `--config data/rehearsal/rehearsal.yaml`. API odrzuca config z tą samą
    bazą lub tym samym kluczem co `config.yaml`. Po próbie skasuj jej bazę, klucz i dane.
 4. W `config.yaml` ustalone przed zamrożeniem: grupy (`live.groups`), etykiety mikrofonu i pokoju,
    `start_approved: true`. Zmiany zapisane w commicie.
@@ -114,7 +116,8 @@ jest nieunikniona, przerwij serię i opisz to; danych sprzed zmiany i po niej ni
 
 ### Uczestnicy
 - Cel: 8 osób razem ze `spk01`; minimum 3. Tylko osoby pełnoletnie z podpisaną zgodą.
-- `spk01` i 1-2 inne osoby nagrywają sesje w różne dni, pozostali tego samego dnia.
+- `spk01`, `spk02`, `spk07` i `spk08` nagrywają sesje w różne dni, `spk03`-`spk06` tego samego dnia. Wyniku grupy
+  "różne dni" nie wolno opublikować, jeśli ma mniej niż 3 nowe osoby (plan analizy, punkt 10).
 - `spk01` nagrywa obie sesje od nowa. Stare nagrania 6-cyfrowe nie wchodzą do tej serii.
 - Identyfikator `spkNN` jest też nazwą konta w systemie. Imion nie wpisuje się nigdzie poza
   prywatnym arkuszem kluczy.
@@ -244,11 +247,21 @@ Dzień 1 (grupa 1):
 
 Dzień 2: 10:00-11:40 sesja 2 i odtworzenia `spk01`, 11:50-13:30 to samo dla `spk02`.
 
-Dzień 3 (grupa 2): rano sesja 1 `spk05`, `spk06`, `spk07`, `spk08`; od 13:00 sesja 2 i odtworzenia
-`spk05`, `spk06`, `spk07` (koniec ok. 18:20). Dzień 4: 10:00-11:40 sesja 2 i odtworzenia `spk08`.
-Jeżeli `spk07` może przyjść drugi raz, przenieś jego sesję 2 na dzień 4: dzień 3 skończy się ok. 16:30.
+Dzień 3 (grupa 2): układ jak w dniu 1.
 
-Tego samego dnia nagrywają `spk03`-`spk07`, w różne dni `spk01`, `spk02` i `spk08`.
+| Godzina | Zadanie |
+|---|---|
+| 9:00-9:25 | sesja 1 `spk05` |
+| 9:30-9:55 | sesja 1 `spk06` |
+| 10:00-10:25 | sesja 1 `spk07` |
+| 10:30-10:55 | sesja 1 `spk08`; od teraz istnieje 8 kont |
+| 10:55-13:00 | przerwa, kontrola indeksu |
+| 13:00-14:40 | sesja 2 i odtworzenia `spk05` |
+| 14:50-16:30 | sesja 2 i odtworzenia `spk06`, kontrola indeksu, usunięcie plików z telefonu i tabletu |
+
+Dzień 4: 10:00-11:40 sesja 2 i odtworzenia `spk07`, 11:50-13:30 to samo dla `spk08`.
+
+Tego samego dnia nagrywają `spk03`-`spk06`, w różne dni `spk01`, `spk02`, `spk07` i `spk08`.
 
 ### Komendy dla jednego uczestnika
 Przykład dla `spk02`. Wszystko w katalogu projektu, z aktywnym `.venv`. Każdy program po przerwaniu
@@ -298,6 +311,19 @@ python -m src.data.record_replay --series multi1 --speaker spk02 --session 2 --d
 python -m src.data.record_replay --series multi1 --speaker spk02 --session 2 --device bt_speaker --distance 20
 python -m src.data.record_replay --series multi1 --speaker spk02 --session 2 --device bt_speaker --distance 100
 python -m src.data.own --series multi1
+```
+
+### Analiza po serii
+Jedna komenda liczy wszystko z planu analizy (ok. 1,5 s na klip z cyframi, przy 8 osobach ok. 10 minut). Druga
+robi tabelę wymagań WF i WN:
+```
+python -m src.eval.series_analysis --series multi1 --run-id multi1_main
+python -m src.eval.requirements_table --series multi1 --run-id multi1_requirements --analysis results/series_analysis/multi1_main
+```
+Do repo trafiają tylko pliki zbiorcze (`report.md`, `tables.docx`, wykresy, `metrics.json`). Wyniki pojedynczych
+klipów i prób są w `local/`, poza repo. Opcjonalny nowy trening detektora, tylko po zapisaniu wyniku głównego:
+```
+python -m src.eval.retrain_cm --series multi1 --run-id multi1_retrained --analysis results/series_analysis/multi1_main
 ```
 
 ### Usuwanie danych

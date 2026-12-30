@@ -117,6 +117,13 @@ python -m src.eval.resource_usage watch --run-id <id> --seconds 120   # CPU / RA
 python -m src.eval.score_snapshot run --run-id <id> --part asr     # and --part scores, then:
 python -m src.eval.score_snapshot report --run-id <id> --compare <earlier id>
 
+# Series multi1: whole analysis, requirements table (docs/ANALYSIS_PLAN.md); simulation of the bounds, ~2 min
+python -m src.eval.series_analysis --series multi1 --run-id multi1_main
+python -m src.eval.requirements_table --series multi1 --run-id multi1_requirements \
+    --analysis results/series_analysis/multi1_main
+python -m src.eval.criteria_simulation --run-id multi1_coverage_simulation
+python -m src.eval.criteria_simulation --far-rules --run-id multi1_far_rule_comparison   # ~3 min
+
 # All local data of one person of a series: preview, then deletion after typing the identifier
 python -m src.data.delete_person --series multi1 --speaker spk02 [--delete]
 ```
