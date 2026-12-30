@@ -16,6 +16,8 @@ import pytest
 
 from src.api import admin as admin_cli
 from src.api.db import Database
+from src.api.security import pin_problem
+from src.config import load_config
 from tests import test_api
 from tests.test_api import ADMIN_PASSWORD, SPEAKER_A_HZ, SPEAKER_B_HZ, Env, wav_bytes
 
@@ -235,14 +237,12 @@ def test_session_expiry_and_logout(env: Env) -> None:
     assert all(len(h) == 64 for h in stored)  # SHA-256 hex, never the token
 
 
-def strict_pin_rules(env: Env) -> None:
-    """Enable the production PIN policy (off in the demo config.yaml); read live by AuthService."""
-    env.service.cfg["auth"]["pin"].update(reject_repeated=True, reject_sequential=True,
-                                          rejected=["258046", "121212"])
+def disable_pin_rules(env: Env) -> None:
+    """Turn the rules off, e.g. to set up a weak PIN; read live by AuthService."""
+    env.service.cfg["auth"]["pin"].update(reject_repeated=False, reject_sequential=False, rejected=[])
 
 
 def test_pin_change(env: Env) -> None:
-    strict_pin_rules(env)
     uid = create_user(env)
     voice_login(env, "spk01", ok=True)
     weak = env.client.post("/auth/pin/change", json={"current_pin": PIN, "new_pin": "123456"})
@@ -257,18 +257,16 @@ def test_pin_change(env: Env) -> None:
 
 
 @pytest.mark.parametrize("pin", ["58294", "123456789", "12a456", "0000", "111111", "123456",
-                                 "987654", "258046", "１２３４５６"])
+                                 "987654", "112233", "１２３４５６"])
 def test_pin_rules(env: Env, pin: str) -> None:
-    strict_pin_rules(env)
     r = env.client.post("/admin/users", json={
         "name": "spk09", "pin": pin, "audio_base64": base64.b64encode(wav_bytes(220.0)).decode()})
     assert r.status_code == 422 and pin not in r.text
     assert env.service.db.get_user_by_name("spk09") is None
 
 
-@pytest.mark.parametrize("pin", ["111111", "123456", "258046"])
+@pytest.mark.parametrize("pin", ["111111", "123456", "112233"])
 def test_pin_rules_strict_reject_weak(env: Env, pin: str) -> None:
-    strict_pin_rules(env)
     assert env.client.get("/health").json()["pin_policy"] == {
         "min_length": 6, "max_length": 8, "reject_repeated": True, "reject_sequential": True,
         "reject_common": True}
@@ -283,8 +281,9 @@ def test_pin_rules_strict_reject_weak(env: Env, pin: str) -> None:
     assert r.status_code == 422
 
 
-@pytest.mark.parametrize("pin", ["111111", "123456", "258046"])
+@pytest.mark.parametrize("pin", ["111111", "123456", "112233"])
 def test_pin_rules_disabled_accept_any_pin(env: Env, pin: str) -> None:
+    disable_pin_rules(env)
     policy = env.client.get("/health").json()["pin_policy"]
     assert not (policy["reject_repeated"] or policy["reject_sequential"] or policy["reject_common"])
     assert "rejected" not in policy
@@ -300,6 +299,29 @@ def test_pin_rules_disabled_accept_any_pin(env: Env, pin: str) -> None:
     # Length is still enforced with the rules off.
     r = env.client.post(f"/admin/users/{uid}/reset-pin", json={"new_pin": "123"})
     assert r.status_code == 422
+
+
+@pytest.mark.parametrize(("pin", "detail"), [
+    ("222222", "PIN must not be one repeated digit"), ("87654321", "PIN must not be a run of digits"),
+    ("121212", "PIN is too common"), ("10203040", "PIN is too common")])
+def test_weak_pin_says_why_and_an_existing_one_keeps_working(env: Env, pin: str, detail: str) -> None:
+    rules = dict(env.service.cfg["auth"]["pin"])
+    disable_pin_rules(env)
+    uid = create_user(env, pin=pin)   # set before the rules
+    env.service.cfg["auth"]["pin"].update(rules)
+    r = env.client.post(f"/admin/users/{uid}/reset-pin", json={"new_pin": pin})
+    assert r.status_code == 422 and r.json()["detail"] == detail and pin not in r.text
+    for _ in range(3):
+        voice_login(env, "spk01", ok=False)
+    assert env.client.post("/auth/pin", json={"login": "spk01", "pin": pin}).status_code == 200
+
+
+def test_configured_common_pins_are_valid_and_not_redundant() -> None:
+    rules = load_config()["auth"]["pin"]
+    for pin in rules["rejected"]:
+        assert isinstance(pin, str) and 6 <= len(pin) <= 8
+        assert pin_problem(pin, 6, 8, {**rules, "rejected": []}) is None   # listed for a reason
+    assert len(set(rules["rejected"])) == len(rules["rejected"])
 
 
 def test_shorter_existing_pin_keeps_working(env: Env) -> None:

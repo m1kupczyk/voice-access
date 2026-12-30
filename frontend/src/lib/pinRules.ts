@@ -23,10 +23,10 @@ export function pinChecks(pin: string, policy: PinPolicy): PinCheck[] {
     { id: "length", label: `od ${minLen} do ${maxLen} cyfr`, ok: pin.length >= minLen && pin.length <= maxLen },
   ];
   if (policy.reject_repeated) {
-    checks.push({ id: "repeated", label: "nie jedna powtórzona cyfra (np. 1111)", ok: pin.length > 0 && new Set(pin).size > 1 });
+    checks.push({ id: "repeated", label: "nie jedna powtórzona cyfra (np. 111111)", ok: pin.length > 0 && new Set(pin).size > 1 });
   }
   if (policy.reject_sequential) {
-    checks.push({ id: "sequential", label: "nie ciąg rosnący ani malejący (np. 1234, 9876)", ok: pin.length > 0 && !isSequential(pin) });
+    checks.push({ id: "sequential", label: "nie ciąg rosnący ani malejący (np. 123456, 654321)", ok: pin.length > 0 && !isSequential(pin) });
   }
   return checks;
 }
@@ -34,8 +34,8 @@ export function pinChecks(pin: string, policy: PinPolicy): PinCheck[] {
 /** "Unikaj ..." hint listing the active rules, or null when the server enforces none of them. */
 export function pinHint(policy: PinPolicy): string | null {
   const parts = [
-    policy.reject_repeated && "powtórzeń (1111)",
-    policy.reject_sequential && "sekwencji (1234)",
+    policy.reject_repeated && "powtórzeń (111111)",
+    policy.reject_sequential && "sekwencji (123456)",
     policy.reject_common && "popularnych PIN-ów",
   ].filter((p): p is string => Boolean(p));
   if (parts.length === 0) return null;
