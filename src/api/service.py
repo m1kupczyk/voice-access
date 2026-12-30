@@ -17,6 +17,7 @@ from typing import Any, Protocol
 import numpy as np
 import soundfile as sf
 
+from src.antispoof.replay import NoFramesError
 from src.api.db import Database, open_database
 from src.api.template_crypto import TemplateDecryptError
 from src.challenge.asr import WhisperASR
@@ -26,7 +27,12 @@ from src.data.audio import process_audio
 from src.eval.live_stats import aggregate, attempts_csv
 from src.models.ecapa import EcapaEmbedder
 from src.repro import git_commit_hash, git_dirty_files
-from src.verification.enroll_quality import SPEECH_TOO_SHORT, UNDECODABLE, assess
+from src.verification.enroll_quality import (
+    NO_SPEECH,
+    SPEECH_TOO_SHORT,
+    UNDECODABLE,
+    assess,
+)
 from src.verification.verifier import EcapaVerifier
 
 SUPPORTED_SPEAKER_MODELS = ("ecapa",)
@@ -47,6 +53,13 @@ class ApiError(Exception):
         self.status_code = status_code
         self.detail = detail
         self.extra = extra
+
+
+class NoSpeechError(ApiError):
+    """Nothing to evaluate (digital silence or no speech frame): a bad upload, not an attempt."""
+
+    def __init__(self) -> None:
+        super().__init__(400, "no speech in the recording")
 
 
 @contextmanager
@@ -97,6 +110,8 @@ def prepare_audio(wav: np.ndarray, sr: int, cfg: dict[str, Any]) -> np.ndarray:
     min_s = float(cfg["api"]["min_audio_seconds"])
     if audio.size < min_s * sr_out:
         raise ApiError(400, f"audio too short: {audio.size / sr_out:.2f} s < {min_s} s")
+    if float(np.max(np.abs(audio))) < float(cfg["audio"]["eps"]):   # e.g. a muted microphone
+        raise NoSpeechError
     return audio
 
 
@@ -209,7 +224,8 @@ class VoiceAccessService:
             audio = prepare_audio(raw, sr, self.cfg)
         except ApiError as e:
             if e.status_code == 400:
-                self.db.log_enrollment(name, route, self.clock(), [UNDECODABLE], [], {})
+                reason = NO_SPEECH if isinstance(e, NoSpeechError) else UNDECODABLE
+                self.db.log_enrollment(name, route, self.clock(), [reason], [], {})
             raise
         with self._infer_lock:
             q = assess(raw, audio, self.embedder.embed, self.cfg)
@@ -233,7 +249,12 @@ class VoiceAccessService:
 
     def _cm_score(self, audio: np.ndarray) -> float | None:
         """Replay CM score, None when api.replay.enabled is false. Call with _infer_lock held."""
-        return None if self.replay is None else float(self.replay.score(audio))
+        if self.replay is None:
+            return None
+        try:
+            return float(self.replay.score(audio))
+        except NoFramesError:
+            raise NoSpeechError from None
 
     def warm_up(self) -> None:
         """One dummy pass of the decoder and every model, so the first attempt has no start-up cost.
@@ -350,7 +371,8 @@ class VoiceAccessService:
 
         `scenario` is an operator label stored for live statistics and `source` the calling flow
         (operator /verify or login); neither enters the decision. `receive_s` is the time it took
-        to read the upload, logged with the times of the stages.
+        to read the upload, logged with the times of the stages. A recording without speech is
+        refused (400) before any decision: no attempt is logged, but the challenge is used up.
         """
         scenario = self._scenario(scenario)
         self._require_user(user_id)

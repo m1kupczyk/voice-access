@@ -199,6 +199,18 @@ def test_expired_challenge_not_counted(env: Env) -> None:
     assert (row["auth_state"], row["voice_failures"]) == ("active", 0)
 
 
+def test_silent_login_not_counted(env: Env) -> None:
+    uid = create_user(env)
+    for _ in range(5):   # more than voice_max_attempts
+        ch = env.client.post("/auth/voice/start", json={"login": "spk01"}).json()
+        r = env.client.post(f"/auth/voice/verify?nonce={ch['nonce']}", content=wav_bytes(0.0))
+        assert (r.status_code, r.json()) == (400, {"detail": "no speech in the recording"})
+    row = user_row(env, uid)
+    assert (row["auth_state"], row["voice_failures"]) == ("active", 0)
+    assert env.service.db.count("attempts") == 0
+    assert voice_login(env, "spk01", ok=True).status_code == 200
+
+
 def test_operator_challenge_rejected_by_login_verify(env: Env) -> None:
     uid = create_user(env)
     ch = env.challenge(uid)  # /challenge: not a login challenge
@@ -801,8 +813,7 @@ def _audit(env: Env, action: str) -> list[dict[str, Any]]:
     return [a for a in env.client.get("/admin/audit").json()["items"] if a["action"] == action]
 
 
-@pytest.mark.parametrize("audio", [_padded_tone(220.0, 1.0, 6.0), _padded_tone(220.0, 0.0, 6.0)],
-                         ids=["short_speech_long_file", "silence"])
+@pytest.mark.parametrize("audio", [_padded_tone(220.0, 1.0, 6.0)], ids=["short_speech_long_file"])
 def test_enroll_speech_too_short_422(env: Env, audio: bytes) -> None:
     uid = create_user(env)
     r = env.client.post("/enroll?name=spk09", content=audio)

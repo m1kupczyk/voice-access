@@ -17,6 +17,7 @@ describe("errorMessage", () => {
     expect(errorMessage(new ApiError(401, "authentication failed"))).toBe("Uwierzytelnienie nie powiodło się.");
     expect(errorMessage(new ApiError(403, "voice login not available"))).toMatch(/niedostępne/);
     expect(errorMessage(new ApiError(410, "challenge expired"))).toMatch(/wygasło/);
+    expect(errorMessage(new ApiError(400, "no speech in the recording"))).toMatch(/mikrofon nie jest wyciszony/);
     expect(errorMessage(new ApiError(0, "network error"))).toBe("Brak połączenia z serwerem.");
   });
 

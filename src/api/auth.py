@@ -8,7 +8,7 @@ This layer only counts its outcomes and keeps a server-side account state machin
     locked        --lock_minutes elapsed (0: never) or admin unlock-->  active
     voice or PIN success: session created, counters reset, state active
 
-Expired challenges, undecodable uploads and reused nonces are not counted as failures.
+Expired challenges, undecodable or silent uploads and reused nonces are not counted as failures.
 Errors are generic and never reveal whether a login exists. A counted failure (or a voice
 refusal to the client holding a login challenge) carries only the next step, the attempts left
 and, when locked, locked_until; never a score.

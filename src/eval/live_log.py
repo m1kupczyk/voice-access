@@ -115,7 +115,7 @@ def run_block(db_path: str | Path, out: Path, live: dict[str, Any], speaker: str
             if not ans:
                 print("  no new attempt in the database")
                 continue
-            # failed before the API logged an attempt (e.g. an undecodable upload)
+            # failed before the API logged an attempt (e.g. an undecodable or silent upload)
             now = datetime.now().astimezone().isoformat(timespec="seconds")
             append(out, dict.fromkeys(COLUMNS, "") | {
                 "speaker": speaker, "block": block, "playback": playback, "distance": distance,

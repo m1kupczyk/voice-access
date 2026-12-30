@@ -582,3 +582,55 @@ def test_warm_up_signal_passes_the_real_replay_detector() -> None:
     detector, _ = load_replay_detector(real)
     audio = warm_up_signal(int(real["audio"]["sample_rate"]))
     assert detector is not None and np.isfinite(detector.score(audio))
+
+
+def _silence(seconds: float = 3.0) -> bytes:
+    return wav_bytes(0.0, seconds)   # sin(0) = 0: digital silence, as from a muted microphone
+
+
+def _click(sr: int = 16000) -> bytes:
+    x = np.zeros(3 * sr, dtype=np.float32)
+    x[sr:sr + 30] = 0.5
+    buf = io.BytesIO()
+    sf.write(buf, x, sr, format="WAV", subtype="FLOAT")
+    return buf.getvalue()
+
+
+def _real_detector(env: Env) -> None:
+    env.service.replay, env.service.replay_threshold = load_replay_detector(load_config())
+    assert env.service.replay is not None
+
+
+@pytest.mark.parametrize("with_cm", [False, True])
+def test_silence_is_refused_and_not_an_attempt(env: Env, with_cm: bool) -> None:
+    if with_cm:
+        _real_detector(env)
+    uid = env.enroll("spk01")
+    webm = _encode_webm(_silence()) if shutil.which("ffmpeg") else _silence()
+    for data in (_silence(), webm):
+        ch = env.challenge(uid)
+        env.say(ch["digits"])
+        r = env.verify(uid, ch["nonce"], data=data)
+        assert (r.status_code, r.json()) == (400, {"detail": "no speech in the recording"})
+        assert env.service.db.count("attempts") == 0
+        assert env.verify(uid, ch["nonce"]).status_code == 409   # the challenge is used up
+        env.service.db.execute("DELETE FROM attempts")
+
+
+def test_recording_without_a_speech_frame_is_refused(env: Env) -> None:
+    """A click is not digital silence, but the detector has nothing to score either."""
+    uid = env.enroll("spk01")
+    _real_detector(env)
+    ch = env.challenge(uid)
+    env.say(ch["digits"])
+    r = env.verify(uid, ch["nonce"], data=_click())
+    assert (r.status_code, r.json()["detail"]) == (400, "no speech in the recording")
+    assert env.service.db.count("attempts") == 0
+
+
+def test_silent_enrollment_is_refused_and_logged(env: Env) -> None:
+    r = env.client.post("/enroll?name=spk01", content=_silence())
+    assert (r.status_code, r.json()["detail"]) == (400, "no speech in the recording")
+    assert env.service.db.count("users") == 0
+    row = env.service.db.list_enrollments()[0]
+    assert (row["accepted"], row["reasons"], row["speech_seconds"]) == (0, "no_speech", None)

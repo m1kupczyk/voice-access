@@ -15,6 +15,7 @@ const DETAIL_PL: Record<string, string> = {
   "user already exists": "Użytkownik o tej nazwie już istnieje.",
   "empty audio upload": "Nagranie jest puste.",
   "audio decoding timed out": "Nie udało się odczytać nagrania (przekroczony czas).",
+  "no speech in the recording": "W nagraniu nie słychać głosu. Sprawdź, czy mikrofon nie jest wyciszony i czy wybrano właściwy, a potem nagraj ponownie.",
   "PIN must not be one repeated digit": "PIN nie może być jedną powtórzoną cyfrą (np. 111111). Wybierz inny.",
   "PIN must not be a run of digits": "PIN nie może być ciągiem kolejnych cyfr (np. 123456 lub 654321). Wybierz inny.",
   "PIN is too common": "Ten PIN jest zbyt popularny i łatwy do odgadnięcia. Wybierz inny, np. losowe cyfry.",

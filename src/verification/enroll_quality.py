@@ -18,8 +18,9 @@ from src.verification.scoring import cosine_score
 
 SPEECH_TOO_SHORT, TOO_QUIET, CLIPPING = "speech_too_short", "too_quiet", "clipping"
 NOISY, MIXED_VOICES = "noisy", "mixed_voices"
-UNDECODABLE = "undecodable"   # refused before any measurement (decoder error, no signal)
-REASONS = (SPEECH_TOO_SHORT, TOO_QUIET, CLIPPING, NOISY, MIXED_VOICES, UNDECODABLE)
+# refused before any measurement: decoder error or too short a file, digital silence
+UNDECODABLE, NO_SPEECH = "undecodable", "no_speech"
+REASONS = (SPEECH_TOO_SHORT, TOO_QUIET, CLIPPING, NOISY, MIXED_VOICES, UNDECODABLE, NO_SPEECH)
 
 
 @dataclass(frozen=True)
