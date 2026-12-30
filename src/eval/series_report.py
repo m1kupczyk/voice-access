@@ -293,6 +293,18 @@ def render_md(title: str, intro: Iterable[str], tables: Sequence[Table]) -> str:
     return "\n".join(out).rstrip() + "\n"
 
 
+def column_chars(rows: Sequence[Sequence[str]], c: Mapping[str, Any]) -> list[float]:
+    """Relative column widths: the longest word fits (up to a limit), the rest goes by text length."""
+    pad, line = int(c["column_padding_chars"]), int(c["line_chars"])
+    cols = list(zip(*rows))
+    need = [min(max(len(w) for x in col for w in x.split() or [""]), int(c["max_word_chars"])) + pad
+            for col in cols]
+    want = [min(max(map(len, col)), int(c["max_column_chars"])) + pad for col in cols]
+    more = [max(w - n, 0) for w, n in zip(want, need)]
+    spare = max(line - sum(need), 0) / max(sum(more), 1)
+    return [n + spare * m for n, m in zip(need, more)]
+
+
 def render_docx(tables: Sequence[Table], path: Path, c: Mapping[str, Any]) -> None:
     """Word tables for the thesis: caption above, header repeated on each page, notes below."""
     from docx import Document
@@ -315,9 +327,10 @@ def render_docx(tables: Sequence[Table], path: Path, c: Mapping[str, Any]) -> No
         table.style = c["table_style"]
         table.alignment = WD_TABLE_ALIGNMENT.CENTER
         table.autofit = False
-        lengths = [min(max(len(r[k]) for r in (t.header, *t.rows)), 40) + 3
-                   for k in range(len(t.header))]
+        lengths = column_chars([t.header, *t.rows], c)
         width = sec.page_width - sec.left_margin - sec.right_margin
+        for col, n in zip(table.columns, lengths):   # the grid as well: not every program reads cells
+            col.width = int(width * n / sum(lengths))
         for r, cells in enumerate([t.header, *t.rows]):
             row = table.rows[r]
             row._tr.get_or_add_trPr().append(OxmlElement("w:cantSplit"))

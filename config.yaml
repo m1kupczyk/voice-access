@@ -467,7 +467,8 @@ series_analysis:             # python -m src.eval.series_analysis --series multi
   sweep: {start: 0.2, stop: 0.8, step: 0.01}   # speaker thresholds; description only, never used to choose one
   # the only files of results/*/<series>_*/ that .gitignore lets through
   public_files: [metrics.json, config.yaml, run_info.json, report.md, tables.docx, requirements.md, requirements.docx, threshold_sweep.csv, threshold_sweep.png, threshold_sweep.pdf, criteria.png, criteria.pdf]
-  docx: {font_pt: 9, note_font_pt: 8, table_style: Table Grid}
+  docx: {font_pt: 9, note_font_pt: 8, table_style: Table Grid,
+         line_chars: 90, max_column_chars: 45, max_word_chars: 14, column_padding_chars: 4}   # column widths
   figure:                    # print: grey-safe line styles, text not smaller than 8 pt at 16 cm width
     figsize_in: [6.3, 3.6]
     font_size: 9
