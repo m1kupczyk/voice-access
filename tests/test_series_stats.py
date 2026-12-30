@@ -19,7 +19,6 @@ from src.eval.series_stats import (
     primary_bound,
     rate_block,
     reveals_small_group,
-    summed_bound,
     worst,
 )
 
@@ -74,7 +73,7 @@ def cluster(m, est):
 def test_summed_bound_adds_both_design_effects(speaker, account, design):
     b = [cluster(*speaker), cluster(*account)]
     want = max(upper_bound(5, 100, design, 1.0, 0.95), *(x["upper"] for x in b))
-    assert summed_bound(5, 100, b, 0.1, 0.95) == pytest.approx(want)
+    assert cs.summed_bound(5, 100, b, 0.1, 0.95) == pytest.approx(want)
 
 
 def test_summed_bound_is_never_below_the_worse_clustering(cfg):
@@ -86,8 +85,8 @@ def test_summed_bound_is_never_below_the_worse_clustering(cfg):
                 e = rng.random(s.size) < cs.nested(max(rate, 1e-6), icc)(rng, s, a)
                 t = pd.DataFrame({"speaker": s, "claimed": a, "unit": unit, "error": e.astype(int)})
                 p = primary_bound(t, cfg["criteria"], True)
-                assert p["upper_summed"] >= p["upper_single"]
-                assert p["upper_single"] == max(c["upper"] for c in p["clusters"].values())
+                assert cs.summed_bound(int(e.sum()), e.size, p["clusters"].values(), 0.1,
+                                       0.95) >= p["upper"]
 
 
 def test_far_rules_are_compared_on_the_same_data(cfg):
@@ -96,6 +95,7 @@ def test_far_rules_are_compared_on_the_same_data(cfg):
     r = cs.compare_cell(c, "WN-02", "speaker_and_account", 0.1, 7, 0.2, 150)
     assert r["summed"]["bound_too_low"] <= r["single"]["bound_too_low"]
     assert r["summed"]["met"] <= r["single"]["met"]
+    assert r["too_low_without_errors"] <= r["single"]["bound_too_low"]
     assert cs.compare_cell(c, "WN-02", "speaker_and_account", 0.01, 7, 0.2, 1) is None
 
 

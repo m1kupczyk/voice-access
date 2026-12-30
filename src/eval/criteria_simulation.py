@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import argparse
 import json
-from collections.abc import Callable
+from collections.abc import Callable, Iterable, Mapping
 from concurrent.futures import ProcessPoolExecutor
 from itertools import product
 from typing import Any
@@ -26,7 +26,7 @@ import numpy as np
 import pandas as pd
 
 from src.config import load_config
-from src.eval.criteria import verdict
+from src.eval.criteria import upper_bound, verdict
 from src.eval.series_stats import bootstrap_upper, primary_bound, rate_block
 from src.repro import make_run_dir
 
@@ -109,12 +109,31 @@ def miss_rate(cfg: dict[str, Any], structure: tuple[np.ndarray, np.ndarray, np.n
 
 
 MAKERS = {"speaker": nested, "speaker_and_account": crossed}
-FAR_RULES = ("single", "summed")     # worse of two clusterings; both design effects added
+FAR_RULES = ("single", "summed")     # rule of the analysis; both design effects added (not adopted)
+
+
+def summed_bound(k: int, n: int, clusters: Iterable[Mapping[str, Any]], assumed: float,
+                 confidence: float) -> float:
+    """Exact bound with the design effects of all clusterings added: n / (1 + sum (m - 1) * icc).
+
+    The larger estimated correlation counts as at least `assumed`, the other one as estimated.
+    Never below the bound of any single clustering.
+    """
+    ranked = sorted(clusters, reverse=True,
+                    key=lambda b: (b["icc_estimated"] or 0.0, b["trials_per_cluster"]))
+    design = 1.0
+    for i, b in enumerate(ranked):
+        est = b["icc_estimated"] or 0.0
+        design += (b["trials_per_cluster"] - 1.0) * (max(assumed, est) if i == 0 else est)
+    return max(upper_bound(k, n, design, 1.0, confidence), *(b["upper"] for b in ranked))
 
 
 def compare_cell(cfg: dict[str, Any], cid: str, kind: str, rate: float, n_new: int, icc: float,
-                 repeats: int) -> dict[str, dict[str, float]] | None:
-    """Per FAR rule, on the same simulated data: share of bounds below the true rate and of "met"."""
+                 repeats: int) -> dict[str, Any] | None:
+    """Per FAR rule, on the same simulated data: share of bounds below the true rate and of "met".
+
+    `too_low_without_errors`: share where the present bound is too low although no error occurred.
+    """
     draw = MAKERS[kind](rate, icc)
     if draw is None:
         return None
@@ -124,19 +143,23 @@ def compare_cell(cfg: dict[str, Any], cid: str, kind: str, rate: float, n_new: i
     s, a, unit, _ = design(cid, q, n_new, int(live["impostor_accounts"]))
     rng = np.random.default_rng(int(cfg["seed"]))
     low, met = dict.fromkeys(FAR_RULES, 0), dict.fromkeys(FAR_RULES, 0)
+    c, silent = cfg["criteria"], 0
     for _ in range(repeats):
         e = (rng.random(s.size) < draw(rng, s, a)).astype(int)
         p = primary_bound(pd.DataFrame({"speaker": s, "claimed": a, "unit": unit, "error": e}),
-                          cfg["criteria"], True)
-        upper = {r: p[f"upper_{r}"] for r in FAR_RULES}
-        if p["upper_single"] <= max(limit, rate) and e.any():    # else the bootstrap cannot matter
+                          c, True)
+        upper = {"single": p["upper"], "summed": summed_bound(
+            int(e.sum()), e.size, p["clusters"].values(), float(c["icc"]), float(c["confidence"]))}
+        if p["upper"] <= max(limit, rate) and e.any():    # else the bootstrap cannot matter
             b = bootstrap_upper(e, s, unit, a, int(cfg["eval"]["bootstrap"]["n_resamples"]),
-                                float(cfg["criteria"]["confidence"]), int(cfg["seed"]))
+                                float(c["confidence"]), int(cfg["seed"]))
             upper = {r: max(u, b) for r, u in upper.items()}
+        silent += not e.any() and upper["single"] < rate
         for r, u in upper.items():
             low[r] += u < rate
             met[r] += verdict(int(e.sum()), e.size, u, limit) == "met"
-    return {r: {"bound_too_low": low[r] / repeats, "met": met[r] / repeats} for r in FAR_RULES}
+    return {**{r: {"bound_too_low": low[r] / repeats, "met": met[r] / repeats} for r in FAR_RULES},
+            "too_low_without_errors": silent / repeats}
 
 
 def compare_far_rules(cfg: dict[str, Any], repeats: int) -> list[dict[str, Any]]:
@@ -222,12 +245,16 @@ def far_rules_md(rows: list[dict[str, Any]], repeats: int, confidence: float) ->
             "nigdy poniżej pierwszej reguły. W obu jest też bootstrap. "
             f"Powtórzeń: {repeats}.")]
 
+    def text(rules: dict[str, Any], value: str) -> str:
+        v = [rules[value]] if value in rules else [rules[x][value] for x in FAR_RULES]
+        return " / ".join(f"{x:.1%}".replace(".", ",") for x in v)
+
     def table(title: str, value: str, keep: list[dict[str, Any]]) -> None:
         cells: dict[tuple[Any, ...], dict[float, str]] = {}
         for r in keep:
             key = (r["id"], r["limit"], r["true_rate"], kind[r["correlated_by"]], r["new_speakers"])
-            cells.setdefault(key, {})[r["icc"]] = "–" if r["rules"] is None else " / ".join(
-                f"{r['rules'][x][value]:.1%}".replace(".", ",") for x in FAR_RULES)
+            cells.setdefault(key, {})[r["icc"]] = (
+                "–" if r["rules"] is None else text(r["rules"], value))
         out.extend(["", f"## {title}", "",
                     "| Wymaganie | Próg | Prawdziwy FAR | Korelacja | Nowe osoby | "
                     + " | ".join(f"r = {i:g}".replace(".", ",") for i in iccs) + " |",
@@ -238,6 +265,8 @@ def far_rules_md(rows: list[dict[str, Any]], repeats: int, confidence: float) ->
 
     table(f"Granica poniżej prawdziwego FAR (pożądane najwyżej {1 - confidence:.0%})",
           "bound_too_low", [r for r in rows if r["true_rate"] >= r["limit"]])
+    table("Z tego przy zerze błędów w próbie (obie reguły tak samo)", "too_low_without_errors",
+          [r for r in rows if r["true_rate"] == r["limit"]])
     table("Ocena „spełnione” przy naprawdę niskim FAR (im częściej, tym lepiej)", "met",
           [r for r in rows if r["true_rate"] < r["limit"]])
     out += ["", ("Przy FAR równym progowi za niska granica to błędna ocena „spełnione”. "
