@@ -1,13 +1,13 @@
 """CLI re-recorder for the own replay corpus (stage 5).
 
 Each bona fide clip of one (speaker, session) is played back and re-recorded with the
-system microphone. Default: playback through the default audio output while recording
-(one stream for both). --manual: the operator plays the clip on another device (phone)
-after pressing Enter.
+system microphone. Default: playback through the default audio output while recording.
+--manual: the operator plays the clip on another device after pressing Enter. In the series all
+devices are played by hand; the Bluetooth speaker is connected to the phone, not to the computer.
 
 Example:
     python -m src.data.record_replay --series multi1 --speaker spk02 --session 2 \\
-        --device bt_speaker --distance 20
+        --device bt_speaker --distance 20 --manual
     python -m src.data.record_replay --series multi1 --speaker spk02 --session 2 \\
         --device phone --distance 100 --manual
 
@@ -173,10 +173,9 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     today = date.today().isoformat()
     if set(src["date"]) != {today}:
-        print(f"warning: session {args.session} was recorded on {sorted(set(src['date']))}, "
-              f"today is {today}; replays should be recorded the same day in the same room")
-        if args.series:
-            return 2
+        print(f"WARNING: the source clips were recorded on {', '.join(sorted(set(src['date'])))}, "
+              f"today is {today}. The same day is recommended, the same room is required. "
+              "The recording goes on")
 
     root = Path(cfg["paths"]["own_root"])
     done = done_sources(cfg, args.device, distance)

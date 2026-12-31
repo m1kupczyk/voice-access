@@ -111,7 +111,6 @@ def test_session_flow(ready: dict[str, Any], sd: FakeSD, monkeypatch: pytest.Mon
 
     assert rec(session=2) == 2 and "need 3.0 h" in capsys.readouterr().out
     shift_index(ready, 24)
-    assert rec() == 2 and "another day" in capsys.readouterr().out
     left = answers(monkeypatch, [""] * 6)
     assert rec(session=2) == 0
     assert rec("--condition", "other_mic", "--device", "ext_mic", session=2) == 0 and left == []
@@ -138,6 +137,79 @@ def test_session_flow(ready: dict[str, Any], sd: FakeSD, monkeypatch: pytest.Mon
     assert g["day_type"] == "different_day" and g["gap_hours"] == pytest.approx(24, abs=0.1)
     assert own.main(["--series", SERIES]) == 0
     assert (Path(ready["paths"]["manifests_dir"]) / "multi1_own_manifest.csv").is_file()
+
+
+def test_session_goes_on_after_midnight(ready: dict[str, Any], sd: FakeSD,  # noqa: F811
+                                        monkeypatch: pytest.MonkeyPatch,
+                                        capsys: pytest.CaptureFixture[str]) -> None:
+    """A warning with both dates, no refusal; the break counts from the last clip of session 1."""
+    today = datetime.now().astimezone().date()
+    begun = today - timedelta(days=1)
+    answers(monkeypatch, ["", "", "s"])
+    assert rec() == 0 and "was begun on" not in capsys.readouterr().out
+    shift_index(ready, 24)
+    left = answers(monkeypatch, [""])
+    assert rec() == 0 and left == []
+    out = capsys.readouterr().out
+    assert f"begun on {begun}, today is {today}" in out
+    df = index(ready)
+    assert df["date"].tolist() == [str(begun)] * 2 + [str(today)]
+    assert [x[:10] for x in df["recorded_at"]] == df["date"].tolist()
+    assert rec(session=2) == 2 and "need 3.0 h" in capsys.readouterr().out   # not 24 h
+
+
+def test_session_1_never_goes_on_after_session_2(ready: dict[str, Any], sd: FakeSD,  # noqa: F811
+                                                 monkeypatch: pytest.MonkeyPatch,
+                                                 capsys: pytest.CaptureFixture[str]) -> None:
+    answers(monkeypatch, ["", "", "s"])
+    assert rec() == 0
+    shift_index(ready, 24)
+    answers(monkeypatch, ["", "s", "s", "s"])
+    assert rec(session=2) == 0
+    opened = sd.opened
+    assert rec() == 2 and "session 2 of spk02 has already begun" in capsys.readouterr().out
+    assert sd.opened == opened
+
+
+@pytest.mark.parametrize(("one", "two", "gap", "day"), [
+    (["11T20:00", "11T20:15"], ["11T23:50", "12T00:20"], 3 + 35 / 60, "same_day"),
+    (["11T23:50", "12T00:20"], ["12T10:00"], 9 + 40 / 60, "same_day"),
+    (["11T23:30", "11T23:50"], ["12T10:00", "13T09:00"], 10 + 10 / 60, "different_day")])
+def test_gap_and_day_type_around_midnight(one: list[str], two: list[str], gap: float,
+                                          day: str) -> None:
+    """From the last clip of session 1 to the first of session 2; later clips change nothing."""
+    df = pd.DataFrame([{"speaker_id": "spk02", "session": s, "kind": "digits",
+                        "recorded_at": f"2027-01-{t}:00+01:00"}
+                       for s, times in ((1, one), (2, two)) for t in times])
+    g = session_gaps(df).iloc[0]
+    assert g["gap_hours"] == pytest.approx(gap) and g["day_type"] == day
+
+
+def test_replays_on_another_day_get_a_warning(ready: dict[str, Any], sd: FakeSD,  # noqa: F811
+                                              monkeypatch: pytest.MonkeyPatch,
+                                              capsys: pytest.CaptureFixture[str]) -> None:
+    answers(monkeypatch, [""] * 3)
+    assert rec() == 0
+    shift_index(ready, 24)
+    answers(monkeypatch, [""] * 4)
+    assert rec(session=2) == 0
+    shift_index(ready, 24)
+    today = datetime.now().astimezone().date()
+    capsys.readouterr()
+    left = answers(monkeypatch, [""] * 4)
+    assert record_replay.main(["--series", SERIES, "--speaker", "spk02", "--session", "2", "--device",
+                               "phone", "--distance", "20", "--manual"]) == 0 and left == []
+    out = capsys.readouterr().out
+    assert f"recorded on {today - timedelta(days=1)}, today is {today}" in out and "WARNING" in out
+    df = index(ready)
+    assert set(df.loc[df["kind"] == "replay", "date"]) == {str(today)}
+    monkeypatch.setattr(freeze, "check_freeze", _changed)        # the freeze still stops everything
+    assert record_replay.main(["--series", SERIES, "--speaker", "spk02", "--session", "2", "--device",
+                               "tablet", "--distance", "20", "--manual"]) == 2
+
+
+def _changed(cfg: dict[str, Any]) -> None:
+    raise ValueError("system changed")
 
 
 @pytest.mark.parametrize("condition,mic,room,ok", [

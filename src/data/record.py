@@ -81,11 +81,10 @@ def session_error(cfg: dict[str, Any], speaker: str, session: int, now: datetime
     df, _ = load_own_manifest(cfg)
     t = session_times(df) if len(df) else pd.DataFrame(columns=["speaker_id", "session"])
     t = t[t["speaker_id"] == speaker]
-    begun = t[t["session"] == session]
-    if len(begun) and begun["start"].iloc[0].date() != now.date():
-        return f"session {session} of {speaker} was begun on another day"
     if session == 1:
-        return None
+        # the break counts from the last clip of session 1, so one recorded now would make it negative
+        return (f"session 2 of {speaker} has already begun, session 1 cannot be continued"
+                if (t["session"] == 2).any() else None)
     first = t[t["session"] == 1]
     if len(first) == 0:
         return f"{speaker} has no session 1 (enrollment) in {index_path(cfg)}"
@@ -94,6 +93,20 @@ def session_error(cfg: dict[str, Any], speaker: str, session: int, now: datetime
         return (f"session 1 of {speaker} ended {gap:.2f} h ago, "
                 f"need {s['min_session_gap_hours']} h")
     return None
+
+
+def other_day_warning(cfg: dict[str, Any], speaker: str, session: int, now: datetime
+                      ) -> str | None:
+    """Warning if a begun session of a series goes on on another day; the operator decides."""
+    df, _ = load_own_manifest(cfg)
+    if not len(df):
+        return None
+    t = session_times(df)
+    begun = t.loc[(t["speaker_id"] == speaker) & (t["session"] == session), "start"]
+    if not len(begun) or begun.iloc[0].date() == now.date():
+        return None
+    return (f"session {session} of {speaker} was begun on {begun.iloc[0].date()}, "
+            f"today is {now.date()}. The recording goes on")
 
 
 def append_index(cfg: dict[str, Any], row: dict[str, Any]) -> None:
@@ -208,6 +221,8 @@ def main(argv: list[str] | None = None) -> int:
             if err:
                 raise ValueError(err)
             check_freeze(cfg)
+            if w := other_day_warning(cfg, args.speaker, args.session, datetime.now().astimezone()):
+                print(f"WARNING: {w}")
     except ValueError as e:
         print(f"Refusing to record: {e}")
         return 2
