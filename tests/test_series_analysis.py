@@ -260,6 +260,40 @@ def test_shortened_rehearsal_numbers(tmp_path, n):
         assert kn(m["extra_condition"]["apcer_offline/phone/20"]["other_mic"]) == (0, 7 * 2)
 
 
+def _other_day(s, *starts):
+    for r in s.rows:
+        if r["path"].startswith(starts):
+            r["recorded_at"], r["date"] = "2027-01-20T09:00:00+01:00", "2027-01-20"
+
+
+def test_replays_recorded_on_another_day(tmp_path):
+    s = full_series(tmp_path)
+    _other_day(s, "spk03/s2/replay_phone_20_", "spk01/s2/replay_other_mic_")
+    before = full_series(tmp_path / "same")
+    out, m, d = analyse(s)
+    assert m["replay_days"] == {"n_replays": 7 * 70, "n_other_day": 10}
+    assert m["author_replay_days"] == {"n_replays": 70, "n_other_day": 10}
+    report = (out / "report.md").read_text()
+    assert report.count("innego dnia niż źródło") == 2 and "10 z 490" in report
+    assert {(r["speaker"], r["source_day"], r["replay_day"]) for r in d["replays_on_another_day"]} == {
+        ("spk03", "2027-01-11", "2027-01-20"), ("spk01", "2027-01-12", "2027-01-20")}
+    for f in out.iterdir():                       # who and when stays local
+        if f.is_file():
+            assert "2027-01-20" not in file_text(f) and "spk03" not in file_text(f)
+    _, same, _ = analyse(before)                  # described only: no measure or verdict changes
+    assert same["replay_days"]["n_other_day"] == 0
+    assert (same["main"], same["criteria"]) == (m["main"], m["criteria"])
+
+
+def test_replay_days_of_two_people_stay_local(tmp_path):
+    s = full_series(tmp_path, 3)
+    _other_day(s, "spk03/s2/replay_phone_20_")
+    out, m, d = analyse(s)
+    assert m["replay_days"] == {"published": False} and d["replay_days"]["n_other_day"] == 10
+    assert m["author_replay_days"]["n_other_day"] == 0
+    assert "10 z" not in (out / "report.md").read_text()
+
+
 def test_missing_clips_and_a_missing_device(tmp_path):
     s = full_series(tmp_path)
     s.rows = [r for r in s.rows if r["device"] != "tablet"

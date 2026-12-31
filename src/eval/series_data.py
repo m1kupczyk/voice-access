@@ -210,6 +210,21 @@ def missing_clips(cfg: dict[str, Any], index: pd.DataFrame, extra: str) -> pd.Da
     return df[df["missing"] > 0].reset_index(drop=True)
 
 
+def replay_days(index: pd.DataFrame) -> pd.DataFrame:
+    """Every replay whose source clip is in the index: speaker, clip and both recording dates."""
+    day = index["recorded_at"].map(lambda t: datetime.fromisoformat(t).date().isoformat())
+    source_day = index["source_clip"].map(dict(zip(index["path"], day, strict=True)))
+    df = pd.DataFrame({"speaker": index["speaker_id"], "clip": index["path"].map(
+        lambda p: Path(p).name), "source_day": source_day, "replay_day": day})
+    return df[(index["kind"] == REPLAY_KIND) & source_day.notna()].reset_index(drop=True)
+
+
+def replay_day_counts(days: pd.DataFrame, who: Iterable[str]) -> dict[str, int]:
+    """Replays of `who` and how many of them were recorded on another day than their source."""
+    d = days[days["speaker"].isin(set(who))]
+    return {"n_replays": len(d), "n_other_day": int((d["source_day"] != d["replay_day"]).sum())}
+
+
 # live
 
 @dataclass

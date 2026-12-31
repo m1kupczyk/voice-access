@@ -216,8 +216,9 @@ def _counts(m: Mapping[str, Any]) -> list[Table]:
                      ["Bez wzorca po 3 nagraniach / osoby, które próbowały. Nagrań bez głosu się nie liczy."],
                      (0, 4)))
     rows = []
-    for who, e, lost in (("nowi mówcy", m["exclusions"], m["missing"]),
-                         ("spk01", m["author_exclusions"], m["author_missing"])):
+    for who, e, lost, days in (
+            ("nowi mówcy", m["exclusions"], m["missing"], m["replay_days"]),
+            ("spk01", m["author_exclusions"], m["author_missing"], m["author_replay_days"])):
         if _hidden(e):
             rows.append([who, "wszystko", WITHHELD_PL])
             continue
@@ -234,9 +235,14 @@ def _counts(m: Mapping[str, Any]) -> list[Table]:
             rows += [[who, "Brakujące klipy", clips], [who, "Klipy cyfr i odtworzeń bez głosu",
                                                       str(lost["digit_clips_without_voice"])],
                      [who, "Brakujące ważne próby na żywo", att]]
+        rows.append([who, "Odtworzenia nagrane innego dnia niż źródło",
+                     WITHHELD_PL if _hidden(days) else
+                     f"{days['n_other_day']} z {days['n_replays']}"])
     out.append(Table("Wykluczenia i braki", ["Osoby", "Rodzaj", "Liczba"], rows,
                      [("Mimo spóźnionego wpisu wyklucza się tylko próby odrzucone przed oceną i próby na inne konto. "
-                      "Wynik próby nigdy nie jest powodem.")], (0, 1, 2)))
+                      "Wynik próby nigdy nie jest powodem."),
+                      "Odtworzenia z innego dnia są w analizie; ich liczba to opis, bez oceny."],
+                     (0, 1, 2)))
     return out
 
 
