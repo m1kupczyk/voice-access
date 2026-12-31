@@ -26,47 +26,66 @@ real_sleep = time.sleep
 
 
 class FakeStream:
-    """Input (and output) stream on a virtual clock: a thread feeds the callback block by block.
+    """Input or output stream; the thread of `FakeSD` feeds all running streams in step.
 
-    Input sample i is `sd.level * (i + 1)`; in a duplex stream it is half of what is played.
+    Input sample i is `sd.level * (i + 1)`. As in PortAudio, the audio thread itself ends the stream
+    when the callback raises CallbackStop. Stopping, aborting or closing it from outside while it runs
+    can deadlock on macOS, so here that is written to `sd.forbidden`.
     """
 
     BLOCK = 160
 
-    def __init__(self, sd: FakeSD, duplex: bool, samplerate: int, channels: int, dtype: str,
-                 callback: Callable[..., None]) -> None:
+    def __init__(self, sd: FakeSD, name: str, samplerate: int, channels: int, dtype: str,
+                 callback: Callable[..., None], finished_callback: Callable[[], None]) -> None:
         assert samplerate == SR and channels == 1 and dtype == "float32"
-        self.sd, self.duplex, self.callback = sd, duplex, callback
-        self.pos, self.played, self.stop = 0, [], threading.Event()
-        self.thread = threading.Thread(target=self.feed, daemon=True)
+        self.sd, self.name = sd, name
+        self.callback, self.finished_callback = callback, finished_callback
+        self.pos, self.played, self.running, self.ended = 0, [], False, False
 
     @property
     def time(self) -> float:
         return 1.0 + self.pos / SR
 
-    def feed(self) -> None:
-        while not self.stop.is_set() and self.pos < self.sd.dies_after:
-            out = np.zeros((self.BLOCK, 1), np.float32)
-            t = types.SimpleNamespace(inputBufferAdcTime=self.time + self.sd.adc_offset)
-            if self.duplex:
-                self.callback(np.full_like(out, 0.01), out, self.BLOCK, t, None)
-                self.played.append(out[:, 0].copy())
-            else:
-                i = np.arange(self.pos, self.pos + self.BLOCK, dtype=np.float32)
-                self.callback((self.sd.level * (i + 1))[:, None], self.BLOCK, t, None)
-            self.pos += self.BLOCK
-            real_sleep(0)
+    def step(self, what: str) -> bool:
+        """Log one step; True if the test wants it to hang."""
+        self.sd.log.append(f"{self.name} {what}")
+        return f"{self.name} {what}" == self.sd.hangs_at
+
+    def tick(self) -> None:
+        """One block of sound."""
+        t = types.SimpleNamespace(inputBufferAdcTime=self.time + self.sd.adc_offset)
+        i = np.arange(self.pos, self.pos + self.BLOCK, dtype=np.float32)
+        out = np.zeros((self.BLOCK, 1), np.float32)
+        x = (self.sd.level * (i + 1))[:, None] if self.name == "mic" else out
+        try:
+            self.callback(x, self.BLOCK, t, None)
+        except self.sd.CallbackStop:
+            self.ended = True
+            if not self.step("ends"):          # a hanging end: finished_callback never comes
+                self.running = False
+                self.finished_callback()
+        self.played.append(out[:, 0])
+        self.pos += self.BLOCK
 
     def start(self) -> None:
-        self.thread.start()
+        if self.step("start"):
+            self.sd.hang()
+        self.running = True
+        self.sd.run(self)
 
     def abort(self) -> None:
-        self.stop.set()
-        self.thread.join()
+        self.sd.forbidden.append(f"{self.name} abort")
+
+    def stop(self) -> None:
+        self.sd.forbidden.append(f"{self.name} stop")
 
     def close(self) -> None:
+        if self.running:
+            self.sd.forbidden.append(f"{self.name} closed while running")
+        if self.step("close"):
+            self.sd.hang()
         self.sd.closed += 1
-        if self.duplex:
+        if self.name == "speaker":
             self.sd.played.append(np.trim_zeros(np.concatenate(self.played)))
 
 
@@ -74,20 +93,47 @@ class FakeSD(types.ModuleType):
     """sounddevice stand-in with working streams."""
 
     PortAudioError = type("PortAudioError", (Exception,), {})
+    CallbackStop = type("CallbackStop", (Exception,), {})
 
     def __init__(self) -> None:
         super().__init__("sounddevice")
-        self.played: list[np.ndarray] = []     # what each duplex stream sent to the output
+        self.played: list[np.ndarray] = []     # what each output stream played
+        self.log: list[str] = []
+        self.forbidden: list[str] = []
+        self.hangs_at, self.hanging = "", threading.Event()
         self.opened = self.closed = 0
         self.level, self.adc_offset, self.dies_after = 1e-6, 0.0, 10**9
+        self.streams: list[FakeStream] = []
+        self.lock = threading.Lock()
+
+    def hang(self) -> None:
+        self.hanging.set()
+        threading.Event().wait()
+
+    def run(self, stream: FakeStream) -> None:
+        with self.lock:
+            self.streams.append(stream)
+            if len(self.streams) == 1:
+                threading.Thread(target=self.feed, daemon=True).start()
+
+    def feed(self) -> None:
+        while True:
+            with self.lock:
+                self.streams = [s for s in self.streams if not s.ended and s.pos < self.dies_after]
+                if not self.streams:
+                    return
+                now = list(self.streams)
+            for s in now:
+                s.tick()
+            real_sleep(0)
 
     def InputStream(self, **kw: Any) -> FakeStream:
         self.opened += 1
-        return FakeStream(self, False, **kw)
+        return FakeStream(self, "mic", **kw)
 
-    def Stream(self, **kw: Any) -> FakeStream:
+    def OutputStream(self, **kw: Any) -> FakeStream:
         self.opened += 1
-        return FakeStream(self, True, **kw)
+        return FakeStream(self, "speaker", **kw)
 
     def query_devices(self, kind: str) -> dict[str, str]:
         return {"name": f"fake {kind}"}
@@ -103,11 +149,14 @@ def cfg(tmp_path: Path) -> dict[str, Any]:
 
 
 @pytest.fixture
-def sd(monkeypatch: pytest.MonkeyPatch) -> FakeSD:
+def sd(monkeypatch: pytest.MonkeyPatch) -> Iterator[FakeSD]:
     fake = FakeSD()
     monkeypatch.setitem(sys.modules, "sounddevice", fake)
     monkeypatch.setattr(mic.time, "sleep", lambda s: None)
-    return fake
+    monkeypatch.setattr(mic, "_stuck", [])
+    monkeypatch.setattr(mic.atexit, "register", lambda f: None)    # a stuck fake must not end pytest
+    yield fake
+    assert fake.forbidden == []        # in every test: no stop or abort of a running stream
 
 
 def answers(monkeypatch: pytest.MonkeyPatch, keys: list[str]) -> list[str]:
@@ -150,7 +199,7 @@ def test_replay_rows_pass_replay_corpus(cfg: dict[str, Any], sd: FakeSD, tmp_pat
     assert run(cfg, tmp_path, "--device", "laptop_speaker", "--distance", "20") == 0
     rc = cfg["own_corpus"]["replay"]
     pad = int((rc["pre_margin_seconds"] + rc["post_margin_seconds"]) * SR)
-    assert [len(p) for p in sd.played] == [SR // 2] * 3 and sd.closed == 3
+    assert [len(p) for p in sd.played] == [SR // 2] * 3 and sd.opened == sd.closed == 6
 
     df, missing = load_own_manifest(cfg)
     assert missing == []

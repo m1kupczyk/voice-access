@@ -49,7 +49,7 @@ own_corpus:
     digit_extra_seconds: 2.0
     countdown_seconds: 3
     devices: [laptop_mic]
-    mic_timeout_seconds: 5.0     # no samples from the input device for this long: stop with an error
+    mic_timeout_seconds: 5.0     # limit of every step of the audio device (open, samples, stop, close)
     edge:                        # warning before a clip is accepted (src/data/mic.py): loudness only, never blocks
       window_seconds: 0.2        # sound this close to the start or end of the clip
       frame_ms: 10
@@ -61,6 +61,10 @@ own_corpus:
       rounds: 5
       seconds: 2.0
       min_start_seconds: 0.05    # nobody reacts to the cue this fast: earlier sound means a lost start
+      cycle_seconds: 0.3         # --cycles: clip length of one open-record-close cycle, no speech
+      cycle_timeout_seconds: 10.0   # limit for one whole cycle; each step also has mic_timeout_seconds
+      tone_hz: 440               # --playback: quiet tone played in every cycle
+      tone_level: 0.05           # amplitude, full scale 1.0
   index_file: recordings.csv     # appended by the recorder, lives in own_root
   replay:                        # replay re-recording (src/data/record_replay.py), stage 5
     devices: [bt_speaker, phone, tablet]   # playback device labels (warning if other)
