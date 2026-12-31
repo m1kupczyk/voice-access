@@ -239,7 +239,7 @@ analizy. Kryteria i progi bez zmian.
 | 9, 10 | Pojedyncze wolne i pierwsze próby tylko lokalnie | sprzeczność: 9 kazał je wyliczyć, a 10 zabraniał podawać pojedyncze próby |
 | 10 | Najmniejsza grupa 3 osób, sprawdzana łącznie; publiczne tabele i wykresy | wynik jednej osoby dałoby się policzyć przez odjęcie dwóch zestawień |
 
-## 13. Zmiany narzędzi z 2026-12-30, po próbie generalnej
+## 13. Zmiany narzędzi z 2026-12-30 i 2026-12-31, po próbie generalnej
 Zapisane **przed nagraniem którejkolwiek nowej osoby i przed zamrożeniem**. Próba generalna obejmowała tylko
 `spk01`, a jej dane nie wchodzą do serii. Zmieniły się programy do nagrywania, dziennik i wygląd raportu.
 **Kryteria, progi, modele, miary i zasady wykluczania są bez zmian.**
@@ -247,6 +247,7 @@ Zapisane **przed nagraniem którejkolwiek nowej osoby i przed zamrożeniem**. Pr
 | Co | Zmiana | Powód |
 |---|---|---|
 | Nagrywanie klipów i odtworzeń | mikrofon otwiera się przed odliczaniem, a sygnał do mówienia lub odtwarzania pojawia się dopiero po odebraniu próbek; dźwięk sprzed sygnału jest odrzucany; długość i format klipu bez zmian | sygnał pojawiał się przed startem mikrofonu i początek pierwszego klipu mógł zostać ucięty |
+| Zamykanie mikrofonu i głośnika (2026-12-31) | strumień dźwięku kończy się sam po zebraniu próbek, a każdy krok urządzenia ma limit czasu; odtwarzanie i nagrywanie to dwa osobne strumienie; długość i format klipu bez zmian | przerwanie działającego strumienia z zewnątrz zawiesiło test mikrofonu |
 | Ostrzeżenie o brzegu klipu | program zgłasza głośny dźwięk w pierwszych lub ostatnich 0,2 s, zanim operator przyjmie klip; niczego nie odrzuca | ucięty klip da się powtórzyć tylko przed przyjęciem. Ostrzeżenie zależy wyłącznie od głośności, nigdy od wyniku mówcy, cyfr ani detektora |
 | Dziennik prób na żywo | pokazuje numer, godzinę, scenariusz i konto próby, bez wyniku; ostrzega o zaległych wpisach; `expired` przy próbie z numerem pochodzi tylko z bazy | powód dało się przypisać niewłaściwej próbie. Zasady z punktu 8 są te same |
 | Wykres progów i tabele Word | czerń i biel, podpisane linie, próg z configu; poprawione szerokości kolumn i przypisy | czytelność w druku; liczby są te same |

@@ -169,6 +169,14 @@ python -m src.eval.resource_usage snapshot --label spk02_s2
 ```
 python -m src.data.mic_test
 ```
+   Raz przed pierwszą sesją serii i po zmianie mikrofonu, głośnika albo wersji systemu: test wielokrotnego otwarcia
+   i zamknięcia, bez mówienia. Drugi wariant cicho odtwarza ton. Oba mają dojść do 100/100:
+```
+python -m src.data.mic_test --cycles 100
+python -m src.data.mic_test --cycles 100 --playback
+```
+   Gdy program ostrzeże, że urządzenie dźwięku nie zamknęło się w czasie: przyjmij klip jak zwykle, a potem uruchom
+   program ponownie tą samą komendą. Zapisane klipy zostaną pominięte.
 
 ### Warunek dodatkowy
 - Zmienia się **jeden czynnik**: `other_mic` (inny mikrofon, ten sam pokój) albo `other_room` (inny
