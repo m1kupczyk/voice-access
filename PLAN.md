@@ -476,7 +476,8 @@ Checklist:
 - [x] Coverage of the bounds simulated, a simulation and not a research result (`results/series_design/multi1_coverage_simulation/`); a stricter FAR rule simulated and not adopted (`results/series_design/multi1_far_rule_comparison/`)
 - [x] Command for the optional retraining written, not run (`src/eval/retrain_cm.py`)
 - [x] First rehearsal (`spk01`, data outside the repo); fixes before the freeze: microphone opened before the cue and edge warning (`src/data/mic.py`), microphone test (`src/data/mic_test.py`), live log shows each attempt before asking, black and white threshold figure, Word layout (`docs/ANALYSIS_PLAN.md`, section 13)
-- [ ] Second, short rehearsal of the fixes and of the parts left out of the first one
+- [x] Second, short rehearsal of the fixes and of the parts left out of the first one, except the `other_mic` replays; after it: replays and the rest of a begun session on another day give a warning instead of a refusal, the report counts replays from another day (`docs/ANALYSIS_PLAN.md`, section 13)
+- [ ] `other_mic` replays checked with the changed code
 - [ ] `start_approved: true`, freeze committed (`results/series/multi1/`)
 - [ ] Recordings and live test
 - [ ] Analysis with the frozen system; criteria verdicts

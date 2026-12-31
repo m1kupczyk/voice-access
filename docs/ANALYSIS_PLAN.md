@@ -239,9 +239,9 @@ analizy. Kryteria i progi bez zmian.
 | 9, 10 | Pojedyncze wolne i pierwsze próby tylko lokalnie | sprzeczność: 9 kazał je wyliczyć, a 10 zabraniał podawać pojedyncze próby |
 | 10 | Najmniejsza grupa 3 osób, sprawdzana łącznie; publiczne tabele i wykresy | wynik jednej osoby dałoby się policzyć przez odjęcie dwóch zestawień |
 
-## 13. Zmiany narzędzi z 2026-12-30 i 2026-12-31, po próbie generalnej
-Zapisane **przed nagraniem którejkolwiek nowej osoby i przed zamrożeniem**. Próba generalna obejmowała tylko
-`spk01`, a jej dane nie wchodzą do serii. Zmieniły się programy do nagrywania, dziennik i wygląd raportu.
+## 13. Zmiany narzędzi od 2026-12-30 do 2027-01-01, po próbach generalnych
+Zapisane **przed nagraniem którejkolwiek nowej osoby i przed zamrożeniem**. Próby generalne obejmowały tylko
+głos `spk01`, a ich dane nie wchodzą do serii. Zmieniły się programy do nagrywania, dziennik i wygląd raportu.
 **Kryteria, progi, modele, miary i zasady wykluczania są bez zmian.**
 
 | Co | Zmiana | Powód |
@@ -252,3 +252,6 @@ Zapisane **przed nagraniem którejkolwiek nowej osoby i przed zamrożeniem**. Pr
 | Dziennik prób na żywo | pokazuje numer, godzinę, scenariusz i konto próby, bez wyniku; ostrzega o zaległych wpisach; `expired` przy próbie z numerem pochodzi tylko z bazy | powód dało się przypisać niewłaściwej próbie. Zasady z punktu 8 są te same |
 | Wykres progów i tabele Word | czerń i biel, podpisane linie, próg z configu; poprawione szerokości kolumn i przypisy | czytelność w druku; liczby są te same |
 | Kontrola danych osób w plikach publicznych | wykresy sprawdza się po rozpakowaniu ich tekstu i metadanych, a nie po skompresowanych bajtach | przypadkowe bajty mogły wyglądać jak identyfikator osoby i usunąć poprawne pliki |
+| Dzień odtworzeń (2027-01-01) | odtworzenia mogą powstać innego dnia niż sesja 2: program ostrzega i podaje obie daty, zamiast odmawiać. Ten sam dzień to zalecenie, ten sam pokój nadal obowiązuje. Raport podaje liczbę takich odtworzeń, bez dat i osób i bez oceny | odtworzenia robi operator bez uczestnika, a sesja kończąca się późno blokowała je po północy. **Możliwy wpływ:** innego dnia tło i ustawienie mogą być inne niż w klipach źródłowych, a wynik detektora może od nich zależeć, więc APCER może wyjść wyższy albo niższy. Nowy trening (punkt 7) mógłby częściowo uczyć się dnia |
+| Dokończenie sesji (2027-01-01) | rozpoczętą sesję można dokończyć innego dnia, z ostrzeżeniem; sesji 1 nie można uzupełniać po rozpoczęciu sesji 2 | jak wyżej. Przerwa (co najmniej 3 godziny) i typ dnia liczą się tak samo: od ostatniego klipu sesji 1 do pierwszego klipu sesji 2 |
+| Głośnik Bluetooth (2027-01-01) | w serii jest połączony z telefonem i puszczany ręcznie, w pierwszym korpusie sterował nim komputer | bliższe atakowi, który jest możliwy bez dostępu do komputera. **Możliwy wpływ:** detektor uczył się na odtworzeniach sterowanych z komputera, więc inne źródło sygnału może zmienić APCER dla tego urządzenia |

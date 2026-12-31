@@ -36,7 +36,7 @@ Replays are bona fide clips of a session played back through a loudspeaker and r
 - Fixed volume: set the OS / device volume once per device and keep it for all sessions; digital gain is `own_corpus.replay.playback_gain`. Note the volume level next to the private key sheet.
 - **Same day, same room:** replays of session N are recorded on the same day and in the same room as session N. Otherwise the detector learns the day or room instead of the playback.
 - **Every device in every session:** record each playback device (at both distances) in each session. The unseen-device split keeps a replay only when its device fold matches its source session fold, so a device missing from a session makes that split drop replays.
-- BT speaker: the script plays each clip through the default audio output and records at the same time (select the BT speaker as the macOS output first).
+- BT speaker, **first corpus only**: it was connected to the computer, and the script played each clip through the default audio output while recording. In the series `multi1` the speaker is connected to the phone and played by hand (["Odtworzenia"](#odtworzenia)).
 - Phone and tablet (`--manual`): copy the session clips to the device beforehand (local transfer only, delete them from the device afterwards). For each clip the script waits for Enter, starts recording, and you play the named clip.
 - **Check the first clip:** after the first clip of each device, listen to the recording (`afplay data/raw/own/<speaker_id>/s<session>/replay_<device>_<distance>_01.wav`) before recording further: stop the script with Ctrl+C after the first clip is saved, listen, then rerun the same command (it records only the missing clips).
 - Keys as for live recording: Enter keeps, `r` re-records, `s` skips. A rerun with the same device and distance records only the missing clips.
@@ -135,6 +135,9 @@ jest nieunikniona, przerwij serię i opisz to; danych sprzed zmiany i po niej ni
 
 - Ciągi to 4 różne cyfry z tego samego generatora co wyzwania w API (`challenge.*`).
 - Rejestracja zawsze z sesji 1, test zawsze z sesji 2.
+- Rozpoczętą sesję można dokończyć innego dnia, np. po północy: program ostrzega i podaje obie daty. Sesji 1 nie
+  da się już uzupełnić po rozpoczęciu sesji 2. Przerwa i typ dnia liczą się od ostatniego klipu sesji 1 do pierwszego
+  klipu sesji 2.
 - Przerwa między końcem sesji 1 a początkiem sesji 2: co najmniej 3 godziny. Przed sesją 2 uczestnik
   wstaje, wychodzi z pokoju i zajmuje miejsce od nowa. Indeks zapisuje datę i godzinę każdego klipu
   (`recorded_at`); `python -m src.data.own --series multi1` liczy przerwę i typ dnia
@@ -170,7 +173,8 @@ python -m src.eval.resource_usage snapshot --label spk02_s2
 python -m src.data.mic_test
 ```
    Raz przed pierwszą sesją serii i po zmianie mikrofonu, głośnika albo wersji systemu: test wielokrotnego otwarcia
-   i zamknięcia, bez mówienia. Drugi wariant cicho odtwarza ton. Oba mają dojść do 100/100:
+   i zamknięcia, bez mówienia; ma dojść do 100/100. Drugi wariant cicho odtwarza ton z komputera i jest potrzebny tylko
+   wtedy, gdy to komputer odtwarza klipy. W serii odtwarza je telefon albo tablet:
 ```
 python -m src.data.mic_test --cycles 100
 python -m src.data.mic_test --cycles 100 --playback
@@ -187,7 +191,17 @@ python -m src.data.mic_test --cycles 100 --playback
   źródła. Obowiązkowo dla `spk02`, `spk03` i `spk04`, u pozostałych także, jeśli nagrali ten warunek.
 
 ### Odtworzenia
-- Tego samego dnia i w tym samym pokoju co sesja 2. Program odmawia innego dnia.
+- **W tym samym pokoju co sesja 2** (obowiązkowo) i najlepiej tego samego dnia (zalecenie). Innego dnia program
+  wypisuje ostrzeżenie z obiema datami i nagrywa dalej; o terminie decyduje operator. Raport serii podaje liczbę
+  takich odtworzeń. Ich tło może być inne niż w klipach źródłowych, więc odkładaj je tylko wtedy, gdy trzeba.
+- **Głośnik `bt_speaker` jest połączony z telefonem, nie z komputerem.** Klip puszczasz z telefonu, a dźwięk idzie z
+  głośnika; odległość mierzy się od głośnika do mikrofonu. Dlatego wszystkie trzy urządzenia mają w komendzie
+  `--manual`. W pierwszym korpusie głośnik był sterowany z komputera.
+- **Ta sama głośność u wszystkich osób**: ustaw ją raz dla telefonu, tabletu i głośnika (dla głośnika także na
+  telefonie, który nim steruje), zapisz przy arkuszu kluczy i nie zmieniaj do końca serii.
+- Przed pierwszym klipem każdej komendy przeczytaj linię `System input:`. Ma w niej być mikrofon wbudowany, a przy
+  `other_mic` mikrofon USB. Program tylko wypisuje nazwę i nie sprawdza, czy pasuje do warunku. Gdy jest zła, przerwij
+  przez Ctrl+C, zmień wejście w macOS i uruchom komendę ponownie.
 - Odtwarzane jest pierwszych 10 ciągów warunku, więc nikt nie wybiera klipów.
 - Urządzenia, odległości, głośność i kontrola pierwszego klipu: jak w "Replay recordings".
 
@@ -299,6 +313,8 @@ python -m src.api.admin init-key
 python -m src.api.admin create-admin --name <login>
 ```
 
+Przed każdym nagrywaniem sprawdź linię `System input:`, którą wypisuje program: to nazwa wejścia, z którego nagra.
+
 Sesja 1 (wejście audio macOS: mikrofon wbudowany):
 ```
 python -m src.data.freeze --series multi1 --check
@@ -332,8 +348,8 @@ python -m src.data.record_replay --series multi1 --speaker spk02 --session 2 --d
 python -m src.data.record_replay --series multi1 --speaker spk02 --session 2 --device phone --distance 100 --manual
 python -m src.data.record_replay --series multi1 --speaker spk02 --session 2 --device tablet --distance 20 --manual
 python -m src.data.record_replay --series multi1 --speaker spk02 --session 2 --device tablet --distance 100 --manual
-python -m src.data.record_replay --series multi1 --speaker spk02 --session 2 --device bt_speaker --distance 20
-python -m src.data.record_replay --series multi1 --speaker spk02 --session 2 --device bt_speaker --distance 100
+python -m src.data.record_replay --series multi1 --speaker spk02 --session 2 --device bt_speaker --distance 20 --manual
+python -m src.data.record_replay --series multi1 --speaker spk02 --session 2 --device bt_speaker --distance 100 --manual
 python -m src.data.own --series multi1
 ```
 
