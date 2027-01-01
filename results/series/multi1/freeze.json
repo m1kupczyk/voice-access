@@ -1,0 +1,36 @@
+{
+  "series": "multi1",
+  "frozen_at": "2027-01-01T02:22:41+00:00",
+  "git_commit": "769aa4ff13fbe3cfa04ceebb9b41b23ef8595fbc",
+  "state": {
+    "code": {
+      "src": "cfdc41e3a9025cfd899e46217e0c4ed07fd94af2",
+      "frontend": "188796239aab71a5b96b1d06075839bac1393258",
+      "config.yaml": "2b04fd6cc771977d416dbd7d33554ddb56328dd9",
+      "requirements.lock.txt": "185236e1f2c94af75ed1381fdca6f21faff39bdd"
+    },
+    "speaker_threshold": 0.46715521812438965,
+    "cm_threshold": 1.9910572112891252,
+    "sha256": {
+      "cm_model": "f8211fbc68958cd94c67da4d03171dc935f27d96c9859bd5e6238a3a133b2dad",
+      "threshold_file": "a9eb82d95ee9a9267221f76d2f9d9022be2f83038a6f47b0af321a1e9844abe3",
+      "ecapa": "fc6b8b4dea3ca262c825abc006704840a97eccf589b2421557ece3cb065209e9",
+      "whisper": "9ecf779972d90ba49c06d968637d720dd632c55bbf19d441fb42bf17a411e794",
+      "frontend_dist": "f5d79047c587a5f78e062e052f5f8f8d1e74b45ecf6080a5bd8c477814cec0b5"
+    },
+    "python": "3.11.18",
+    "packages": {
+      "torch": "2.15.0",
+      "torchaudio": "2.11.1",
+      "speechbrain": "1.1.2",
+      "openai-whisper": "20250625",
+      "numpy": "2.4.6",
+      "scipy": "1.17.1",
+      "librosa": "0.11.0",
+      "soundfile": "0.14.0",
+      "sounddevice": "0.5.6",
+      "fastapi": "0.164.0",
+      "cryptography": "51.0.1"
+    }
+  }
+}
