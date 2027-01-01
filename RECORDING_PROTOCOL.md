@@ -189,6 +189,15 @@ python -m src.data.mic_test --cycles 100 --playback
   warunki dałoby za mało osób w każdym.
 - Odtworzenia: 10 ciągów z telefonu z 20 cm, nagrane tym samym mikrofonem i w tym samym pokoju co ich
   źródła. Obowiązkowo dla `spk02`, `spk03` i `spk04`, u pozostałych także, jeśli nagrali ten warunek.
+- **Stałe ustawienie mikrofonu USB, takie samo u wszystkich osób**, bo odtworzenia przez ten mikrofon są wyraźnie cichsze niż przez
+  wbudowany:
+  - telefon 20 cm od mikrofonu, mierzone od głośnika telefonu do przodu mikrofonu; głośnik telefonu skierowany w przód
+    mikrofonu (stronę, do której się mówi) i niczym niezasłonięty;
+  - mikrofon zawsze w tym samym miejscu i ustawieniu na biurku, telefon na podstawce, nie w ręce;
+  - poziom wejścia mikrofonu USB (Ustawienia systemowe → Dźwięk → Wejście, a jeśli mikrofon ma pokrętło, także ono) i głośność
+    telefonu ustaw raz przed pierwszą osobą, zapisz przy arkuszu kluczy i nie zmieniaj do końca serii;
+  - po przełączeniu wejścia na USB sprawdź, czy poziom jest taki jak zapisany. Cichego odtworzenia nie poprawia się
+    głośnością ani odległością u jednej osoby.
 
 ### Odtworzenia
 - **W tym samym pokoju co sesja 2** (obowiązkowo) i najlepiej tego samego dnia (zalecenie). Innego dnia program
@@ -215,6 +224,18 @@ python -m src.data.mic_test --cycles 100 --playback
 | `the START / END of the speech … is missing` | brakuje początku albo końca mowy, także po ciszy na początku nagrania | `r` |
 | `could not be compared …` | samo porównanie się nie udało, nagranie jest całe | po przyjęciu przerwij przez Ctrl+C, zanim ruszy następny klip, i odsłuchaj |
 
+- **Pomruk albo trzask na początku a ucięta mowa.** Ostrzeżenie `sound from 0.00 s on: the START may be cut off` mówi tylko, że na początku
+  klipu jest głośno. Przy mikrofonie USB może je wywołać niski, gasnący pomruk zaraz po naciśnięciu Enter. Jak rozróżnić:
+
+| Co widać | Znaczenie | Co zrobić |
+|---|---|---|
+| tylko `sound from … s on`, bez `the START of the speech … is missing`, a klip puszczony po `PLAY NOW` | pomruk albo trzask przed mową; początek mowy jest w nagraniu | Enter |
+| także `the START of the speech … is missing` | ucięta mowa | `r` |
+| klip puszczony przed `PLAY NOW` albo nie masz pewności | mowa może być ucięta | `r` |
+| nagranie osoby, nie odtworzenie (tu nie ma porównania ze źródłem) | liczy się to, czy osoba zaczęła mówić po `SPEAK` | zaczęła po `SPEAK`: Enter; wcześniej albo nie masz pewności: `r` |
+
+  Żeby pomruk był słabszy, naciskaj Enter lekko, nie dotykaj biurka i odczekaj ok. sekundy po `PLAY NOW`, zanim puścisz klip.
+  Przyjęty klip można odsłuchać: pomruk cichnie przed pierwszą cyfrą, a pierwsza cyfra jest cała.
 - Ostrzeżenie niczego nie odrzuca i nie powtarza; decyduje operator. Bardzo krótkich ucięć nie wykrywa, a urwany
   koniec wykrywa słabiej niż początek, bo maskuje go pogłos. Brak ostrzeżenia nie zastępuje więc odsłuchu pierwszego klipu.
 - **Odtworzenie powtarza się tylko z powodu złego klipu, ucięcia albo zakłócenia**, przez `r`, zanim zostanie
