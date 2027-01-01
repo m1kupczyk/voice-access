@@ -210,7 +210,7 @@ python -m src.data.mic_test --cycles 100 --playback
 
 | Ostrzeżenie | Znaczenie | Co zrobić |
 |---|---|---|
-| `this sounds like … WRONG CLIP?` | lepiej pasuje inny klip; program podaje jego nazwę | sprawdź nazwę na telefonie, `r`, puść właściwy klip |
+| `WRONG CLIP? This sounds like …` | lepiej pasuje inny klip; program podaje jego nazwę | sprawdź nazwę na telefonie, `r`, puść właściwy klip |
 | `does not clearly match …` | nie pasuje wyraźnie żaden klip, np. nic nie odtworzono albo był hałas | sprawdź głośność i nazwę klipu, potem `r` |
 | `the START / END of the speech … is missing` | brakuje początku albo końca mowy, także po ciszy na początku nagrania | `r` |
 | `could not be compared …` | samo porównanie się nie udało, nagranie jest całe | po przyjęciu przerwij przez Ctrl+C, zanim ruszy następny klip, i odsłuchaj |

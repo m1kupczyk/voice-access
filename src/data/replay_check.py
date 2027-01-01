@@ -54,7 +54,7 @@ class ReplayCheck:
         if fits[best][0] < self._cfg["min_match"]:
             return [f"this does not clearly match {name} or any other clip of the session"]
         if best != name:
-            return [f"this sounds like {best}, not {name}: WRONG CLIP?"]
+            return [f"WRONG CLIP? This sounds like {best}, not {name}"]
         limit = self._cfg["max_missing_seconds"]
         return [f"the {edge} of the speech in {name} is missing"
                 for edge, lost in zip(("START", "END"), self._missing(bands, self._sources[name],
