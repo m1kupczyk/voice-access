@@ -242,6 +242,7 @@ def test_freeze_write_and_check(cfg: dict[str, Any], monkeypatch: pytest.MonkeyP
     monkeypatch.setattr(freeze, "system_state", lambda c: copy.deepcopy(state))
     dirty: list[str] = []
     monkeypatch.setattr(freeze, "dirty_system_files", lambda: dirty)
+    s["start_approved"] = False         # config.yaml says true once the series has started
     with pytest.raises(ValueError, match="start_approved"):
         freeze.write_freeze(sc)
     s["start_approved"] = True
