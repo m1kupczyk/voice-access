@@ -1,0 +1,9 @@
+{
+  "experiment": "replay_check",
+  "run_id": "own_spk01",
+  "seed": 1234,
+  "num_threads": 1,
+  "git_commit": "202859654388c610129807e5769338971084305f",
+  "git_dirty": false,
+  "git_dirty_files": []
+}

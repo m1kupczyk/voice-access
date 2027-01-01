@@ -1,0 +1,128 @@
+{
+  "corpus": "first own corpus, digit replays",
+  "n_speakers": 1,
+  "warnings": {
+    "note": "Number of replays with a warning of the check, not a number of confirmed faults.",
+    "total": {
+      "n_replays": 360,
+      "n_with_warning": 42,
+      "wrong_clip": 0,
+      "no_clear_match": 0,
+      "start_missing": 42,
+      "end_missing": 0,
+      "source_without_speech": 0
+    },
+    "by_device_distance": [
+      {
+        "device": "bt_speaker",
+        "distance_cm": 20,
+        "n_replays": 60,
+        "n_with_warning": 20,
+        "wrong_clip": 0,
+        "no_clear_match": 0,
+        "start_missing": 20,
+        "end_missing": 0,
+        "source_without_speech": 0
+      },
+      {
+        "device": "bt_speaker",
+        "distance_cm": 100,
+        "n_replays": 60,
+        "n_with_warning": 22,
+        "wrong_clip": 0,
+        "no_clear_match": 0,
+        "start_missing": 22,
+        "end_missing": 0,
+        "source_without_speech": 0
+      },
+      {
+        "device": "phone",
+        "distance_cm": 20,
+        "n_replays": 60,
+        "n_with_warning": 0,
+        "wrong_clip": 0,
+        "no_clear_match": 0,
+        "start_missing": 0,
+        "end_missing": 0,
+        "source_without_speech": 0
+      },
+      {
+        "device": "phone",
+        "distance_cm": 100,
+        "n_replays": 60,
+        "n_with_warning": 0,
+        "wrong_clip": 0,
+        "no_clear_match": 0,
+        "start_missing": 0,
+        "end_missing": 0,
+        "source_without_speech": 0
+      },
+      {
+        "device": "tablet",
+        "distance_cm": 20,
+        "n_replays": 60,
+        "n_with_warning": 0,
+        "wrong_clip": 0,
+        "no_clear_match": 0,
+        "start_missing": 0,
+        "end_missing": 0,
+        "source_without_speech": 0
+      },
+      {
+        "device": "tablet",
+        "distance_cm": 100,
+        "n_replays": 60,
+        "n_with_warning": 0,
+        "wrong_clip": 0,
+        "no_clear_match": 0,
+        "start_missing": 0,
+        "end_missing": 0,
+        "source_without_speech": 0
+      }
+    ]
+  },
+  "verification": {
+    "note": "Separate from the check: source and replay aligned by waveform cross-correlation; start_drop_db = level of the replay minus level of its source in the first verify_seconds of the speech, minus the same difference (median) over the rest of the speech. About 0: the start was played like the rest. Strongly negative: the start is not there. n_as_low_as_warned: replays without a warning whose start is as quiet as in a replay with a start warning, so the count of warnings may miss very short cuts.",
+    "replays_with_start_warning": {
+      "n": 42,
+      "n_measured": 42,
+      "start_drop_db": {
+        "min": -49.938851172145206,
+        "median": -30.139146910773526,
+        "max": -17.079892354915092
+      }
+    },
+    "replays_without_warning": {
+      "bt_speaker": {
+        "n": 78,
+        "n_measured": 78,
+        "start_drop_db": {
+          "min": -35.34216602375583,
+          "median": -3.524712257321222,
+          "max": 4.606477445356489
+        },
+        "n_as_low_as_warned": 2
+      },
+      "phone": {
+        "n": 120,
+        "n_measured": 120,
+        "start_drop_db": {
+          "min": -13.714007093619195,
+          "median": -0.8940611244879983,
+          "max": 14.114311601454798
+        },
+        "n_as_low_as_warned": 0
+      },
+      "tablet": {
+        "n": 120,
+        "n_measured": 120,
+        "start_drop_db": {
+          "min": -13.14027591631963,
+          "median": -0.7339453511377609,
+          "max": 18.89169319400162
+        },
+        "n_as_low_as_warned": 0
+      }
+    }
+  }
+}
