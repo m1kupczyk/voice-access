@@ -101,7 +101,7 @@ own_corpus:
   series:                        # new multi-speaker series: `--series <id>`; own root and index, never mixed with the first corpus
     multi1:
       root: data/raw/own_multi1
-      start_approved: false      # true only after the start conditions in RECORDING_PROTOCOL.md are met; src.data.freeze refuses before
+      start_approved: true       # true only after the start conditions in RECORDING_PROTOCOL.md are met; src.data.freeze refuses before
       freeze_dir: results/series/multi1   # freeze.json + config.yaml, written once before the first speaker
       min_session_gap_hours: 3.0 # end of session 1 -> start of session 2
       main_mic: laptop_mic
