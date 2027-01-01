@@ -1,13 +1,13 @@
 """CLI re-recorder for the own replay corpus (stage 5).
 
 Each bona fide clip of one (speaker, session) is played back and re-recorded with the
-system microphone. Default: playback through the default audio output while recording
-(sounddevice.playrec). --manual: the operator plays the clip on another device (phone)
-after pressing Enter.
+system microphone. Default: playback through the default audio output while recording.
+--manual: the operator plays the clip on another device after pressing Enter. In the series all
+devices are played by hand; the Bluetooth speaker is connected to the phone, not to the computer.
 
 Example:
     python -m src.data.record_replay --series multi1 --speaker spk02 --session 2 \\
-        --device bt_speaker --distance 20
+        --device bt_speaker --distance 20 --manual
     python -m src.data.record_replay --series multi1 --speaker spk02 --session 2 \\
         --device phone --distance 100 --manual
 
@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import argparse
 import re
+from collections.abc import Callable
 from datetime import date
 from pathlib import Path
 from typing import Any
@@ -28,6 +29,7 @@ import pandas as pd
 import soundfile as sf
 
 from src.config import load_config
+from src.data.mic import MicrophoneError, record_clip
 from src.data.own import (
     BONAFIDE_KINDS,
     MAIN_CONDITION,
@@ -39,28 +41,26 @@ from src.data.record import (
     _record_with_retry,
     append_index,
     input_device_name,
-    record_clip,
     series_fields,
 )
+from src.data.replay_check import ReplayCheck
 
 LABEL_RE = re.compile(r"^[a-z0-9]+(?:_[a-z0-9]+)*$")
 
 
 def play_and_record(wav: np.ndarray, sample_rate: int, gain: float,
-                    pre_s: float, post_s: float) -> np.ndarray:
+                    pre_s: float, post_s: float, timeout: float, countdown: int = 0) -> np.ndarray:
     """Play `wav` on the default output and record the default input at the same time.
 
     The played signal is padded with `pre_s` s of silence before and `post_s` s after,
-    so the recording covers playback start latency and room decay.
+    so the recording covers playback start latency and room decay. Playback starts only when the
+    microphone already delivers samples.
     """
-    import sounddevice as sd  # imported lazily: not needed for tests
-
     out = np.concatenate([np.zeros(int(pre_s * sample_rate), dtype=np.float32),
                           np.clip(wav.astype(np.float32) * gain, -1.0, 1.0),
                           np.zeros(int(post_s * sample_rate), dtype=np.float32)])
-    data = sd.playrec(out[:, None], samplerate=sample_rate, channels=1, dtype="float32")
-    sd.wait()
-    return data[:, 0]
+    return record_clip(len(out) / sample_rate, sample_rate, timeout, cue="PLAYING",
+                       countdown=countdown, play=out)
 
 
 def session_sources(cfg: dict[str, Any], speaker: str, session: int,
@@ -81,6 +81,37 @@ def session_sources(cfg: dict[str, Any], speaker: str, session: int,
         return df[keep].sort_values("path").head(int(s["replay_source_strings"])).reset_index(
             drop=True)
     return df[keep].reset_index(drop=True)
+
+
+def source_check(cfg: dict[str, Any], speaker: str, session: int, condition: str
+                 ) -> Callable[[np.ndarray, str], list[str]]:
+    """Comparison of a replay with all source clips of the session and condition (`ReplayCheck`).
+
+    A failure of the comparison is only reported: a recorded clip must never be lost because of it.
+    """
+    root, check, problem = Path(cfg["paths"]["own_root"]), None, ""
+    try:
+        df = pd.read_csv(index_path(cfg), dtype=str, keep_default_na=False)
+        keep = ((df["speaker_id"] == speaker) & (df["session"].astype(int) == session)
+                & df["kind"].isin(BONAFIDE_KINDS))
+        if "condition" in df:
+            keep &= df["condition"] == condition
+        clips = {p: sf.read(root / p, dtype="float32", always_2d=True)[0].mean(axis=1)
+                 for p in df.loc[keep, "path"] if (root / p).is_file()}
+        check = ReplayCheck(clips, int(cfg["audio"]["sample_rate"]),
+                            cfg["own_corpus"]["replay"]["check"])
+    except Exception as e:  # noqa: BLE001 - see the docstring
+        problem = repr(e)
+
+    def warnings(wav: np.ndarray, name: str) -> list[str]:
+        if check is None:
+            return [f"the clip could not be compared with its source ({problem}): listen to it"]
+        try:
+            return check.warnings(wav, name)
+        except Exception as e:  # noqa: BLE001 - see the docstring
+            return [f"the clip could not be compared with its source ({e!r}): listen to it"]
+
+    return warnings
 
 
 def done_sources(cfg: dict[str, Any], device: str, distance: str) -> set[str]:
@@ -155,7 +186,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Refusing to record: {e}")
         return 2
     sr = int(cfg["audio"]["sample_rate"])
-    rc, countdown = cfg["own_corpus"]["replay"], cfg["own_corpus"]["recording"]["countdown_seconds"]
+    rc, rec = cfg["own_corpus"]["replay"], cfg["own_corpus"]["recording"]
     if not LABEL_RE.match(args.device):
         print("Device label must be lowercase letters, digits and single underscores.")
         return 2
@@ -175,10 +206,9 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     today = date.today().isoformat()
     if set(src["date"]) != {today}:
-        print(f"warning: session {args.session} was recorded on {sorted(set(src['date']))}, "
-              f"today is {today}; replays should be recorded the same day in the same room")
-        if args.series:
-            return 2
+        print(f"WARNING: the source clips were recorded on {', '.join(sorted(set(src['date'])))}, "
+              f"today is {today}. The same day is recommended, the same room is required. "
+              "The recording goes on")
 
     root = Path(cfg["paths"]["own_root"])
     done = done_sources(cfg, args.device, distance)
@@ -186,6 +216,7 @@ def main(argv: list[str] | None = None) -> int:
           f"{distance} cm, {'manual' if args.manual else 'default output'}; "
           f"{len(src)} clips, {len(done & set(src['path']))} already done")
     print(f"System input: {input_device_name()}")
+    compare = source_check(cfg, args.speaker, args.session, args.condition)
     n_saved = 0
     for n, row in src.iterrows():
         if row["path"] in done:
@@ -204,16 +235,17 @@ def main(argv: list[str] | None = None) -> int:
             def manual_capture(s: float = secs, p: str = row["path"]) -> np.ndarray:
                 input(f"  Have {p} ready on '{args.device}'. [Enter] start recording, "
                       "then play it: ")
-                print(f"  RECORDING {s:.1f} s: PLAY NOW")
-                return record_clip(s, sr)
+                return record_clip(s, sr, rec["mic_timeout_seconds"],
+                                   cue=f"  RECORDING {s:.1f} s: PLAY NOW")
 
-            wav = _record_with_retry(secs, sr, 0, capture=manual_capture, cue="")
+            capture = manual_capture
         else:
-            wav = _record_with_retry(
-                0.0, sr, countdown, cue="PLAYING",
-                capture=lambda c=clip: play_and_record(c, sr, rc["playback_gain"],
-                                                       rc["pre_margin_seconds"],
-                                                       rc["post_margin_seconds"]))
+            def capture(c: np.ndarray = clip) -> np.ndarray:
+                return play_and_record(c, sr, rc["playback_gain"], rc["pre_margin_seconds"],
+                                       rc["post_margin_seconds"], rec["mic_timeout_seconds"],
+                                       rec["countdown_seconds"])
+        wav = _record_with_retry(capture, sr, rec["edge"],
+                                 check=lambda w, p=row["path"]: compare(w, p))
         if wav is not None:
             save_replay(cfg, row, args.device, distance, n + 1, wav)
             n_saved += 1
@@ -222,4 +254,7 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    try:
+        raise SystemExit(main())
+    except MicrophoneError as err:
+        raise SystemExit(f"Recording stopped: {err}") from None

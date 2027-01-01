@@ -57,6 +57,8 @@ from src.eval.series_data import (
     offline_errors,
     offline_trials,
     read_scores,
+    replay_day_counts,
+    replay_days,
     replay_errors,
     score_offline,
 )
@@ -292,11 +294,16 @@ def analyse(cfg: dict[str, Any], index: pd.DataFrame, utts: pd.DataFrame, live: 
 
     pub.group(("exclusions",), {"exclusions": new}, exclusion_counts(live, new))
     pub.group(("missing",), {"missing": new}, gaps_of(new))
+    # totals only: neither the dates nor the people of these replays are public
+    days = replay_days(index)
+    pub.group(("replay_days",), {"replay_days": set(days["speaker"]) & new},
+              replay_day_counts(days, new))
     shared = {
         "people": {"n": len(everyone), "n_new": len(new), "author_included": author in everyone,
                    "n_new_with_offline_template": len(new & set(trials["claimed"]))},
         "author_exclusions": exclusion_counts(live, {author}),
-        "author_missing": gaps_of({author} & everyone), "checks": live.checks}
+        "author_missing": gaps_of({author} & everyone),
+        "author_replay_days": replay_day_counts(days, {author}), "checks": live.checks}
     n_all = len(everyone)
     out = {**pub.public, **shared, "criteria": criteria_results(pub.public["main"], cfg, n_all),
            "withheld": sorted(pub.gate.refused)}
@@ -306,6 +313,8 @@ def analyse(cfg: dict[str, Any], index: pd.DataFrame, utts: pd.DataFrame, live: 
                "failed_enrollments": sorted(failed),
                "day_types": gaps.to_dict("records"),
                "missing_clips": lost.to_dict("records"),
+               "replays_on_another_day": days[days["source_day"] != days["replay_day"]]
+               .to_dict("records"),
                "per_person": {p: blocks(only({**offline, **live_kept}, {p}), cfg, False)
                               for p in sorted(everyone)},
                "slow_attempts": slow.drop(columns="asr_text").to_dict("records"),

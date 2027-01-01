@@ -475,7 +475,12 @@ Checklist:
 - [x] Analysis script for `docs/ANALYSIS_PLAN.md` (before the freeze: code in `src/` must not change during the series): `src/eval/series_analysis.py`, requirements table `src/eval/requirements_table.py`; tested on made-up data only (`tests/synthetic_series.py`)
 - [x] Coverage of the bounds simulated, a simulation and not a research result (`results/series_design/multi1_coverage_simulation/`); a stricter FAR rule simulated and not adopted (`results/series_design/multi1_far_rule_comparison/`)
 - [x] Command for the optional retraining written, not run (`src/eval/retrain_cm.py`)
-- [ ] Rehearsal, `start_approved: true`, freeze committed (`results/series/multi1/`)
+- [x] First rehearsal (`spk01`, data outside the repo); fixes before the freeze: microphone opened before the cue and edge warning (`src/data/mic.py`), microphone test (`src/data/mic_test.py`), live log shows each attempt before asking, black and white threshold figure, Word layout (`docs/ANALYSIS_PLAN.md`, section 13)
+- [x] Second, short rehearsal of the fixes and of the parts left out of the first one, except the `other_mic` replays; after it: replays and the rest of a begun session on another day give a warning instead of a refusal, the report counts replays from another day (`docs/ANALYSIS_PLAN.md`, section 13)
+- [x] Replays compared with their source clips before they are accepted, sound only, warning only (`src/data/replay_check.py`, `own_corpus.replay.check`): last change of the recorders before the freeze
+- [x] Third, short rehearsal: `other_mic` replays and the new warning; no code change needed, the fixed USB microphone setup and how to tell a rumble from cut speech are in the protocol
+- [x] Warnings of the replay check counted in the first corpus, aggregates only (`src/eval/replay_check_stats.py`, `results/replay_check/own_spk01/`): 42 of 120 Bluetooth speaker replays have a missing start, none of the phone and tablet replays. These are warnings; `verification` in the same file confirms them without the check (waveform alignment and plain levels). Limitation of the first corpus for the thesis: some of these replays trained the CM. No old recording or result changed
+- [ ] `start_approved: true`, freeze committed (`results/series/multi1/`)
 - [ ] Recordings and live test
 - [ ] Analysis with the frozen system; criteria verdicts
 - [ ] Optional: retrained CM, speaker-disjoint

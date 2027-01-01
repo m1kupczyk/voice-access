@@ -36,7 +36,7 @@ Replays are bona fide clips of a session played back through a loudspeaker and r
 - Fixed volume: set the OS / device volume once per device and keep it for all sessions; digital gain is `own_corpus.replay.playback_gain`. Note the volume level next to the private key sheet.
 - **Same day, same room:** replays of session N are recorded on the same day and in the same room as session N. Otherwise the detector learns the day or room instead of the playback.
 - **Every device in every session:** record each playback device (at both distances) in each session. The unseen-device split keeps a replay only when its device fold matches its source session fold, so a device missing from a session makes that split drop replays.
-- BT speaker: the script plays each clip through the default audio output and records at the same time (select the BT speaker as the macOS output first).
+- BT speaker, **first corpus only**: it was connected to the computer, and the script played each clip through the default audio output while recording. In the series `multi1` the speaker is connected to the phone and played by hand (["Odtworzenia"](#odtworzenia)).
 - Phone and tablet (`--manual`): copy the session clips to the device beforehand (local transfer only, delete them from the device afterwards). For each clip the script waits for Enter, starts recording, and you play the named clip.
 - **Check the first clip:** after the first clip of each device, listen to the recording (`afplay data/raw/own/<speaker_id>/s<session>/replay_<device>_<distance>_01.wav`) before recording further: stop the script with Ctrl+C after the first clip is saved, listen, then rerun the same command (it records only the missing clips).
 - Keys as for live recording: Enter keeps, `r` re-records, `s` skips. A rerun with the same device and distance records only the missing clips.
@@ -85,8 +85,8 @@ Zakres prób B (id lub czas) oraz nazwę i wersję przeglądarki dopisz w `PLAN.
 
 Kryteria są w [`docs/REQUIREMENTS.md`](docs/REQUIREMENTS.md), analiza w
 [`docs/ANALYSIS_PLAN.md`](docs/ANALYSIS_PLAN.md). Oba dokumenty powstały przed nagraniami.
-Czasy sesji są szacunkiem: z pomiaru pochodzi tylko ok. 15 s na jeden ciąg lub jedno odtworzenie
-(znaczniki czasu plików pierwszego korpusu), resztę założono.
+Czasy sesji są szacunkiem ze znaczników czasu próby generalnej, zrobionej przez jedną, wprawioną osobę.
+Nowym osobom zajmie to dłużej, dlatego harmonogram ma zapas.
 
 ### Warunki startu
 Nie nagrywaj nikogo, dopóki wszystkie punkty nie są spełnione. Programy odmawiają pracy bez zamrożenia.
@@ -97,6 +97,7 @@ Nie nagrywaj nikogo, dopóki wszystkie punkty nie są spełnione. Programy odmaw
 3. Próba generalna na `spk01` na kopii configu, np. `data/rehearsal/rehearsal.yaml`: inne `paths.results_dir`
    i `paths.manifests_dir`, `root`, `freeze_dir` (wszystko w `data/`), `api.db_path`, `api.template_encryption.key_file` (**osobny klucz**, np.
    `~/.config/voice-access/rehearsal.key`), `resource_usage.session_log` oraz `start_approved: true`.
+   Config próby rób z aktualnego `config.yaml`; po zmianie kodu lub ustawień potrzebna jest nowa kopia i nowy katalog.
    Żeby zmieścić obie sesje w jednym podejściu: `min_session_gap_hours: 0`, sesja 1 `main` 5 ciągów, sesja 2
    `main` 5 i `other_mic` 2, `replay_source_strings: 5` (tylko w próbie; serii to nie zmienia).
    Wszystkie programy, także API, przyjmują `--config data/rehearsal/rehearsal.yaml`. API odrzuca config z tą samą
@@ -124,20 +125,28 @@ jest nieunikniona, przerwij serię i opisz to; danych sprzed zmiany i po niej ni
 
 ### Materiał na osobę
 
-| Część | Materiał | Czas |
+| Część | Materiał | Szacunek (w harmonogramie) |
 |---|---|---|
-| Sesja 1 | swobodna mowa 60 s, 10 ciągów cyfr, rejestracja konta w przeglądarce (ok. 60 s mowy) | ok. 25 min |
-| Sesja 2, warunek `main` | 30 ciągów cyfr | ok. 10 min z instrukcją |
-| Sesja 2, test na żywo | 49 prób | ok. 40 min |
-| Sesja 2, warunek dodatkowy | 10 ciągów: inny mikrofon **albo** inny pokój | ok. 10 min |
-| Odtworzenia, bez uczestnika | 10 ciągów x 3 urządzenia x 2 odległości = 60, do tego 10 z warunku dodatkowego | ok. 40 min |
+| Sesja 1 | swobodna mowa 60 s, 10 ciągów cyfr, rejestracja konta w przeglądarce (ok. 60 s mowy) | 15-20 min (25) |
+| Sesja 2, warunek `main` | 30 ciągów cyfr | ok. 10 min z instrukcją (10) |
+| Sesja 2, test na żywo | 49 prób | ok. 30 min (40) |
+| Sesja 2, warunek dodatkowy | 10 ciągów: inny mikrofon **albo** inny pokój | 5-10 min (10) |
+| Odtworzenia, bez uczestnika | 10 ciągów x 3 urządzenia x 2 odległości = 60, do tego 10 z warunku dodatkowego | ok. 35 min (40) |
 
 - Ciągi to 4 różne cyfry z tego samego generatora co wyzwania w API (`challenge.*`).
 - Rejestracja zawsze z sesji 1, test zawsze z sesji 2.
+- Rozpoczętą sesję można dokończyć innego dnia, np. po północy: program ostrzega i podaje obie daty. Sesji 1 nie
+  da się już uzupełnić po rozpoczęciu sesji 2. Przerwa i typ dnia liczą się od ostatniego klipu sesji 1 do pierwszego
+  klipu sesji 2.
 - Przerwa między końcem sesji 1 a początkiem sesji 2: co najmniej 3 godziny. Przed sesją 2 uczestnik
   wstaje, wychodzi z pokoju i zajmuje miejsce od nowa. Indeks zapisuje datę i godzinę każdego klipu
   (`recorded_at`); `python -m src.data.own --series multi1` liczy przerwę i typ dnia
   (`same_day` / `different_day`).
+- **Mów ok. pół sekundy po „SPEAK”**, nie równo z nim. „SPEAK” pojawia się dopiero wtedy, gdy mikrofon już
+  nagrywa, a dźwięk z odliczania nie trafia do klipu. Tak samo przy odtworzeniach: play dopiero po „PLAY NOW”.
+- Ostrzeżenie `the START may be cut off` lub `the END may be cut off` mówi tylko, że na brzegu klipu jest
+  głośno. Decyduje operator: **ucięty klip powtórz przez `r`, zanim go przyjmiesz**. O powtórzeniu nigdy nie decyduje
+  wynik rozpoznania mówcy, cyfr ani detektora.
 - `r` powtarza nagranie od razu, a odrzucony klip nie jest zapisywany. Klipu przyjętego nie nagrywa
   się ponownie i nie usuwa. Pomyłka uczestnika w cyfrach: `r` tylko przed przyjęciem klipu.
 
@@ -158,18 +167,83 @@ python -m src.eval.resource_usage snapshot --label spk02_s2
    Program ostrzega, gdy komputer pracuje na baterii. Duży swap po zamknięciu programów: uruchom komputer
    ponownie **przed** sesją, nigdy w jej trakcie.
 
+4. Przed pierwszą sesją dnia i po każdej zmianie mikrofonu: test mikrofonu. Niczego nie zapisuje. W każdej z 5 rund
+   powiedz krótkie słowo zaraz po „SPEAK”; wszystkie mają być `whole`:
+```
+python -m src.data.mic_test
+```
+   Raz przed pierwszą sesją serii i po zmianie mikrofonu, głośnika albo wersji systemu: test wielokrotnego otwarcia
+   i zamknięcia, bez mówienia; ma dojść do 100/100. Drugi wariant cicho odtwarza ton z komputera i jest potrzebny tylko
+   wtedy, gdy to komputer odtwarza klipy. W serii odtwarza je telefon albo tablet:
+```
+python -m src.data.mic_test --cycles 100
+python -m src.data.mic_test --cycles 100 --playback
+```
+   Gdy program ostrzeże, że urządzenie dźwięku nie zamknęło się w czasie: przyjmij klip jak zwykle, a potem uruchom
+   program ponownie tą samą komendą. Zapisane klipy zostaną pominięte.
+
 ### Warunek dodatkowy
 - Zmienia się **jeden czynnik**: `other_mic` (inny mikrofon, ten sam pokój) albo `other_room` (inny
   pokój, ten sam mikrofon). Program odrzuca kombinację dwóch zmian.
-- **Wybrany warunek: `other_mic`** dla wszystkich (decyzja przed zamrożeniem). Rozdzielenie osób na dwa
+- **Wybrany warunek: `other_mic`** dla wszystkich, mikrofon USB, etykieta `ext_mic` (decyzja przed zamrożeniem). Rozdzielenie osób na dwa
   warunki dałoby za mało osób w każdym.
 - Odtworzenia: 10 ciągów z telefonu z 20 cm, nagrane tym samym mikrofonem i w tym samym pokoju co ich
   źródła. Obowiązkowo dla `spk02`, `spk03` i `spk04`, u pozostałych także, jeśli nagrali ten warunek.
+- **Stałe ustawienie mikrofonu USB, takie samo u wszystkich osób**, bo odtworzenia przez ten mikrofon są wyraźnie cichsze niż przez
+  wbudowany:
+  - telefon 20 cm od mikrofonu, mierzone od głośnika telefonu do przodu mikrofonu; głośnik telefonu skierowany w przód
+    mikrofonu (stronę, do której się mówi) i niczym niezasłonięty;
+  - mikrofon zawsze w tym samym miejscu i ustawieniu na biurku, telefon na podstawce, nie w ręce;
+  - poziom wejścia mikrofonu USB (Ustawienia systemowe → Dźwięk → Wejście, a jeśli mikrofon ma pokrętło, także ono) i głośność
+    telefonu ustaw raz przed pierwszą osobą, zapisz przy arkuszu kluczy i nie zmieniaj do końca serii;
+  - po przełączeniu wejścia na USB sprawdź, czy poziom jest taki jak zapisany. Cichego odtworzenia nie poprawia się
+    głośnością ani odległością u jednej osoby.
 
 ### Odtworzenia
-- Tego samego dnia i w tym samym pokoju co sesja 2. Program odmawia innego dnia.
+- **W tym samym pokoju co sesja 2** (obowiązkowo) i najlepiej tego samego dnia (zalecenie). Innego dnia program
+  wypisuje ostrzeżenie z obiema datami i nagrywa dalej; o terminie decyduje operator. Raport serii podaje liczbę
+  takich odtworzeń. Ich tło może być inne niż w klipach źródłowych, więc odkładaj je tylko wtedy, gdy trzeba.
+- **Głośnik `bt_speaker` jest połączony z telefonem, nie z komputerem.** Klip puszczasz z telefonu, a dźwięk idzie z
+  głośnika; odległość mierzy się od głośnika do mikrofonu. Dlatego wszystkie trzy urządzenia mają w komendzie
+  `--manual`. W pierwszym korpusie głośnik był sterowany z komputera.
+- **Ta sama głośność u wszystkich osób**: ustaw ją raz dla telefonu, tabletu i głośnika (dla głośnika także na
+  telefonie, który nim steruje), zapisz przy arkuszu kluczy i nie zmieniaj do końca serii.
+- Przed pierwszym klipem każdej komendy przeczytaj linię `System input:`. Ma w niej być mikrofon wbudowany, a przy
+  `other_mic` mikrofon USB. Program tylko wypisuje nazwę i nie sprawdza, czy pasuje do warunku. Gdy jest zła, przerwij
+  przez Ctrl+C, zmień wejście w macOS i uruchom komendę ponownie.
 - Odtwarzane jest pierwszych 10 ciągów warunku, więc nikt nie wybiera klipów.
 - Urządzenia, odległości, głośność i kontrola pierwszego klipu: jak w "Replay recordings".
+- **Przed Enter porównaj nazwę pliku na telefonie lub tablecie z nazwą w terminalu** (`Have … ready`). Muszą być takie same.
+- Po każdym nagraniu, a przed pytaniem Enter/`r`/`s`, program porównuje odtworzenie z klipami źródłowymi tej samej
+  sesji i warunku. Porównuje sam dźwięk (głośność w pasmach częstotliwości), nigdy wynik mówcy, cyfr ani detektora:
+
+| Ostrzeżenie | Znaczenie | Co zrobić |
+|---|---|---|
+| `WRONG CLIP? This sounds like …` | lepiej pasuje inny klip; program podaje jego nazwę | sprawdź nazwę na telefonie, `r`, puść właściwy klip |
+| `does not clearly match …` | nie pasuje wyraźnie żaden klip, np. nic nie odtworzono albo był hałas | sprawdź głośność i nazwę klipu, potem `r` |
+| `the START / END of the speech … is missing` | brakuje początku albo końca mowy, także po ciszy na początku nagrania | `r` |
+| `could not be compared …` | samo porównanie się nie udało, nagranie jest całe | po przyjęciu przerwij przez Ctrl+C, zanim ruszy następny klip, i odsłuchaj |
+
+- **Pomruk albo trzask na początku a ucięta mowa.** Ostrzeżenie `sound from 0.00 s on: the START may be cut off` mówi tylko, że na początku
+  klipu jest głośno. Przy mikrofonie USB może je wywołać niski, gasnący pomruk zaraz po naciśnięciu Enter. Jak rozróżnić:
+
+| Co widać | Znaczenie | Co zrobić |
+|---|---|---|
+| tylko `sound from … s on`, bez `the START of the speech … is missing`, a klip puszczony po `PLAY NOW` | pomruk albo trzask przed mową; początek mowy jest w nagraniu | Enter |
+| także `the START of the speech … is missing` | ucięta mowa | `r` |
+| klip puszczony przed `PLAY NOW` albo nie masz pewności | mowa może być ucięta | `r` |
+| nagranie osoby, nie odtworzenie (tu nie ma porównania ze źródłem) | liczy się to, czy osoba zaczęła mówić po `SPEAK` | zaczęła po `SPEAK`: Enter; wcześniej albo nie masz pewności: `r` |
+
+  Żeby pomruk był słabszy, naciskaj Enter lekko, nie dotykaj biurka i odczekaj ok. sekundy po `PLAY NOW`, zanim puścisz klip.
+  Przyjęty klip można odsłuchać: pomruk cichnie przed pierwszą cyfrą, a pierwsza cyfra jest cała.
+- Ostrzeżenie niczego nie odrzuca i nie powtarza; decyduje operator. Bardzo krótkich ucięć nie wykrywa, a urwany
+  koniec wykrywa słabiej niż początek, bo maskuje go pogłos. Brak ostrzeżenia nie zastępuje więc odsłuchu pierwszego klipu.
+- **Odtworzenie powtarza się tylko z powodu złego klipu, ucięcia albo zakłócenia**, przez `r`, zanim zostanie
+  przyjęte. Nigdy z powodu wyniku mówcy, cyfr ani detektora.
+- **Głośnik Bluetooth usypia w ciszy** i budzi się dopiero na mowie, przez co ginie jej początek. Przed **każdym** klipem z
+  głośnika, u wszystkich osób tak samo: puść z telefonu ten sam krótki dźwięk, poczekaj, aż się skończy, od razu
+  naciśnij Enter i po `PLAY NOW` puść klip. Dźwięk budzący nie może trafić do nagrania. Jeśli głośnik ma
+  automatyczne wyłączanie, wyłącz je na czas serii. Gdy mimo to pojawi się ostrzeżenie o początku, powtórz to samo przez `r`.
 
 ### Test na żywo
 Osobna baza dla serii. Konta powstają w sesji 1, próby odbywają się w sesji 2 mikrofonem `laptop_mic`,
@@ -201,9 +275,11 @@ kończą przed pierwszą sesją 2. Przy 3 osobach są tylko 2 inne konta, więc 
 nie robi, a WN-02 pozostaje bez oceny. Gdy ktoś zrezygnuje w trakcie, planu ataków się nie zmienia;
 podaje się faktyczne liczby prób.
 
-**Dziennik prób.** `src.eval.live_log` działa w drugim oknie terminala. Po każdej próbie, przed następną:
+**Dziennik prób.** `src.eval.live_log` działa w drugim oknie terminala. Uruchom go **przed pierwszą próbą bloku**.
+Każdą nową próbę sam pokazuje: numer, godzinę, scenariusz i konto, nigdy wynik. Wtedy, przed następną próbą:
 Enter (ważna) albo powód z listy. Dziennik zapisuje, kto mówił, blok, urządzenie, ważność i godzinę.
-Wpis zrobiony po kolejnej próbie dostaje znacznik `late` i takie wykluczenie nie jest uznawane.
+Wpis zrobiony po kolejnej próbie dostaje znacznik `late` i takie wykluczenie nie jest uznawane. Gdy pojawi się
+`ATTEMPTS NOT LOGGED`, przerwij próby i uzupełnij wpisy.
 
 **Próba nieważna** tylko z powodu z zamkniętej listy, bez względu na wynik na ekranie:
 
@@ -217,9 +293,11 @@ Wpis zrobiony po kolejnej próbie dostaje znacznik `late` i takie wykluczenie ni
 
 - Odrzucenie prawowitego uczestnika, przejęzyczenie, ciche mówienie i niski wynik **nie** są powodem.
 - Przy zupełnej ciszy (np. wyciszony mikrofon) panel pokazuje „W nagraniu nie słychać głosu”. Serwer nie zapisuje
-  takiej próby i nie liczy jej do limitu, ale zużywa cyfry. Wpisz w dzienniku `no_audio` (wpis będzie bez numeru
-  próby), sprawdź mikrofon i pobierz nowe cyfry. Gdy mikrofon nagrał sam szum, próba jest zapisana z numerem;
+  takiej próby i nie liczy jej do limitu, ale zużywa cyfry. Wpisz `no_audio`, gdy dziennik czeka na próbę (wpis bez
+  numeru), sprawdź mikrofon i pobierz nowe cyfry. Gdy mikrofon nagrał sam szum, próba jest zapisana z numerem;
   też wpisz `no_audio`.
+- `expired` przy próbie z numerem ustala baza; ręczny wpis przy ocenionej próbie program odrzuca. Gdy cyfry wygasły,
+  a nic nie wysłano, próby nie ma w bazie: wpisz `expired`, gdy dziennik czeka na próbę (wpis bez numeru).
 - Próbę nieważną powtarza się od razu w tym samym bloku, aż do planowanej liczby prób ważnych.
 - Wyniki podaje się z wykluczeniami i bez nich.
 
@@ -275,6 +353,8 @@ python -m src.api.admin init-key
 python -m src.api.admin create-admin --name <login>
 ```
 
+Przed każdym nagrywaniem sprawdź linię `System input:`, którą wypisuje program: to nazwa wejścia, z którego nagra.
+
 Sesja 1 (wejście audio macOS: mikrofon wbudowany):
 ```
 python -m src.data.freeze --series multi1 --check
@@ -308,8 +388,8 @@ python -m src.data.record_replay --series multi1 --speaker spk02 --session 2 --d
 python -m src.data.record_replay --series multi1 --speaker spk02 --session 2 --device phone --distance 100 --manual
 python -m src.data.record_replay --series multi1 --speaker spk02 --session 2 --device tablet --distance 20 --manual
 python -m src.data.record_replay --series multi1 --speaker spk02 --session 2 --device tablet --distance 100 --manual
-python -m src.data.record_replay --series multi1 --speaker spk02 --session 2 --device bt_speaker --distance 20
-python -m src.data.record_replay --series multi1 --speaker spk02 --session 2 --device bt_speaker --distance 100
+python -m src.data.record_replay --series multi1 --speaker spk02 --session 2 --device bt_speaker --distance 20 --manual
+python -m src.data.record_replay --series multi1 --speaker spk02 --session 2 --device bt_speaker --distance 100 --manual
 python -m src.data.own --series multi1
 ```
 

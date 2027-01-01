@@ -5,7 +5,9 @@ from __future__ import annotations
 import copy
 import csv
 import json
+import re
 from collections import Counter
+from collections.abc import Iterator
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -85,7 +87,7 @@ def test_first_corpus_is_closed(ready: dict[str, Any], sd: FakeSD) -> None:  # n
     assert record.main(["--speaker", "spk01", "--session", "3", "--consent"]) == 2
     assert record_replay.main(["--speaker", "spk01", "--session", "1", "--device", "phone",
                                "--distance", "20"]) == 2
-    assert sd.rec_frames == [] and not Path(ready["paths"]["own_root"]).exists()
+    assert sd.opened == 0 and not Path(ready["paths"]["own_root"]).exists()
     same = copy.deepcopy(ready)
     same["own_corpus"]["series"][SERIES]["root"] = same["paths"]["own_root"]
     with pytest.raises(ValueError, match="own_root"):
@@ -109,7 +111,6 @@ def test_session_flow(ready: dict[str, Any], sd: FakeSD, monkeypatch: pytest.Mon
 
     assert rec(session=2) == 2 and "need 3.0 h" in capsys.readouterr().out
     shift_index(ready, 24)
-    assert rec() == 2 and "another day" in capsys.readouterr().out
     left = answers(monkeypatch, [""] * 6)
     assert rec(session=2) == 0
     assert rec("--condition", "other_mic", "--device", "ext_mic", session=2) == 0 and left == []
@@ -138,6 +139,79 @@ def test_session_flow(ready: dict[str, Any], sd: FakeSD, monkeypatch: pytest.Mon
     assert (Path(ready["paths"]["manifests_dir"]) / "multi1_own_manifest.csv").is_file()
 
 
+def test_session_goes_on_after_midnight(ready: dict[str, Any], sd: FakeSD,  # noqa: F811
+                                        monkeypatch: pytest.MonkeyPatch,
+                                        capsys: pytest.CaptureFixture[str]) -> None:
+    """A warning with both dates, no refusal; the break counts from the last clip of session 1."""
+    today = datetime.now().astimezone().date()
+    begun = today - timedelta(days=1)
+    answers(monkeypatch, ["", "", "s"])
+    assert rec() == 0 and "was begun on" not in capsys.readouterr().out
+    shift_index(ready, 24)
+    left = answers(monkeypatch, [""])
+    assert rec() == 0 and left == []
+    out = capsys.readouterr().out
+    assert f"begun on {begun}, today is {today}" in out
+    df = index(ready)
+    assert df["date"].tolist() == [str(begun)] * 2 + [str(today)]
+    assert [x[:10] for x in df["recorded_at"]] == df["date"].tolist()
+    assert rec(session=2) == 2 and "need 3.0 h" in capsys.readouterr().out   # not 24 h
+
+
+def test_session_1_never_goes_on_after_session_2(ready: dict[str, Any], sd: FakeSD,  # noqa: F811
+                                                 monkeypatch: pytest.MonkeyPatch,
+                                                 capsys: pytest.CaptureFixture[str]) -> None:
+    answers(monkeypatch, ["", "", "s"])
+    assert rec() == 0
+    shift_index(ready, 24)
+    answers(monkeypatch, ["", "s", "s", "s"])
+    assert rec(session=2) == 0
+    opened = sd.opened
+    assert rec() == 2 and "session 2 of spk02 has already begun" in capsys.readouterr().out
+    assert sd.opened == opened
+
+
+@pytest.mark.parametrize(("one", "two", "gap", "day"), [
+    (["11T20:00", "11T20:15"], ["11T23:50", "12T00:20"], 3 + 35 / 60, "same_day"),
+    (["11T23:50", "12T00:20"], ["12T10:00"], 9 + 40 / 60, "same_day"),
+    (["11T23:30", "11T23:50"], ["12T10:00", "13T09:00"], 10 + 10 / 60, "different_day")])
+def test_gap_and_day_type_around_midnight(one: list[str], two: list[str], gap: float,
+                                          day: str) -> None:
+    """From the last clip of session 1 to the first of session 2; later clips change nothing."""
+    df = pd.DataFrame([{"speaker_id": "spk02", "session": s, "kind": "digits",
+                        "recorded_at": f"2027-01-{t}:00+01:00"}
+                       for s, times in ((1, one), (2, two)) for t in times])
+    g = session_gaps(df).iloc[0]
+    assert g["gap_hours"] == pytest.approx(gap) and g["day_type"] == day
+
+
+def test_replays_on_another_day_get_a_warning(ready: dict[str, Any], sd: FakeSD,  # noqa: F811
+                                              monkeypatch: pytest.MonkeyPatch,
+                                              capsys: pytest.CaptureFixture[str]) -> None:
+    answers(monkeypatch, [""] * 3)
+    assert rec() == 0
+    shift_index(ready, 24)
+    answers(monkeypatch, [""] * 4)
+    assert rec(session=2) == 0
+    shift_index(ready, 24)
+    today = datetime.now().astimezone().date()
+    capsys.readouterr()
+    left = answers(monkeypatch, [""] * 4)
+    assert record_replay.main(["--series", SERIES, "--speaker", "spk02", "--session", "2", "--device",
+                               "phone", "--distance", "20", "--manual"]) == 0 and left == []
+    out = capsys.readouterr().out
+    assert f"recorded on {today - timedelta(days=1)}, today is {today}" in out and "WARNING" in out
+    df = index(ready)
+    assert set(df.loc[df["kind"] == "replay", "date"]) == {str(today)}
+    monkeypatch.setattr(freeze, "check_freeze", _changed)        # the freeze still stops everything
+    assert record_replay.main(["--series", SERIES, "--speaker", "spk02", "--session", "2", "--device",
+                               "tablet", "--distance", "20", "--manual"]) == 2
+
+
+def _changed(cfg: dict[str, Any]) -> None:
+    raise ValueError("system changed")
+
+
 @pytest.mark.parametrize("condition,mic,room,ok", [
     ("main", "laptop_mic", "room_a", True), ("other_mic", "ext_mic", "room_a", True),
     ("other_room", "laptop_mic", "room_b", True), ("other_mic", "ext_mic", "room_b", False),
@@ -155,7 +229,7 @@ def test_one_factor_at_a_time(condition: str, mic: str, room: str, ok: bool) -> 
 def test_no_recording_without_freeze(cfg: dict[str, Any], sd: FakeSD,  # noqa: F811
                                      monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(record, "load_config", lambda *a: cfg)
-    assert rec() == 2 and sd.rec_frames == []
+    assert rec() == 2 and sd.opened == 0
 
 
 # --------------------------------------------------------------------------- freeze
@@ -168,6 +242,7 @@ def test_freeze_write_and_check(cfg: dict[str, Any], monkeypatch: pytest.MonkeyP
     monkeypatch.setattr(freeze, "system_state", lambda c: copy.deepcopy(state))
     dirty: list[str] = []
     monkeypatch.setattr(freeze, "dirty_system_files", lambda: dirty)
+    s["start_approved"] = False         # config.yaml says true once the series has started
     with pytest.raises(ValueError, match="start_approved"):
         freeze.write_freeze(sc)
     s["start_approved"] = True
@@ -218,51 +293,125 @@ def attempt(db: Database, user: int, scenario: str, score: float | None = 0.5,
                           reject_reason=reason, source="operator")
 
 
-def test_live_log(ready: dict[str, Any], tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
-                  cipher: TemplateCipher) -> None:
+class Operator:
+    """Script of a live block: attempts reaching the database and lines typed by the operator.
+
+    A list is attempts to add, a string is a typed line, a tuple (attempts, line) is both at once.
+    """
+
+    def __init__(self, db: Database, ids: dict[str, int], steps: list[Any]) -> None:
+        self.db, self.ids, self.steps, self.prompts = db, ids, list(steps), []
+
+    def add(self, new: list[tuple[Any, ...]]) -> None:
+        for name, *rest in new:
+            attempt(self.db, self.ids[name], *rest)
+
+    def read_line(self, seconds: float) -> str | None:       # nothing waits
+        step = self.steps.pop(0)
+        if isinstance(step, str):
+            return step
+        self.add(step[0] if isinstance(step, tuple) else step)
+        return step[1] if isinstance(step, tuple) else None
+
+    def input(self, prompt: str = "") -> str:                # an attempt is shown
+        self.prompts.append(prompt)
+        while isinstance(self.steps[0], list):
+            self.add(self.steps.pop(0))
+        return self.steps.pop(0)
+
+
+@pytest.fixture
+def live_block(ready: dict[str, Any], tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+               cipher: TemplateCipher) -> Iterator[Any]:
+    """Run one live_log block with a script; returns the log rows and the operator."""
     path = tmp_path / "api.db"
     db = Database(path, cipher)
     ids = {n: db.create_user(n, 0.0) for n in ("spk01", "spk02", "spk03", "spk04")}
     attempt(db, ids["spk02"], "genuine")                   # before the block: ignored
+    out = Path(ready["own_corpus"]["series"][SERIES]["root"]) / "live_log.csv"
     args = ["--series", SERIES, "--speaker", "spk02", "--db", str(path), "--block"]
+
+    def run(steps: list[Any], *block: str) -> tuple[list[dict[str, str]], Operator]:
+        op = Operator(db, ids, steps)
+        monkeypatch.setattr(live_log, "read_line", op.read_line)
+        monkeypatch.setattr("builtins.input", op.input)
+        assert live_log.main([*args, *block]) == 0 and op.steps == []
+        with open(out, encoding="utf-8") as f:
+            return list(csv.DictReader(f)), op
+
+    run.db, run.ids, run.args = db, ids, args
+    yield run
+    db.close()
+
+
+def test_live_log(live_block: Any) -> None:
+    db, ids, args = live_block.db, live_block.ids, live_block.args
     assert live_log.main([*args, "impostor"]) == 2         # accounts not enrolled yet
     for i in ids.values():
         db.add_embedding(i, "m", np.ones(3, np.float32), 0.0)
     assert live_log.main([*args, "replay_old"]) == 2       # playback device missing
     assert live_log.main([*args, "genuine", "--playback", "phone", "--distance", "20"]) == 2
-
-    steps: list[tuple[list[tuple[Any, ...]], str]] = [
-        ([], ""),                                                        # nothing to log
-        ([], "technical"),                                               # upload failed, no attempt
-        ([("spk03", "impostor", None, "expired")], ""),                  # expired -> invalid
-        ([("spk03", "impostor")], ""),                                   # valid, still first scored
-        ([("spk02", "impostor")], ""),                                   # own account -> wrong_setup
-        ([("spk04", "impostor"), ("spk01", "impostor")], "no_audio"),    # noted late
-        ([], "typo"), ([], "q"), ([], ""), ([], "q"),                    # q refused while one waits
-    ]
-    it = iter(steps)
-
-    def fake_input(prompt: str = "") -> str:
-        new, ans = next(it)
-        for n, *rest in new:
-            attempt(db, ids[n], *rest)
-        return ans
-
-    monkeypatch.setattr("builtins.input", fake_input)
-    assert live_log.main([*args, "impostor", "--first-after-start"]) == 0
-    assert next(it, None) is None
-    out = Path(ready["own_corpus"]["series"][SERIES]["root"]) / "live_log.csv"
-    with open(out, encoding="utf-8") as f:
-        rows = list(csv.DictReader(f))
+    rows, _ = live_block([
+        "", "technical",                                   # nothing to log; upload failed
+        [("spk03", "impostor", None, "expired")], "",      # expired -> invalid
+        [("spk03", "impostor")], "",                       # valid, still the first scored one
+        [("spk02", "impostor")], "",                       # own account -> wrong_setup
+        [("spk03", "impostor", None)], "",                 # refused before scoring, not expired
+        [("spk04", "impostor"), ("spk01", "impostor")], "no_audio",      # noted late
+        "typo", "q", "", "q",                              # q refused while one waits
+    ], "impostor", "--first-after-start")
     assert [(r["claimed"], r["valid"], r["reason"], r["late"], r["first_after_start"])
             for r in rows] == [
         ("", "0", "technical", "0", "0"), ("spk03", "0", "expired", "0", "1"),
         ("spk03", "1", "", "0", "1"), ("spk02", "0", "wrong_setup", "0", "0"),
+        ("spk03", "0", "technical", "0", "0"),
         ("spk04", "0", "no_audio", "1", "0"), ("spk01", "1", "", "0", "0")]
-    db.close()
 
 
-# --------------------------------------------------------------------------- criteria
+def test_expired_with_a_number_comes_from_the_database(live_block: Any,
+                                                       capsys: pytest.CaptureFixture[str]) -> None:
+    rows, op = live_block([
+        [("spk02", "genuine")], "expired", "",             # scored: refused, then valid
+        [("spk02", "genuine", None, "expired")], "no_audio",             # really expired
+        "q"], "genuine")
+    assert [(r["valid"], r["reason"]) for r in rows] == [("1", ""), ("0", "expired")]
+    assert "refused: #2 did not expire" in capsys.readouterr().out
+    assert len(op.prompts) == 3
+
+
+def test_expired_and_silence_without_a_number(live_block: Any) -> None:
+    rows, _ = live_block(["expired", "no_audio", [("spk02", "genuine")], "", "q"], "genuine")
+    assert [(r["attempt_id"], r["attempt_at"] == "", r["valid"], r["reason"], r["late"])
+            for r in rows] == [("", True, "0", "expired", "0"), ("", True, "0", "no_audio", "0"),
+                               ("2", False, "1", "", "0")]
+
+
+def test_answer_is_never_used_for_an_attempt_not_shown(live_block: Any,
+                                                       capsys: pytest.CaptureFixture[str]) -> None:
+    rows, op = live_block([([("spk02", "genuine")], "no_audio"), "", "q"], "genuine")
+    assert [(r["attempt_id"], r["valid"]) for r in rows] == [("2", "1")]
+    assert "'no_audio' not used" in capsys.readouterr().out and "#2, " in op.prompts[0]
+
+
+def test_backlog_is_announced_and_late(live_block: Any, capsys: pytest.CaptureFixture[str]) -> None:
+    rows, op = live_block([
+        [("spk02", "genuine")], [("spk02", "genuine"), ("spk02", "genuine")], "no_audio",
+        "", "interruption", "q"], "genuine")               # two arrive while the first is shown
+    assert [(r["attempt_id"], r["reason"], r["late"]) for r in rows] == [
+        ("2", "no_audio", "1"), ("3", "", "1"), ("4", "interruption", "0")]
+    out = capsys.readouterr().out
+    assert "2 ATTEMPTS NOT LOGGED: #3, #4" in out and "#2 INVALID: no_audio (late)" in out
+    assert [p.split(",")[0].strip() for p in op.prompts] == ["#2", "#3", "#4"]
+
+
+def test_log_shows_no_result(live_block: Any, capsys: pytest.CaptureFixture[str]) -> None:
+    _, op = live_block([[("spk02", "genuine", 0.4321, "speaker")], "", "q"], "genuine")
+    shown = capsys.readouterr().out + op.prompts[0]
+    assert "scenario genuine, account spk02" in op.prompts[0]
+    assert re.search(r"#2, \d\d:\d\d:\d\d, ", op.prompts[0])
+    assert not re.search(r"0[.,]43|speaker|accept|reject", shown)
+
+
 def test_upper_bound() -> None:
     assert criteria.upper_bound(0, 59, 1, 0.1, 0.95) == pytest.approx(1 - 0.05 ** (1 / 59))
     assert criteria.upper_bound(3, 100, 10, 0.0, 0.95) == pytest.approx(0.0757, abs=1e-3)

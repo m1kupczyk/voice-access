@@ -49,6 +49,22 @@ own_corpus:
     digit_extra_seconds: 2.0
     countdown_seconds: 3
     devices: [laptop_mic]
+    mic_timeout_seconds: 5.0     # limit of every step of the audio device (open, samples, stop, close)
+    edge:                        # warning before a clip is accepted (src/data/mic.py): loudness only, never blocks
+      window_seconds: 0.2        # sound this close to the start or end of the clip
+      frame_ms: 10
+      noise_percentile: 10       # noise floor of the clip
+      above_noise_db: 15         # loud = above the noise floor by this much ...
+      below_peak_db: 30          # ... and at most this far below the loudest frame
+      min_loud_ms: 60            # shorter sounds (a click when the stream starts) are ignored
+    mic_test:                    # python -m src.data.mic_test: nothing is saved
+      rounds: 5
+      seconds: 2.0
+      min_start_seconds: 0.05    # nobody reacts to the cue this fast: earlier sound means a lost start
+      cycle_seconds: 0.3         # --cycles: clip length of one open-record-close cycle, no speech
+      cycle_timeout_seconds: 10.0   # limit for one whole cycle; each step also has mic_timeout_seconds
+      tone_hz: 440               # --playback: quiet tone played in every cycle
+      tone_level: 0.05           # amplitude, full scale 1.0
   index_file: recordings.csv     # appended by the recorder, lives in own_root
   replay:                        # replay re-recording (src/data/record_replay.py), stage 5
     devices: [bt_speaker, phone, tablet]   # playback device labels (warning if other)
@@ -57,6 +73,29 @@ own_corpus:
     pre_margin_seconds: 0.5      # silence recorded before playback starts
     post_margin_seconds: 1.0     # recording continues after playback ends
     manual_extra_seconds: 3.0    # --manual: extra time to start playback on the phone
+    check:                       # replay compared with its source before it is accepted (src/data/replay_check.py): warning only
+      frame_ms: 32
+      hop_ms: 10
+      n_bands: 18
+      band_range_hz: [150, 7000]
+      noise_percentile: 10       # noise floor of a clip, per band
+      active_db: 6               # sound this far above the noise floor counts in the comparison
+      min_match: 0.65            # correlation of the loudness patterns below this: no clear match
+      min_power_ratio: 0.02      # a nearly silent stretch of the replay never matches
+      audible_db: 9              # only speech expected this far above the noise of the replay is judged ...
+      missing_db: {start: 12, end: 8}   # ... and is missing if it is this much quieter than expected; less at the end, where the echo of the room hides a cut
+      min_bands: 3               # a frame needs this many audible bands to be judged ...
+      missing_band_share: 0.5    # ... and is missing if this share of them is
+      min_heard_frames: 10       # frames needed to know the usual level of a band
+      min_present_ms: 30         # the speech has begun once nothing is missing for this long
+      max_missing_seconds: 0.06  # warning from this much missing audible speech on
+      speech:                    # where the speech of the source starts and ends: a knock after the digits is not speech
+        pitch_hz: [70, 400]
+        min_periodicity: 0.5
+        min_voiced_ms: 50
+        max_gap_ms: 300          # unvoiced sound this close to voiced sound belongs to the speech
+        above_noise_db: 15
+        below_peak_db: 30
   protocol_file: RECORDING_PROTOCOL.md
   closed: true                   # the first corpus (keys above, paths.own_root) is finished: recorders need --series
   series:                        # new multi-speaker series: `--series <id>`; own root and index, never mixed with the first corpus
@@ -95,6 +134,7 @@ own_corpus:
         groups: [[spk01, spk02, spk03, spk04], [spk05, spk06, spk07, spk08]]   # impostor attempts stay inside a group
         impostor_accounts: 3     # each speaker attacks the next n accounts of the group (cyclic); all must be enrolled first
         impostor_per_account: 3
+        poll_seconds: 0.5        # how often live_log looks for a new attempt while it waits
       frozen:                    # checked by src.data.freeze: the system under test must be the one in docs/ANALYSIS_PLAN.md
         speaker_threshold: 0.46715521812438965
         cm_threshold: 1.9910572112891252
@@ -415,6 +455,11 @@ resource_usage:              # python -m src.eval.resource_usage (separate from 
   results_experiment: resource_usage
   interval_seconds: 0.5
   session_log: data/manifests/multi1_resources.csv   # one row before each session; gitignored
+
+replay_check_stats:          # python -m src.eval.replay_check_stats: warnings of the replay check in the first corpus
+  results_experiment: replay_check
+  speaker: spk01
+  verify_seconds: 0.05       # the start of the speech whose level is compared with the rest of the clip
 
 slow_attempts:               # python -m src.eval.slow_attempts: what makes an attempt slow
   results_experiment: slow_attempts

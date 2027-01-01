@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import copy
 import sys
+import threading
+import time
 import types
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from datetime import date
 from pathlib import Path
 from typing import Any
@@ -16,31 +18,122 @@ import pytest
 import soundfile as sf
 
 from src.config import load_config
-from src.data import record, record_replay
+from src.data import mic, record, record_replay
 from src.data.own import INDEX_COLUMNS, index_path, load_own_manifest, replay_corpus
 
 SR = 16000
+real_sleep = time.sleep
+
+
+class FakeStream:
+    """Input or output stream; the thread of `FakeSD` feeds all running streams in step.
+
+    Input sample i is `sd.level * (i + 1)`. As in PortAudio, the audio thread itself ends the stream
+    when the callback raises CallbackStop. Stopping, aborting or closing it from outside while it runs
+    can deadlock on macOS, so here that is written to `sd.forbidden`.
+    """
+
+    BLOCK = 160
+
+    def __init__(self, sd: FakeSD, name: str, samplerate: int, channels: int, dtype: str,
+                 callback: Callable[..., None], finished_callback: Callable[[], None]) -> None:
+        assert samplerate == SR and channels == 1 and dtype == "float32"
+        self.sd, self.name = sd, name
+        self.callback, self.finished_callback = callback, finished_callback
+        self.pos, self.played, self.running, self.ended = 0, [], False, False
+
+    @property
+    def time(self) -> float:
+        return 1.0 + self.pos / SR
+
+    def step(self, what: str) -> bool:
+        """Log one step; True if the test wants it to hang."""
+        self.sd.log.append(f"{self.name} {what}")
+        return f"{self.name} {what}" == self.sd.hangs_at
+
+    def tick(self) -> None:
+        """One block of sound."""
+        t = types.SimpleNamespace(inputBufferAdcTime=self.time + self.sd.adc_offset)
+        i = np.arange(self.pos, self.pos + self.BLOCK, dtype=np.float32)
+        out = np.zeros((self.BLOCK, 1), np.float32)
+        x = (self.sd.level * (i + 1))[:, None] if self.name == "mic" else out
+        try:
+            self.callback(x, self.BLOCK, t, None)
+        except self.sd.CallbackStop:
+            self.ended = True
+            if not self.step("ends"):          # a hanging end: finished_callback never comes
+                self.running = False
+                self.finished_callback()
+        self.played.append(out[:, 0])
+        self.pos += self.BLOCK
+
+    def start(self) -> None:
+        if self.step("start"):
+            self.sd.hang()
+        self.running = True
+        self.sd.run(self)
+
+    def abort(self) -> None:
+        self.sd.forbidden.append(f"{self.name} abort")
+
+    def stop(self) -> None:
+        self.sd.forbidden.append(f"{self.name} stop")
+
+    def close(self) -> None:
+        if self.running:
+            self.sd.forbidden.append(f"{self.name} closed while running")
+        if self.step("close"):
+            self.sd.hang()
+        self.sd.closed += 1
+        if self.name == "speaker":
+            self.sd.played.append(np.trim_zeros(np.concatenate(self.played)))
 
 
 class FakeSD(types.ModuleType):
-    """sounddevice stand-in: playrec returns an attenuated copy, rec returns noise."""
+    """sounddevice stand-in with working streams."""
+
+    PortAudioError = type("PortAudioError", (Exception,), {})
+    CallbackStop = type("CallbackStop", (Exception,), {})
 
     def __init__(self) -> None:
         super().__init__("sounddevice")
-        self.played: list[np.ndarray] = []
-        self.rec_frames: list[int] = []
+        self.played: list[np.ndarray] = []     # what each output stream played
+        self.log: list[str] = []
+        self.forbidden: list[str] = []
+        self.hangs_at, self.hanging = "", threading.Event()
+        self.opened = self.closed = 0
+        self.level, self.adc_offset, self.dies_after = 1e-6, 0.0, 10**9
+        self.streams: list[FakeStream] = []
+        self.lock = threading.Lock()
 
-    def playrec(self, data: np.ndarray, samplerate: int, channels: int, dtype: str) -> np.ndarray:
-        assert data.ndim == 2 and data.shape[1] == 1 and samplerate == SR and channels == 1
-        self.played.append(data[:, 0].copy())
-        return (0.5 * data).astype(np.float32)
+    def hang(self) -> None:
+        self.hanging.set()
+        threading.Event().wait()
 
-    def rec(self, frames: int, samplerate: int, channels: int, dtype: str) -> np.ndarray:
-        self.rec_frames.append(frames)
-        return np.full((frames, channels), 0.01, dtype=np.float32)
+    def run(self, stream: FakeStream) -> None:
+        with self.lock:
+            self.streams.append(stream)
+            if len(self.streams) == 1:
+                threading.Thread(target=self.feed, daemon=True).start()
 
-    def wait(self) -> None:
-        pass
+    def feed(self) -> None:
+        while True:
+            with self.lock:
+                self.streams = [s for s in self.streams if not s.ended and s.pos < self.dies_after]
+                if not self.streams:
+                    return
+                now = list(self.streams)
+            for s in now:
+                s.tick()
+            real_sleep(0)
+
+    def InputStream(self, **kw: Any) -> FakeStream:
+        self.opened += 1
+        return FakeStream(self, "mic", **kw)
+
+    def OutputStream(self, **kw: Any) -> FakeStream:
+        self.opened += 1
+        return FakeStream(self, "speaker", **kw)
 
     def query_devices(self, kind: str) -> dict[str, str]:
         return {"name": f"fake {kind}"}
@@ -56,11 +149,14 @@ def cfg(tmp_path: Path) -> dict[str, Any]:
 
 
 @pytest.fixture
-def sd(monkeypatch: pytest.MonkeyPatch) -> FakeSD:
+def sd(monkeypatch: pytest.MonkeyPatch) -> Iterator[FakeSD]:
     fake = FakeSD()
     monkeypatch.setitem(sys.modules, "sounddevice", fake)
-    monkeypatch.setattr(record.time, "sleep", lambda s: None)
-    return fake
+    monkeypatch.setattr(mic.time, "sleep", lambda s: None)
+    monkeypatch.setattr(mic, "_stuck", [])
+    monkeypatch.setattr(mic.atexit, "register", lambda f: None)    # a stuck fake must not end pytest
+    yield fake
+    assert fake.forbidden == []        # in every test: no stop or abort of a running stream
 
 
 def answers(monkeypatch: pytest.MonkeyPatch, keys: list[str]) -> list[str]:
@@ -103,7 +199,7 @@ def test_replay_rows_pass_replay_corpus(cfg: dict[str, Any], sd: FakeSD, tmp_pat
     assert run(cfg, tmp_path, "--device", "laptop_speaker", "--distance", "20") == 0
     rc = cfg["own_corpus"]["replay"]
     pad = int((rc["pre_margin_seconds"] + rc["post_margin_seconds"]) * SR)
-    assert [len(p) for p in sd.played] == [SR // 2 + pad] * 3
+    assert [len(p) for p in sd.played] == [SR // 2] * 3 and sd.opened == sd.closed == 6
 
     df, missing = load_own_manifest(cfg)
     assert missing == []
@@ -153,9 +249,12 @@ def test_manual_mode_records_microphone(cfg: dict[str, Any], sd: FakeSD, tmp_pat
     assert run(cfg, tmp_path, "--device", "phone", "--distance", "100", "--manual") == 0
     rc = cfg["own_corpus"]["replay"]
     secs = 0.5 + rc["manual_extra_seconds"] + rc["post_margin_seconds"]
-    assert left == [] and sd.played == [] and sd.rec_frames == [int(secs * SR)] * 2
+    assert left == [] and sd.played == [] and sd.opened == sd.closed == 2
     corpus = replay_corpus(load_own_manifest(cfg)[0], ["free"])
     assert corpus.loc[corpus["label"] == 0, "device"].tolist() == ["phone"]
+    info = sf.info(corpus.loc[corpus["label"] == 0, "path"].iloc[0])
+    assert (info.frames, info.samplerate, info.channels, info.subtype) == (
+        int(secs * SR), SR, 1, "PCM_16")
 
 
 @pytest.mark.parametrize("extra", [["--device", "Phone X", "--distance", "20"],

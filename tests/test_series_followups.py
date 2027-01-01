@@ -9,6 +9,7 @@ from src.config import DEFAULT_CONFIG_PATH, load_config
 from src.eval import requirements_table as rt
 from src.eval import retrain_cm as rc
 from src.eval.series_data import load_index
+from src.eval.series_report import column_chars, file_text, render_docx
 from tests.synthetic_series import Series, config
 
 DOC = rt.DOCUMENT.read_text(encoding="utf-8")
@@ -54,6 +55,19 @@ def test_quantitative_rows_repeat_the_stored_verdict():
     assert row["WN-02"][3].startswith("niepublikowane") and row["WN-02"][4] == "–"
     assert row["WN-09"][4] == "nie oceniano"
     assert "na żywo przyjęte 0/35" in next(r for r in wf.rows if r[0] == "WF-03")[3]
+
+
+def test_word_table_keeps_names_whole_and_has_no_markdown(tmp_path):
+    cfg = load_config()
+    tables = rt.build(cfg, DOC, dict.fromkeys(rt.TEST.findall(DOC), "passed"), None, "")
+    assert tables[1].rows[0][2].endswith("kryterium ≤ 5%")
+    c = cfg["series_analysis"]["docx"]
+    longest = max(map(len, rt.TEST.findall(DOC)))
+    wf = tables[0]
+    assert column_chars([wf.header, *wf.rows], c, wf.min_chars)[2] > longest
+    render_docx(tables, tmp_path / "t.docx", c)
+    text = file_text(tmp_path / "t.docx")
+    assert "`" not in text and "docs/ANALYSIS_PLAN.md" in text
 
 
 # new training

@@ -6,14 +6,16 @@ import re
 import subprocess
 from pathlib import Path
 
+import matplotlib.pyplot as plt
 import pytest
 import yaml
 from docx import Document
+from PIL import Image
 
 from src.config import DEFAULT_CONFIG_PATH, load_config
 from src.eval import series_analysis as sa
 from src.eval.series_data import KEPT, _exclusion
-from src.eval.series_report import file_text, privacy_errors
+from src.eval.series_report import file_text, plot_sweep, privacy_errors
 from src.repro import REPO_ROOT
 from tests.synthetic_series import FIRST_ID, Series, config, full_series, shorten
 
@@ -122,6 +124,23 @@ def test_sweep_contains_the_frozen_threshold_and_the_main_result(done):
     assert rows[-1]["far_offline"] == 0                          # the planted cosine is 0.707
 
 
+def test_sweep_figure_marks_the_threshold_of_the_config(done, tmp_path, monkeypatch):
+    s, _, m = done[:3]
+    assert m["speaker_threshold"] == s.s["frozen"]["speaker_threshold"]
+    seen = []
+    monkeypatch.setattr("src.eval.plots.save_figure", lambda fig, *a: seen.append(fig))
+    cfg = s.cfg["series_analysis"]["figure"]
+    assert plot_sweep({**m, "speaker_threshold": 0.612}, tmp_path / "x", cfg)
+    ax = seen[0].axes[0]
+    assert "próg zamrożony 0,612" in [t.get_text() for t in ax.texts]
+    assert [0.612, 0.612] in [list(line.get_xdata()) for line in ax.lines]
+    assert {line.get_color() for line in ax.lines} == {"black"}           # told apart in print
+    assert len({line.get_linestyle() for line in ax.lines}) == 3
+    empty = [{**r, "far_offline": None, "frr_offline": None} for r in m["threshold_sweep"]["rows"]]
+    assert not plot_sweep({**m, "threshold_sweep": {"rows": empty}}, tmp_path / "x", cfg)
+    assert len(seen) == 1
+
+
 def test_public_files_name_nobody_and_no_attempt(done):
     s, out, *_ = done
     public = [p for p in out.iterdir() if p.is_file()]
@@ -158,6 +177,24 @@ def test_a_leak_is_refused_and_the_files_removed(tmp_path, text):
 def test_an_identifier_column_is_refused(tmp_path):
     (tmp_path / "metrics.json").write_text(json.dumps({"rows": [{"attempt_id": 5}]}))
     assert privacy_errors(tmp_path, "spk01") == ["metrics.json: an identifier column"]
+
+
+@pytest.mark.parametrize("fonttype", [3, 42])
+def test_privacy_check_reads_figures_not_their_compressed_bytes(tmp_path, fonttype, monkeypatch):
+    monkeypatch.setitem(plt.rcParams, "pdf.fonttype", fonttype)
+    fig, ax = plt.subplots()
+    ax.set_title("FAR, spk02")
+    fig.savefig(tmp_path / "a.pdf", metadata={"Title": "x"})
+    fig.savefig(tmp_path / "b.png", metadata={"Title": "spk03"})
+    ax.set_title("FAR, spk01")
+    fig.savefig(tmp_path / "c.pdf")
+    plt.close(fig)
+    # pixel values that spell a name in the file, as compressed data can by chance
+    im = Image.frombytes("P", (5, 1), b"spk07")
+    im.putpalette([0, 0, 0] * 256)
+    im.save(tmp_path / "d.png", compress_level=0)
+    assert b"spk07" in (tmp_path / "d.png").read_bytes()
+    assert privacy_errors(tmp_path, "spk01") == ["a.pdf: another person", "b.png: another person"]
 
 
 def test_word_tables_use_a_decimal_comma(done):
@@ -221,6 +258,40 @@ def test_shortened_rehearsal_numbers(tmp_path, n):
     if n == 8:
         assert kn(m["main"]["far_offline"]) == (0, 7 * 7 * 5)
         assert kn(m["extra_condition"]["apcer_offline/phone/20"]["other_mic"]) == (0, 7 * 2)
+
+
+def _other_day(s, *starts):
+    for r in s.rows:
+        if r["path"].startswith(starts):
+            r["recorded_at"], r["date"] = "2027-01-20T09:00:00+01:00", "2027-01-20"
+
+
+def test_replays_recorded_on_another_day(tmp_path):
+    s = full_series(tmp_path)
+    _other_day(s, "spk03/s2/replay_phone_20_", "spk01/s2/replay_other_mic_")
+    before = full_series(tmp_path / "same")
+    out, m, d = analyse(s)
+    assert m["replay_days"] == {"n_replays": 7 * 70, "n_other_day": 10}
+    assert m["author_replay_days"] == {"n_replays": 70, "n_other_day": 10}
+    report = (out / "report.md").read_text()
+    assert report.count("innego dnia niż źródło") == 2 and "10 z 490" in report
+    assert {(r["speaker"], r["source_day"], r["replay_day"]) for r in d["replays_on_another_day"]} == {
+        ("spk03", "2027-01-11", "2027-01-20"), ("spk01", "2027-01-12", "2027-01-20")}
+    for f in out.iterdir():                       # who and when stays local
+        if f.is_file():
+            assert "2027-01-20" not in file_text(f) and "spk03" not in file_text(f)
+    _, same, _ = analyse(before)                  # described only: no measure or verdict changes
+    assert same["replay_days"]["n_other_day"] == 0
+    assert (same["main"], same["criteria"]) == (m["main"], m["criteria"])
+
+
+def test_replay_days_of_two_people_stay_local(tmp_path):
+    s = full_series(tmp_path, 3)
+    _other_day(s, "spk03/s2/replay_phone_20_")
+    out, m, d = analyse(s)
+    assert m["replay_days"] == {"published": False} and d["replay_days"]["n_other_day"] == 10
+    assert m["author_replay_days"]["n_other_day"] == 0
+    assert "10 z" not in (out / "report.md").read_text()
 
 
 def test_missing_clips_and_a_missing_device(tmp_path):
