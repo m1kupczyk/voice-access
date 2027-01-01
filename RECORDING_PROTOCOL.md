@@ -204,6 +204,25 @@ python -m src.data.mic_test --cycles 100 --playback
   przez Ctrl+C, zmień wejście w macOS i uruchom komendę ponownie.
 - Odtwarzane jest pierwszych 10 ciągów warunku, więc nikt nie wybiera klipów.
 - Urządzenia, odległości, głośność i kontrola pierwszego klipu: jak w "Replay recordings".
+- **Przed Enter porównaj nazwę pliku na telefonie lub tablecie z nazwą w terminalu** (`Have … ready`). Muszą być takie same.
+- Po każdym nagraniu, a przed pytaniem Enter/`r`/`s`, program porównuje odtworzenie z klipami źródłowymi tej samej
+  sesji i warunku. Porównuje sam dźwięk (głośność w pasmach częstotliwości), nigdy wynik mówcy, cyfr ani detektora:
+
+| Ostrzeżenie | Znaczenie | Co zrobić |
+|---|---|---|
+| `this sounds like … WRONG CLIP?` | lepiej pasuje inny klip; program podaje jego nazwę | sprawdź nazwę na telefonie, `r`, puść właściwy klip |
+| `does not clearly match …` | nie pasuje wyraźnie żaden klip, np. nic nie odtworzono albo był hałas | sprawdź głośność i nazwę klipu, potem `r` |
+| `the START / END of the speech … is missing` | brakuje początku albo końca mowy, także po ciszy na początku nagrania | `r` |
+| `could not be compared …` | samo porównanie się nie udało, nagranie jest całe | po przyjęciu przerwij przez Ctrl+C, zanim ruszy następny klip, i odsłuchaj |
+
+- Ostrzeżenie niczego nie odrzuca i nie powtarza; decyduje operator. Bardzo krótkich ucięć nie wykrywa, a urwany
+  koniec wykrywa słabiej niż początek, bo maskuje go pogłos. Brak ostrzeżenia nie zastępuje więc odsłuchu pierwszego klipu.
+- **Odtworzenie powtarza się tylko z powodu złego klipu, ucięcia albo zakłócenia**, przez `r`, zanim zostanie
+  przyjęte. Nigdy z powodu wyniku mówcy, cyfr ani detektora.
+- **Głośnik Bluetooth usypia w ciszy** i budzi się dopiero na mowie, przez co ginie jej początek. Przed **każdym** klipem z
+  głośnika, u wszystkich osób tak samo: puść z telefonu ten sam krótki dźwięk, poczekaj, aż się skończy, od razu
+  naciśnij Enter i po `PLAY NOW` puść klip. Dźwięk budzący nie może trafić do nagrania. Jeśli głośnik ma
+  automatyczne wyłączanie, wyłącz je na czas serii. Gdy mimo to pojawi się ostrzeżenie o początku, powtórz to samo przez `r`.
 
 ### Test na żywo
 Osobna baza dla serii. Konta powstają w sesji 1, próby odbywają się w sesji 2 mikrofonem `laptop_mic`,

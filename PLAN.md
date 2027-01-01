@@ -477,7 +477,8 @@ Checklist:
 - [x] Command for the optional retraining written, not run (`src/eval/retrain_cm.py`)
 - [x] First rehearsal (`spk01`, data outside the repo); fixes before the freeze: microphone opened before the cue and edge warning (`src/data/mic.py`), microphone test (`src/data/mic_test.py`), live log shows each attempt before asking, black and white threshold figure, Word layout (`docs/ANALYSIS_PLAN.md`, section 13)
 - [x] Second, short rehearsal of the fixes and of the parts left out of the first one, except the `other_mic` replays; after it: replays and the rest of a begun session on another day give a warning instead of a refusal, the report counts replays from another day (`docs/ANALYSIS_PLAN.md`, section 13)
-- [ ] `other_mic` replays checked with the changed code
+- [x] Replays compared with their source clips before they are accepted, sound only, warning only (`src/data/replay_check.py`, `own_corpus.replay.check`): last code change before the freeze
+- [ ] Third, short rehearsal: `other_mic` replays and the new warning
 - [ ] `start_approved: true`, freeze committed (`results/series/multi1/`)
 - [ ] Recordings and live test
 - [ ] Analysis with the frozen system; criteria verdicts
