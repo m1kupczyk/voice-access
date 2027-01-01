@@ -165,15 +165,19 @@ def _save(cfg, speaker, session, kind, n, prompt, device, wav,
 
 
 def _record_with_retry(capture: Callable[[], np.ndarray], sr: int, edge: Mapping[str, Any],
-                       check_end: bool = True) -> np.ndarray | None:
+                       check_end: bool = True,
+                       check: Callable[[np.ndarray], list[str]] | None = None) -> np.ndarray | None:
     """Record one clip with `capture`; Enter accepts, 'r' re-records, 's' skips.
 
-    Sound at the edge of the clip is reported before the question; the operator decides.
+    Sound at the edge of the clip and the messages of `check` are shown before the question; the
+    operator decides.
     """
     while True:
         wav = capture()
         for w in edge_warnings(wav, sr, edge, end=check_end):
             print(f"  WARNING: {w}. If speech is missing, press r.")
+        for w in check(wav) if check else ():
+            print(f"  WARNING: {w}.")
         ans = input("  [Enter] keep, [r] redo, [s] skip: ").strip().lower()
         if ans == "r":
             continue

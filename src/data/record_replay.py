@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import argparse
 import re
+from collections.abc import Callable
 from datetime import date
 from pathlib import Path
 from typing import Any
@@ -42,6 +43,7 @@ from src.data.record import (
     input_device_name,
     series_fields,
 )
+from src.data.replay_check import ReplayCheck
 
 LABEL_RE = re.compile(r"^[a-z0-9]+(?:_[a-z0-9]+)*$")
 
@@ -79,6 +81,37 @@ def session_sources(cfg: dict[str, Any], speaker: str, session: int,
         return df[keep].sort_values("path").head(int(s["replay_source_strings"])).reset_index(
             drop=True)
     return df[keep].reset_index(drop=True)
+
+
+def source_check(cfg: dict[str, Any], speaker: str, session: int, condition: str
+                 ) -> Callable[[np.ndarray, str], list[str]]:
+    """Comparison of a replay with all source clips of the session and condition (`ReplayCheck`).
+
+    A failure of the comparison is only reported: a recorded clip must never be lost because of it.
+    """
+    root, check, problem = Path(cfg["paths"]["own_root"]), None, ""
+    try:
+        df = pd.read_csv(index_path(cfg), dtype=str, keep_default_na=False)
+        keep = ((df["speaker_id"] == speaker) & (df["session"].astype(int) == session)
+                & df["kind"].isin(BONAFIDE_KINDS))
+        if "condition" in df:
+            keep &= df["condition"] == condition
+        clips = {p: sf.read(root / p, dtype="float32", always_2d=True)[0].mean(axis=1)
+                 for p in df.loc[keep, "path"] if (root / p).is_file()}
+        check = ReplayCheck(clips, int(cfg["audio"]["sample_rate"]),
+                            cfg["own_corpus"]["replay"]["check"])
+    except Exception as e:  # noqa: BLE001 - see the docstring
+        problem = repr(e)
+
+    def warnings(wav: np.ndarray, name: str) -> list[str]:
+        if check is None:
+            return [f"the clip could not be compared with its source ({problem}): listen to it"]
+        try:
+            return check.warnings(wav, name)
+        except Exception as e:  # noqa: BLE001 - see the docstring
+            return [f"the clip could not be compared with its source ({e!r}): listen to it"]
+
+    return warnings
 
 
 def done_sources(cfg: dict[str, Any], device: str, distance: str) -> set[str]:
@@ -183,6 +216,7 @@ def main(argv: list[str] | None = None) -> int:
           f"{distance} cm, {'manual' if args.manual else 'default output'}; "
           f"{len(src)} clips, {len(done & set(src['path']))} already done")
     print(f"System input: {input_device_name()}")
+    compare = source_check(cfg, args.speaker, args.session, args.condition)
     n_saved = 0
     for n, row in src.iterrows():
         if row["path"] in done:
@@ -210,7 +244,8 @@ def main(argv: list[str] | None = None) -> int:
                 return play_and_record(c, sr, rc["playback_gain"], rc["pre_margin_seconds"],
                                        rc["post_margin_seconds"], rec["mic_timeout_seconds"],
                                        rec["countdown_seconds"])
-        wav = _record_with_retry(capture, sr, rec["edge"])
+        wav = _record_with_retry(capture, sr, rec["edge"],
+                                 check=lambda w, p=row["path"]: compare(w, p))
         if wav is not None:
             save_replay(cfg, row, args.device, distance, n + 1, wav)
             n_saved += 1
