@@ -456,6 +456,11 @@ resource_usage:              # python -m src.eval.resource_usage (separate from 
   interval_seconds: 0.5
   session_log: data/manifests/multi1_resources.csv   # one row before each session; gitignored
 
+replay_check_stats:          # python -m src.eval.replay_check_stats: warnings of the replay check in the first corpus
+  results_experiment: replay_check
+  speaker: spk01
+  verify_seconds: 0.05       # the start of the speech whose level is compared with the rest of the clip
+
 slow_attempts:               # python -m src.eval.slow_attempts: what makes an attempt slow
   results_experiment: slow_attempts
   clip: spk01/s2/digits_05.wav               # ordinary live digits
